@@ -15,11 +15,16 @@ de identidad son:
 
 Los requisitos y su estado están en `PLANS.md`.
 
+## Memoria del proyecto (se carga sola)
+
+@MEMORY.md
+
 ## Documentos del proyecto
 
 | Archivo | Para qué sirve | Cuándo se actualiza |
 | --- | --- | --- |
 | `CLAUDE.md` | Reglas y convenciones del proyecto (este archivo) | Cuando cambia una regla o convención |
+| `MEMORY.md` | Memoria duradera: cómo quiere trabajar el usuario, qué ha decidido o rechazado y datos fijos. Se importa en este archivo | Cuando el usuario expresa una preferencia o toma una decisión que hay que recordar |
 | `PROGRESS.md` | Diario: qué se hizo, en qué estado quedó y cuál es el siguiente paso | **Al final de cada sesión** y tras cada avance relevante |
 | `PLANS.md` | Requisitos, especificaciones, hoja de ruta y decisiones | Cuando se decide algo o cambia el alcance |
 | `SKILLS.md` | Recetario: comandos, técnicas y lecciones aprendidas y **comprobadas** | Cuando se aprende cómo hacer algo en este proyecto |
@@ -52,7 +57,8 @@ usuario hace `/clear` y pasa el siguiente. Por eso:
    graphify si el código es grande), qué hacer y cuándo está terminado, con criterios
    comprobables.
 4. **Al terminar un prompt**: marcarlo como hecho en `prompts/README.md`, actualizar
-   `PROGRESS.md`, hacer commit y push, y decir al usuario: *"Prompt NN terminado. Haz
+   `PROGRESS.md` (y `MEMORY.md` si hubo alguna preferencia o decisión duradera), hacer commit
+   y push, y decir al usuario: *"Prompt NN terminado. Haz
    `/clear` y pásame `prompts/<siguiente>.md`."*
 5. Plantilla:
    ```
@@ -69,7 +75,8 @@ usuario hace `/clear` y pasa el siguiente. Por eso:
 1. Añadir una entrada arriba del historial de `PROGRESS.md` con la fecha, lo que se hizo, el
    estado de los tests y el siguiente paso.
 2. Si se aprendió una receta o un comando nuevo, apuntarlo en `SKILLS.md`. Si cambió el plan,
-   actualizar `PLANS.md`.
+   actualizar `PLANS.md`. Si el usuario expresó una preferencia o tomó una decisión duradera,
+   apuntarla en `MEMORY.md`.
 3. Hacer commit y push a GitHub. Nada debe quedarse solo en local.
 
 ## Regla de oro: nada llega a `main` sin tests
@@ -158,7 +165,7 @@ Se mantienen salvo que el usuario diga lo contrario.
 
 ```
 ProDOCS/
-├── CLAUDE.md  PROGRESS.md  PLANS.md  SKILLS.md
+├── CLAUDE.md  MEMORY.md  PROGRESS.md  PLANS.md  SKILLS.md
 ├── .gitignore  .gitattributes
 ├── prompts/               Prompts por partes para sesiones futuras (ver prompts/README.md)
 └── tests/                 Tests y material de pruebas (ver tests/README.md)

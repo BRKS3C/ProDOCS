@@ -1,0 +1,39 @@
+# MEMORY.md — Memoria del proyecto
+
+Hechos y preferencias duraderas que Claude debe tener siempre presentes. `CLAUDE.md` importa
+este archivo, así que se carga solo en cada sesión. Debe ser **breve**: una línea por hecho,
+con su fecha.
+
+**Lo que no va aquí**: el progreso (`PROGRESS.md`), los requisitos y decisiones de producto
+(`PLANS.md`) y las recetas técnicas (`SKILLS.md`). Si un hecho deja de ser cierto, se corrige o
+se borra.
+
+## El usuario y cómo quiere trabajar
+
+- Habla en español. La documentación y los commits, en español. (2026-12-18)
+- Trabaja con **prompts por partes** y hace `/clear` entre uno y otro para ahorrar tokens.
+  Prefiere que Claude lea lo mínimo. (2026-12-18)
+- Todo se prueba antes de llegar a `main`, y Claude prueba la app él mismo en el emulador.
+  (2026-12-18)
+- Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
+- Para ahorrar tokens en código grande, usar **graphify**. (2026-12-18)
+- Hará más proyectos en Rust en este PC. El otro, por ahora, es **ReWALL** (`..\ReWALL`).
+  (2026-12-18)
+
+## Lo que ha decidido o rechazado
+
+- ProDOCS es un **proyecto propio**: la documentación lo presenta como tal, sin referencias a otros proyectos.
+  (2026-12-18)
+- Desinstalar simplewall fue petición suya. **No quiso activar el Firewall de Windows**, que
+  sigue desactivado. (2026-12-18)
+- No quiso que Claude escribiera en su `CLAUDE.md` global (`~/.claude/CLAUDE.md`).
+  (2026-12-18)
+- Sus documentos reales (cuadrantes de trabajo con nombres de personas) **nunca se suben ni se
+  copian**; en los tests se usan fixtures sintéticos. (2026-12-18)
+
+## Datos fijos
+
+- GitHub: cuenta `BRKS3C`, repositorio **privado** `BRKS3C/ProDOCS`, rama `main`. Los commits
+  usan el email *noreply* de GitHub, configurado solo en este repositorio.
+- Carpeta local: `%USERPROFILE%\Desktop\A\VM\ProDOCS`. El nombre es provisional y se
+  puede renombrar a `ProDOCS`.

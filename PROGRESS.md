@@ -42,6 +42,18 @@ Actualizado el 2026-12-18:
 
 ## Historial
 
+### 2026-12-18 — Sesión 1 (parte 3): organización para ahorrar tokens
+
+**Hecho**
+- Regla **"Prompts por partes"** en `CLAUDE.md`, con lectura mínima al empezar. Prompts
+  01–05 creados en `prompts/`.
+- Nuevo `MEMORY.md`, con preferencias, decisiones y datos fijos; `CLAUDE.md` lo importa con
+  `@MEMORY.md`.
+- Creado el proyecto hermano **ReWALL** (`..\ReWALL`, repositorio privado `BRKS3C/ReWALL`),
+  con la misma organización.
+
+**Tests**: no aplica.
+
 ### 2026-12-18 — Sesión 1 (parte 2): requisitos, ProDOCS y toolchain
 
 **Requisitos del usuario** (detalle en `PLANS.md`)

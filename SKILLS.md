@@ -1,0 +1,209 @@
+# SKILLS.md — Recetario del proyecto
+
+Cómo se hacen las cosas en ProDOCS: comandos, técnicas, crates elegidas y lecciones
+aprendidas. Solo entra lo que se ha **comprobado** en este proyecto. Lo que está sin probar se
+marca con ⚠️.
+
+Plantilla para cada receta nueva:
+
+```
+### <Título: qué se consigue>
+- **Cuándo**: situación en la que se usa
+- **Cómo**: comandos o pasos
+- **Ojo**: trampas conocidas
+- **Comprobado**: fecha y contexto
+```
+
+---
+
+## Claude: herramientas para trabajar mejor
+
+### Ahorrar tokens con graphify
+- **Cuándo**: cuando el código ya sea grande y haya que responder preguntas sobre su
+  estructura ("¿dónde se define X?", "¿quién llama a Y?", "¿cómo fluye Z?").
+- **Cómo**:
+  - Primera vez: `/graphify .` genera `graphify-out/` con `graph.json`, un informe y un HTML.
+  - Consultas: `/graphify query "<pregunta>"`, `/graphify path "A" "B"` y
+    `/graphify explain "X"`.
+  - Tras cambios grandes: `/graphify . --update`, que solo reprocesa lo modificado.
+- **Ojo**: si existe `graphify-out/graph.json`, se consulta el grafo **antes** de leer
+  archivos a mano. Para una búsqueda puntual en poco código, `grep` sale más barato.
+  `graphify-out/` está en `.gitignore` porque se puede regenerar.
+- **Comprobado**: ⚠️ pendiente; todavía no hay código que indexar.
+
+### Navegador Helium (MCP `helium`)
+- **Cuándo**: cualquier tarea web (documentación, capturas, probar una página). Se usa en vez
+  de Chrome.
+- **Cómo**: está registrado a nivel de usuario, así que vale para todos los proyectos:
+  ```powershell
+  claude mcp add helium --scope user -- cmd /c npx -y helium-devtools-mcp@1.1.1-helium.1
+  ```
+  Las herramientas aparecen como `mcp__helium__*` **después de reiniciar Claude Code**.
+- **Ojo**:
+  - Es un fork no oficial de `chrome-devtools-mcp` (Google). Se comprobó con un diff contra el
+    oficial 1.1.1: solo cambia la ruta del navegador, desactiva la telemetría y desactiva la
+    comprobación de actualizaciones. La versión está **fijada**; si se cambia, hay que repetir
+    la revisión.
+  - Lanza Helium con un perfil propio (`~/.cache/chrome-devtools-mcp/`), no con el perfil
+    personal. Con `--autoConnect` se conectaría al Helium abierto del usuario; no está activado.
+  - Helium vive en `%LOCALAPPDATA%\imput\Helium\Application\chrome.exe`.
+- **Comprobado**: 2026-12-18. Registro correcto y paquete en caché de `npx` (responde a
+  `--help`). ⚠️ Falta la primera sesión real tras reiniciar Claude Code.
+
+## Entorno Windows: trampas
+
+### Git Bash convierte `/c` en `C:/`
+- **Cuándo**: al pasar argumentos que empiezan por `/` a programas de Windows desde Git Bash,
+  por ejemplo `cmd /c …`.
+- **Cómo**: ejecutar ese comando desde PowerShell, o anteponer `MSYS_NO_PATHCONV=1`.
+- **Comprobado**: 2026-12-18. Registrar el MCP desde Bash guardó `cmd C:/ npx …` y no
+  arrancaba.
+
+### PowerShell 5.1: `$ErrorActionPreference = 'Stop'` y el stderr de programas nativos
+- **Ojo**: con `Stop`, cualquier línea que un programa nativo escriba en stderr (`java
+  -version`, `sdkmanager`) se vuelve un error fatal si se redirige con `2>&1`. En los scripts
+  de instalación se usa `Continue` y se comprueban los resultados a mano.
+- **Comprobado**: 2026-12-18.
+
+### PowerShell convierte `$null` en `""` al llamar a funciones nativas (P/Invoke)
+- **Ojo**: si una API de Windows espera `NULL` en un parámetro de texto, se declara como
+  `IntPtr` y se pasa `[IntPtr]::Zero`. Con `string` y `$null`, la API recibe `""` y falla
+  (`FwpmEngineOpen0` devolvía `0x32`).
+- **Comprobado**: 2026-12-18.
+
+### Error de red 10013 ("acceso a un socket no permitido")
+- **Síntoma**: unos programas tienen red (`curl`, `node`, `winget`) y otros recién instalados
+  no (`java`, `rustup`, el instalador de Visual Studio).
+- **Causa en este equipo**: filtros persistentes del Windows Filtering Platform (WFP) que
+  dejaron cortafuegos de lista blanca (**amwall** y simplewall) incluso después de
+  desinstalarlos.
+- **Diagnóstico** (PowerShell como administrador):
+  ```powershell
+  netsh wfp show netevents file=netevents.xml   # qué filtro descartó cada conexión
+  netsh wfp show filters   file=filters.xml     # filtros con su proveedor y su clave
+  netsh wfp show state     file=state.xml       # proveedores, subcapas, capas de descarte
+  ```
+  Los XML traen basura al final: hay que recortarlos tras la etiqueta de cierre de la raíz
+  antes de analizarlos.
+- **Solución aplicada**: borrar los filtros por clave con `FwpmFilterDeleteByKey0`, y después
+  la subcapa y el proveedor. Hay que incluir los filtros sin `providerKey` que están en la
+  subcapa del cortafuegos y los de las capas `*_DISCARD`, que solo aparecen en `show state`.
+- **Copia de seguridad** del estado original: `%LOCALAPPDATA%\wfp-backup-2026-12-18\`.
+- **Comprobado**: 2026-12-18.
+
+## Rust
+
+### Instalación del toolchain (válida para cualquier proyecto Rust de este PC)
+- **Cómo**:
+  - Compilador C++ de MSVC: `winget install Microsoft.VisualStudio.2022.BuildTools` con la
+    carga de trabajo `Microsoft.VisualStudio.Workload.VCTools` y `--includeRecommended`.
+  - `rustup-init.exe -y --default-toolchain stable --profile default`, desde
+    `static.rust-lang.org`.
+  - `rustup component add rust-analyzer rust-src`
+  - `rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android`
+  - `cargo install cargo-ndk --locked`
+- **Ojo**:
+  - Rust en Windows necesita el enlazador de MSVC (`link.exe`) aunque se compile para
+    Android, porque los build scripts y las macros se compilan para el PC.
+  - Con la edición 2024 (la que pone `cargo new`), exportar una función C se escribe
+    `#[unsafe(no_mangle)]`; `#[no_mangle]` a secas ya no compila.
+- **Comprobado**: 2026-12-18. Rust 1.100.1, MSVC 14.44 y cargo-ndk 4.1.2.
+
+### Compilar una librería Rust para Android
+- **Cómo** (con `ANDROID_NDK_HOME` definido; el crate necesita
+  `crate-type = ["cdylib"]` en `[lib]`):
+  ```bash
+  cargo ndk -t x86_64 -t arm64-v8a -o jniLibs build --release
+  # comprobar arquitectura y símbolos exportados:
+  "$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/windows-x86_64/bin/llvm-readelf.exe" -h jniLibs/arm64-v8a/lib<x>.so
+  ```
+- **Comprobado**: 2026-12-18 (crate de prueba: dos `.so` ELF64, AArch64 y x86-64).
+
+## Android
+
+### SDK sin Android Studio
+- **Dónde**: `%LOCALAPPDATA%\Android\Sdk` (`ANDROID_HOME`). JDK 21 portable de Microsoft en
+  `%LOCALAPPDATA%\Programs\Java\jdk-21.*` (`JAVA_HOME`).
+- **Ojo**: **cmdline-tools 23.0 y 24.0** convierten `sdkmanager` en un envoltorio del nuevo
+  "Android CLI" (`android.exe`), que descarga otro binario la primera vez. Usamos
+  **cmdline-tools 22.0**, la última con el `sdkmanager` clásico en Java.
+- **Cómo**:
+  ```powershell
+  sdkmanager --list
+  sdkmanager --install "platform-tools" "emulator" "platforms;android-NN" "build-tools;X" "ndk;X" "system-images;android-NN;google_apis;x86_64"
+  avdmanager create avd -n ProDOCS_APINN -k "system-images;android-NN;google_apis;x86_64" -d pixel_8
+  ```
+- **Ojo**:
+  - Para aceptar licencias o confirmar, las respuestas `y` se pasan **desde un archivo con
+    `cmd`** (`cmd /c "sdkmanager.bat --licenses < yes.txt"`). Canalizarlas desde PowerShell
+    a un `.bat` no llega a su entrada.
+  - Dentro de `cmd`, los nombres de paquete van **entre comillas**, porque el `;` separa
+    argumentos.
+  - El error de `avdmanager` "Could not load devices from …devices.xml" es inofensivo: el AVD
+    se crea igual. Se comprueba en `%USERPROFILE%\.android\avd\<nombre>.avd\config.ini`.
+  - `emulator -accel-check` dice "hypervisor driver is not installed" hasta reiniciar tras
+    activar WHPX.
+- **Comprobado**: 2026-12-18. Instalados la plataforma 37.2, build-tools 37.0.0, el NDK
+  30.0.16248370, la imagen `android-37.0;google_apis;x86_64` y el AVD `ProDOCS_API37`.
+
+### Emulador y adb
+- **Requisito**: la "Plataforma del hipervisor de Windows" (WHPX) activada y el equipo
+  reiniciado. Se comprueba con `emulator -accel-check`.
+- **Cómo** (⚠️ pendiente de verificar tras el reinicio):
+  ```powershell
+  emulator -avd ProDOCS_APINN -no-snapshot-save        # arrancar
+  adb wait-for-device
+  adb install -r app.apk                               # instalar o actualizar la app
+  adb shell am start -n <paquete>/<actividad>          # lanzarla
+  adb exec-out screencap -p > captura.png              # captura de pantalla
+  adb logcat -d *:E                                    # errores recientes
+  ```
+
+## Git y GitHub
+
+### Flujo de trabajo de una función nueva (regla de oro)
+- **Cuándo**: cualquier función nueva, arreglo o refactorización.
+- **Cómo**:
+  ```bash
+  git switch main && git pull
+  git switch -c feat/<nombre>
+  # ... implementar + tests ...
+  cargo fmt --all -- --check
+  cargo clippy --workspace --all-targets -- -D warnings
+  cargo test --workspace
+  # registrar el resultado en tests/reports/AAAA-MM-DD-<rama>.md
+  git push -u origin feat/<nombre>
+  # todo en verde → fusionar con main
+  git switch main && git merge --no-ff feat/<nombre> && git push
+  ```
+- **Comprobado**: ⚠️ pendiente (aún no hay código).
+
+### Renombrar el repositorio
+- **Cómo**: `gh repo rename <nuevo> -R <dueño>/<viejo> --yes` y después
+  `git remote set-url origin https://github.com/<dueño>/<nuevo>.git`.
+- **Comprobado**: 2026-12-18 (al renombrar el repositorio a ProDOCS).
+
+## Tests
+
+### Añadir un archivo de prueba (fixture)
+- **Cómo**: copiarlo en `tests/fixtures/<categoría>/<formato>/` y anotar su origen y
+  licencia en `tests/fixtures/README.md`.
+- **Ojo**:
+  - `.gitattributes` marca `tests/fixtures/**` y `tests/golden/**` como `-text`, para que Git
+    no cambie sus finales de línea. Sin eso, los tests de "mismos bytes al guardar" fallarían
+    en Windows.
+  - Nunca se usan documentos reales del usuario: se generan fixtures sintéticos con la misma
+    estructura.
+- **Comprobado**: 2026-12-18 (configuración creada).
+
+### Inspeccionar un XLSX sin dependencias
+- **Cómo**: un `.xlsx` es un ZIP. Con `zipfile` y `xml.etree` de Python se leen
+  `xl/workbook.xml` (hojas), `xl/sharedStrings.xml` (textos), `xl/worksheets/sheetN.xml`
+  (celdas y `mergeCell`) y `xl/styles.xml` (formatos).
+- **Ojo**: las horas son fracciones de día (`0.2916…` = 07:00) y su formato está en
+  `styles.xml`.
+- **Comprobado**: 2026-12-18 (análisis del cuadrante para R2).
+
+## Formatos
+
+*(Vacío. Aquí irán las notas de cada formato: crates usadas, rarezas, casos límite).*

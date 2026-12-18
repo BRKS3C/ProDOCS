@@ -1,0 +1,95 @@
+# PROGRESS.md — Registro de progreso
+
+Diario del proyecto entre sesiones. La entrada más reciente va **arriba** del historial.
+Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
+
+## Estado actual
+
+- **Fase**: 1 (requisitos y arquitectura) y 2 (toolchain), en paralelo.
+- **Último hito**: requisitos R1–R4 recogidos, el proyecto renombrado a **ProDOCS** y el
+  toolchain de Rust y Android instalado y **verificado de principio a fin**. Se compiló una
+  librería Rust a `.so` para arm64 y x86_64, y `cargo fmt`, `clippy` y `test` pasan.
+- **Pendiente del usuario**: **reiniciar el PC**. Lo necesitan el emulador (WHPX), Visual
+  Studio Build Tools y Claude Code para cargar el MCP de Helium.
+- **Siguiente paso**: tras el reinicio, verificar el emulador (`emulator -accel-check`, que
+  debe indicar WHPX, y arrancar `ProDOCS_API37`). Después, montar el prototipo comparativo
+  de frameworks de interfaz (Slint, egui y Makepad) para elegir uno (ver `PLANS.md`,
+  "Decisiones abiertas").
+
+## Entorno de la máquina
+
+Actualizado el 2026-12-18:
+
+| Herramienta | Estado | Dónde |
+| --- | --- | --- |
+| git 2.56.1 y GitHub CLI (cuenta `BRKS3C`) | ✅ | — |
+| Rust 1.100.1 (`rustup` 1.29.4, toolchain `stable-x86_64-pc-windows-msvc`) | ✅ | `%USERPROFILE%\.cargo`, `%USERPROFILE%\.rustup` |
+| Componentes `rustfmt`, `clippy`, `rust-analyzer` y `rust-src` | ✅ | — |
+| Targets `aarch64-linux-android`, `armv7-linux-androideabi` y `x86_64-linux-android` | ✅ | — |
+| Visual Studio 2022 Build Tools 17.14 (MSVC 14.44, necesario para enlazar en Windows) | ✅ | `C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools` |
+| `cargo-ndk` 4.1.2 | ✅ | `%USERPROFILE%\.cargo\bin` |
+| JDK 21 (Microsoft Build of OpenJDK 21.0.13, portable) | ✅ | `JAVA_HOME` = `%LOCALAPPDATA%\Programs\Java\jdk-21.0.13.1+2` |
+| Android cmdline-tools **22.0** (no la 24.0: ver `SKILLS.md`) | ✅ | `ANDROID_HOME` = `%LOCALAPPDATA%\Android\Sdk` |
+| platform-tools 37.0.3 (`adb` 1.0.41), emulador 37.3.10, plataforma `android-37.2`, build-tools 37.0.0 | ✅ | `ANDROID_HOME` |
+| NDK r30 (30.0.16248370) | ✅ | `ANDROID_NDK_HOME` |
+| Imagen `android-37.0;google_apis;x86_64` y AVD `ProDOCS_API37` (Pixel 8, 4 GB de RAM, teclado del PC) | ✅ creado; ⚠️ falta arrancarlo tras el reinicio | `%USERPROFILE%\.android\avd` |
+| Plataforma del hipervisor de Windows (WHPX) | ✅ activada, **falta reiniciar** | — |
+| Navegador Helium 0.23.3.1 | ✅ | `%LOCALAPPDATA%\imput\Helium` |
+| MCP `helium` (`helium-devtools-mcp@1.1.1-helium.1`, ámbito de usuario) | ✅ registrado; se carga al reiniciar Claude Code | `~/.claude.json` |
+| Cortafuegos | ⚠️ simplewall desinstalado, restos de amwall borrados. **El Firewall de Windows está desactivado** | copia en `%LOCALAPPDATA%\wfp-backup-2026-12-18` |
+
+`PATH` de usuario: se añadieron `%JAVA_HOME%\bin`, `%ANDROID_HOME%\platform-tools`,
+`%ANDROID_HOME%\emulator` y `%ANDROID_HOME%\cmdline-tools\latest\bin`. Copia del anterior en
+`%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
+
+## Historial
+
+### 2026-12-18 — Sesión 1 (parte 2): requisitos, ProDOCS y toolchain
+
+**Requisitos del usuario** (detalle en `PLANS.md`)
+- R1: todo en Rust, interfaz incluida, por rendimiento.
+- R2: búsqueda con enfoque. Al buscar, solo se ve la unidad que coincide; por ejemplo, el
+  bloque de una persona en un cuadrante de Excel.
+- R3: la app se llama ProDOCS.
+- R4: catálogo completo de formatos, por fases.
+
+**Hecho**
+- Analizada la estructura de un cuadrante real (XLSX, 6 hojas y bloques de 3 filas por
+  persona con el nombre en una celda combinada) para especificar R2. **El archivo no se ha
+  subido ni copiado**: los tests usarán un fixture sintético.
+- Repositorio de GitHub renombrado a `BRKS3C/ProDOCS` (sigue privado).
+- `CLAUDE.md`, `PLANS.md`, `SKILLS.md` y `tests/README.md` actualizados: todo en Rust, R2,
+  pruebas en emulador, graphify, Helium y la regla sobre datos personales.
+- Toolchain instalado (tabla de arriba). Problemas resueltos por el camino:
+  1. **Red bloqueada para programas nuevos** (error 10013). Causa: filtros persistentes del
+     WFP de **amwall**, ya desinstalado, en modo lista blanca, además de **simplewall**.
+     Por indicación del usuario se desinstaló simplewall. Los 472 filtros de amwall se
+     borraron con la API de WFP (detalle en `SKILLS.md`).
+  2. **cmdline-tools 24.0** ya no trae el `sdkmanager` clásico: depende de un nuevo "Android
+     CLI". Se usa la 22.0.
+  3. Scripts de PowerShell 5.1 con caracteres no ASCII sin BOM se leen mal: los scripts de
+     instalación son ASCII.
+- MCP de Helium revisado (diff contra el `chrome-devtools-mcp` oficial), con la versión fijada
+  y registrado a nivel de usuario.
+
+**Verificación del toolchain** (crate desechable en el scratchpad, fuera del repositorio):
+`cargo fmt --check`, `cargo clippy -D warnings` y `cargo test` (1/1) en verde en Windows.
+Además, `cargo ndk -t x86_64 -t arm64-v8a build --release` generó dos `.so` ELF64
+(AArch64 y x86-64), comprobados con `llvm-readelf`, que exportan su símbolo.
+
+**Tests del proyecto**: no aplica (todavía no hay código).
+
+**Siguiente paso**: ver "Estado actual".
+
+### 2026-12-18 — Sesión 1: arranque del proyecto
+
+**Hecho**
+- Creados `CLAUDE.md`, `PROGRESS.md`, `PLANS.md` y `SKILLS.md`.
+- Creada la estructura de tests: `tests/` con `integration/`, `roundtrip/`, `android/`,
+  `fixtures/`, `golden/` y `reports/`, más una plantilla de informe.
+- Añadidos `.gitignore` (Rust, Android, secretos) y `.gitattributes`. Los fixtures quedan
+  excluidos de la conversión de finales de línea para que los tests de bytes exactos sean
+  fiables.
+- Repositorio Git inicializado (rama `main`) y subido a GitHub como privado.
+
+**Tests**: no aplica (todavía no hay código).

@@ -1,0 +1,20 @@
+# Finales de línea LF en el repositorio para todo lo que sea texto
+* text=auto eol=lf
+
+# Scripts de Windows con CRLF
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Fixtures y salidas esperadas: bytes exactos, sin conversión de finales de línea.
+# Imprescindible para los tests de "abrir y guardar produce los mismos bytes".
+tests/fixtures/** -text
+tests/golden/** -text
+
+# Binarios
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.so binary
+*.jar binary

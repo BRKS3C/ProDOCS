@@ -1,0 +1,42 @@
+# --- Rust ---
+/target/
+**/target/
+**/*.rs.bk
+
+# --- Android / Gradle ---
+.gradle/
+**/build/
+local.properties
+captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.ap_
+
+# --- Firmas y secretos: NUNCA subir ---
+*.jks
+*.keystore
+keystore.properties
+.env
+.env.*
+
+# --- IDE ---
+.idea/
+.vscode/
+*.iml
+
+# --- Sistema operativo ---
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# --- Claude Code (configuración local de la máquina) ---
+.claude/settings.local.json
+
+# --- graphify (grafo de conocimiento regenerable) ---
+graphify-out/
+
+# --- Salidas temporales de tests (los informes de tests/reports/ SÍ se suben) ---
+tests/**/out/
+tests/**/*.tmp

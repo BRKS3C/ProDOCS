@@ -1,0 +1,153 @@
+# CLAUDE.md — ProDOCS
+
+Instrucciones para Claude Code en este repositorio. Claude Code carga este archivo
+automáticamente al empezar cada sesión.
+
+## Qué es este proyecto
+
+**ProDOCS** es una app Android escrita **totalmente en Rust** que abre y edita prácticamente
+cualquier archivo en el propio dispositivo, sin servidor, sin cuenta y sin rastreo. Sus señas
+de identidad son:
+
+1. **Velocidad y bajo consumo**, gracias a Rust nativo, sin WebView ni JavaScript.
+2. Una **búsqueda con enfoque**: al buscar, solo se ve la parte del documento que
+   coincide. La especificación completa está en `PLANS.md`, en "R2".
+
+Los requisitos y su estado están en `PLANS.md`.
+
+## Documentos del proyecto
+
+| Archivo | Para qué sirve | Cuándo se actualiza |
+| --- | --- | --- |
+| `CLAUDE.md` | Reglas y convenciones del proyecto (este archivo) | Cuando cambia una regla o convención |
+| `PROGRESS.md` | Diario: qué se hizo, en qué estado quedó y cuál es el siguiente paso | **Al final de cada sesión** y tras cada avance relevante |
+| `PLANS.md` | Requisitos, especificaciones, hoja de ruta y decisiones | Cuando se decide algo o cambia el alcance |
+| `SKILLS.md` | Recetario: comandos, técnicas y lecciones aprendidas y **comprobadas** | Cuando se aprende cómo hacer algo en este proyecto |
+| `tests/README.md` | Política y estructura de los tests | Cuando cambia la forma de testear |
+
+`SKILLS.md` es documentación del proyecto. No tiene relación con las "skills" de Claude Code
+(`.claude/skills/`).
+
+## Al empezar cada sesión
+
+1. Leer `PROGRESS.md` (dónde lo dejamos), `PLANS.md` (qué toca) y `SKILLS.md` (cómo se hace).
+2. Ejecutar `git status` y `git pull` para confirmar que la copia local coincide con GitHub.
+3. Continuar desde el "Siguiente paso" de `PROGRESS.md`, salvo que el usuario pida otra cosa.
+
+## Al terminar cada sesión (o tras un avance relevante)
+
+1. Añadir una entrada arriba del historial de `PROGRESS.md` con la fecha, lo que se hizo, el
+   estado de los tests y el siguiente paso.
+2. Si se aprendió una receta o un comando nuevo, apuntarlo en `SKILLS.md`. Si cambió el plan,
+   actualizar `PLANS.md`.
+3. Hacer commit y push a GitHub. Nada debe quedarse solo en local.
+
+## Regla de oro: nada llega a `main` sin tests
+
+`main` es la aplicación "oficial". Todo lo que entra ahí ha pasado sus tests.
+
+1. Cada función nueva o modificación se desarrolla en su propia rama: `feat/<nombre>`,
+   `fix/<nombre>` o `refactor/<nombre>`.
+2. La función se entrega con sus tests: tests unitarios junto al código y, si toca
+   abrir o guardar archivos, tests de integración o de ida y vuelta en `tests/`.
+3. Antes de fusionar con `main` deben pasar todas estas comprobaciones:
+   - `cargo fmt --all -- --check`
+   - `cargo clippy --workspace --all-targets -- -D warnings`
+   - `cargo test --workspace`
+   - **prueba en el emulador** (ver "Probar en Android"), si el cambio afecta a la interfaz
+     o a la integración con Android. Claude la hace él mismo: instala el APK, usa la función
+     y revisa capturas y `logcat`.
+4. El resultado se registra en `tests/reports/` con la plantilla `tests/reports/_PLANTILLA.md`.
+5. Si algo falla, no se fusiona. Nunca se borra, se ignora (`#[ignore]`) ni se debilita un
+   test para que pase sin que el usuario lo apruebe explícitamente.
+6. Para arreglar un bug, primero se escribe un test que lo reproduzca y después el arreglo.
+
+## Todo en Rust
+
+- Todo el código propio se escribe en Rust, **interfaz incluida**. No se escribe Kotlin ni
+  Java propios.
+- La integración con Android ("Abrir con", el selector de archivos, compartir, permisos) se
+  hace desde Rust mediante JNI.
+- `AndroidManifest.xml` y los recursos (iconos) son configuración que Android exige y sí se
+  permiten.
+- Cualquier excepción a esta regla necesita la aprobación explícita del usuario y se anota en
+  `PLANS.md`.
+- La lógica (formatos, búsqueda, enfoque) va en crates sin dependencias de Android, para que
+  se pueda testear en el PC con `cargo test` sin emulador.
+
+## Probar en Android
+
+- **Emulador**: un AVD x86_64 llamado `ProDOCS_API<nivel>` (el nombre exacto se consulta con
+  `emulator -list-avds`). Necesita la "Plataforma del hipervisor de Windows" (WHPX), que ya
+  está activada.
+- **Herramientas**: `adb`, `emulator` y `avdmanager`, en el PATH. Las recetas concretas están
+  en `SKILLS.md`, en "Android".
+- **Cómo se verifica** una función de interfaz: arrancar el emulador, `adb install -r`,
+  lanzar la app, reproducir el caso, `adb exec-out screencap -p` para ver la pantalla y
+  `adb logcat` para buscar errores o *panics*.
+
+## Herramientas de Claude en este proyecto
+
+- **graphify** (skill `/graphify`): **para ahorrar tokens**. Cuando el código crezca,
+  construir el grafo del repositorio con `/graphify` y, si existe `graphify-out/`, consultarlo
+  (`/graphify query "…"`) antes de leer archivos a mano. Tras cambios grandes, actualizarlo
+  con `/graphify . --update`. `graphify-out/` se puede regenerar, así que no se sube.
+- **Navegador**: usar el MCP **`helium`** (navegador Helium) en lugar de Chrome para cualquier
+  tarea web: documentación, pruebas o capturas. Lanza Helium con un perfil aislado, no con el
+  perfil personal del usuario.
+
+## Principios del producto
+
+Se mantienen salvo que el usuario diga lo contrario.
+
+- **Privacidad**: los archivos no salen del dispositivo. Sin telemetría, sin cuenta y sin
+  anuncios. Cualquier descarga opcional (modelos, sonidos, mapas) se pide primero al usuario.
+- **Fidelidad al guardar**: lo que el usuario no ha tocado conserva sus bytes originales,
+  incluidas la codificación y los finales de línea.
+- **Nada deja de abrirse**: el texto desconocido se abre como texto y el binario desconocido,
+  como vista hexadecimal.
+- **Honestidad**: si un formato solo se puede ver y no editar, la app lo dice.
+
+## Convenciones
+
+- **Idioma**: documentación, mensajes de commit y comentarios en español. Los identificadores
+  de código (funciones, tipos, crates) van en inglés.
+- **Commits**: `tipo(ámbito): descripción`, con tipo `feat`, `fix`, `test`, `docs`,
+  `refactor`, `chore` o `ci`. Ejemplo: `feat(xlsx): enfoque por bloques combinados`.
+- **Licencias**: si se porta código o lógica sustancial de cualquier proyecto de terceros o
+  dependencia, se conserva su aviso de copyright en `THIRD_PARTY_NOTICES.md` (se creará cuando
+  haga falta).
+- **Secretos**: nunca se suben keystores (`*.jks`, `*.keystore`), `local.properties`, `.env`
+  ni credenciales. `.gitignore` ya los excluye.
+- **Datos personales**: los documentos reales del usuario (por ejemplo, sus cuadrantes de
+  trabajo) **nunca se suben** al repositorio ni se copian en la documentación. Para los tests
+  se crean fixtures sintéticos con la misma estructura y datos inventados, y se anotan en
+  `tests/fixtures/README.md`.
+
+## Estructura del repositorio
+
+```
+ProDOCS/
+├── CLAUDE.md  PROGRESS.md  PLANS.md  SKILLS.md
+├── .gitignore  .gitattributes
+└── tests/                 Tests y material de pruebas (ver tests/README.md)
+    ├── integration/       Tests de integración entre módulos
+    ├── roundtrip/         Abrir y guardar sin cambios produce los mismos bytes
+    ├── android/           Tests en emulador o dispositivo (UI e integración con el sistema)
+    ├── fixtures/          Archivos de entrada de ejemplo, por categoría
+    ├── golden/            Salidas esperadas para comparar
+    └── reports/           Informe de cada ejecución de tests antes de fusionar
+```
+
+El código (workspace de Cargo y proyecto Android) se añadirá cuando se elija el framework de
+interfaz (ver "Decisiones abiertas" en `PLANS.md`).
+
+## Entorno
+
+- Windows 11 Pro. Shells disponibles: PowerShell y Git Bash. En Git Bash, los argumentos tipo
+  `/c` se convierten en rutas: para `cmd /c …` usar PowerShell o `MSYS_NO_PATHCONV=1`.
+- GitHub: repositorio **privado** `BRKS3C/ProDOCS`, rama principal `main`.
+- La carpeta local conserva un nombre provisional. Se puede renombrar a `ProDOCS` con Claude
+  Code cerrado; Git no se ve afectado.
+- Toolchain (Rust, Android SDK/NDK, JDK, emulador): rutas y estado en `PROGRESS.md`, en
+  "Entorno de la máquina".

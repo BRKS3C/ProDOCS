@@ -18,6 +18,9 @@ se borra.
   "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
 - Todo se prueba antes de llegar a `main`, y Claude prueba la app él mismo en el emulador.
   (2026-12-18)
+- **Todo se sube a GitHub, cada cambio**: commit y push en cuanto se hace, también en las
+  ramas de trabajo; nada se queda solo en local. Aquí y en ReWALL. Regla en `CLAUDE.md`.
+  (2026-12-18)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
 - Para ahorrar tokens en código grande, usar **graphify**. (2026-12-18)
 - **No quiere aceptar avisos de UAC** (quiere poder no estar delante del PC): lo que necesite

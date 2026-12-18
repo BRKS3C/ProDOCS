@@ -43,6 +43,13 @@ Actualizado el 2026-12-18:
 
 ## Historial
 
+### 2026-12-18 — Regla: subir a GitHub cada cambio (desde una sesión de ReWALL)
+
+**Hecho**
+- Petición del usuario: cada cambio se sube a GitHub en cuanto se hace (commit y push, también
+  en las ramas de trabajo), aquí y en ReWALL. Sección nueva en `CLAUDE.md` ("Todo se sube a
+  GitHub, cada cambio") y línea en `MEMORY.md`.
+
 ### 2026-12-18 — Administrador sin UAC y cerrar el navegador del MCP (desde una sesión de ReWALL)
 
 **Hecho**

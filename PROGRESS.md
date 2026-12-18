@@ -11,10 +11,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   librería Rust a `.so` para arm64 y x86_64, y `cargo fmt`, `clippy` y `test` pasan.
 - **Pendiente del usuario**: **reiniciar el PC**. Lo necesitan el emulador (WHPX), Visual
   Studio Build Tools y Claude Code para cargar el MCP de Helium.
-- **Siguiente paso**: tras el reinicio, verificar el emulador (`emulator -accel-check`, que
-  debe indicar WHPX, y arrancar `ProDOCS_API37`). Después, montar el prototipo comparativo
-  de frameworks de interfaz (Slint, egui y Makepad) para elegir uno (ver `PLANS.md`,
-  "Decisiones abiertas").
+- **Siguiente paso**: tras reiniciar el PC, `prompts/01-emulador-y-primera-app.md`. El índice
+  completo está en `prompts/README.md`: emulador, tres prototipos de interfaz y decisión.
 
 ## Entorno de la máquina
 

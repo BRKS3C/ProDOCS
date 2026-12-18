@@ -124,6 +124,28 @@ publica cada una cuando está probada.
      es que el aspecto es menos nativo.
    - **Makepad**: renderizado por GPU muy rápido y herramienta propia para Android. Su
      comunidad es más pequeña y su API cambia más.
+   **Especificación del prototipo comparativo** (la misma app en los tres frameworks):
+   - Una caja de búsqueda arriba y debajo una rejilla de **10.000 filas × 30 columnas** de
+     datos sintéticos (textos y horas `hh:mm`). Desplazamiento vertical y horizontal, solo
+     dibujando lo visible.
+   - Al escribir en la búsqueda se filtran las filas que contienen el texto, sin distinguir
+     mayúsculas ni acentos: un "enfoque" en miniatura. La app escribe en logcat cuánto tarda
+     cada filtrado.
+   - Medidas en el emulador `ProDOCS_API37`, con 3 repeticiones y anotando la media:
+     1. Tamaño del APK en release.
+     2. Arranque en frío: `TotalTime` de `adb shell am start -W`.
+     3. Memoria: el "TOTAL PSS" de `adb shell dumpsys meminfo <paquete>` con la rejilla
+        cargada.
+     4. Fluidez: varios `adb shell input swipe` seguidos. Se miden los fotogramas lentos con
+        la herramienta del framework o con `dumpsys SurfaceFlinger --latency` o
+        `dumpsys gfxinfo`.
+     5. Teclado de Android: aparece al tocar la caja, `adb shell input text` escribe, y las
+        tildes y la ñ funcionan.
+     6. Tiempo de filtrado, tomado de logcat.
+     7. Observaciones: dificultad, documentación y problemas encontrados.
+   - Cada prototipo vive en `prototypes/<framework>/`, en la rama `proto/ui-<framework>`. No
+     forma parte de la app.
+   - Los resultados van en `prototypes/RESULTADOS.md`, con una columna por framework.
 2. **Integración con Android sin Kotlin propio**: "Abrir con", el selector de archivos (SAF)
    y compartir se harán desde Rust mediante JNI (crate `jni`). Android sigue exigiendo un
    `AndroidManifest.xml`, que es configuración y no código.

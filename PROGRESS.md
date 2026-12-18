@@ -45,10 +45,11 @@ Actualizado el 2026-12-18:
 ### 2026-12-18 — Regla: borrar los prompts que ya no sirven (desde una sesión de ReWALL)
 
 **Hecho**
-- Petición del usuario: un prompt terminado u obsoleto se borra del PC y de GitHub, siempre,
-  en ProDOCS y en ReWALL. Queda en la regla 6 de "Prompts por partes" (`CLAUDE.md`), en
-  `MEMORY.md` y en `prompts/README.md`. Ningún prompt de ProDOCS está terminado todavía, así
-  que no se borró ninguno.
+- Petición del usuario: un prompt terminado u obsoleto se borra sin dejar rastro (del PC, de
+  GitHub y del historial de git), siempre, en ProDOCS y en ReWALL. Solo lo innecesario. Queda
+  en la regla 6 de "Prompts por partes" (`CLAUDE.md`), en `MEMORY.md`, en
+  `prompts/README.md` y, la receta, en `SKILLS.md` ("Git y GitHub"). Ningún prompt de ProDOCS
+  está terminado todavía, así que no se borró ninguno ni se reescribió el historial.
 - `MEMORY.md`: la carpeta local ya es `%USERPROFILE%\Desktop\A\VM\ProDOCS`.
 
 **Tests**: no aplica (solo documentación).

@@ -13,8 +13,9 @@ se borra.
 - Habla en español. La documentación y los commits, en español. (2026-12-18)
 - Trabaja con **prompts por partes** y hace `/clear` entre uno y otro para ahorrar tokens.
   Prefiere que Claude lea lo mínimo. (2026-12-18)
-- **Un prompt que ya no sirve (terminado u obsoleto) se borra del PC y de GitHub**, siempre,
-  aquí y en ReWALL (regla 6 de "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
+- **Un prompt que ya no sirve (terminado u obsoleto) se borra sin dejar rastro**: del PC, de
+  GitHub y del historial de git, siempre, aquí y en ReWALL. Solo lo innecesario (regla 6 de
+  "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
 - Todo se prueba antes de llegar a `main`, y Claude prueba la app él mismo en el emulador.
   (2026-12-18)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)

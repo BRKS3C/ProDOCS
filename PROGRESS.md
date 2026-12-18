@@ -33,14 +33,32 @@ Actualizado el 2026-12-18:
 | Imagen `android-37.0;google_apis;x86_64` y AVD `ProDOCS_API37` (Pixel 8, 4 GB de RAM, teclado del PC) | ✅ creado; ⚠️ falta arrancarlo tras el reinicio | `%USERPROFILE%\.android\avd` |
 | Plataforma del hipervisor de Windows (WHPX) | ✅ activada, **falta reiniciar** | — |
 | Navegador Helium 0.23.3.1 | ✅ | `%LOCALAPPDATA%\imput\Helium` |
-| MCP `helium` (`helium-devtools-mcp@1.1.1-helium.1`, ámbito de usuario) | ✅ registrado; se carga al reiniciar Claude Code | `~/.claude.json` |
-| Cortafuegos | ⚠️ simplewall desinstalado, restos de amwall borrados. **El Firewall de Windows está desactivado** | copia en `%LOCALAPPDATA%\wfp-backup-2026-12-18` |
+| MCP `helium` (`helium-devtools-mcp@1.1.1-helium.1`, ámbito de usuario) | ✅ registrado y usado (2026-12-18, desde ReWALL); se cierra al terminar | `~/.claude.json` |
+| Tarea de administrador sin UAC (`\Claude\AdminRunner`) | ✅ instalada y comprobada (2026-12-18) | `C:\ProgramData\ClaudeAdmin` |
+| Cortafuegos | ⚠️ simplewall desinstalado, restos de amwall borrados. **El Firewall de Windows está activado** en los tres perfiles (comprobado el 2026-12-18) | copia en `%LOCALAPPDATA%\wfp-backup-2026-12-18` |
 
 `PATH` de usuario: se añadieron `%JAVA_HOME%\bin`, `%ANDROID_HOME%\platform-tools`,
 `%ANDROID_HOME%\emulator` y `%ANDROID_HOME%\cmdline-tools\latest\bin`. Copia del anterior en
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-18 — Administrador sin UAC y cerrar el navegador del MCP (desde una sesión de ReWALL)
+
+**Hecho**
+- Petición del usuario: no tener que aceptar avisos de UAC, aquí y en ReWALL. Instalada la
+  tarea programada `\Claude\AdminRunner` (`C:\ProgramData\ClaudeAdmin`), compartida por los dos
+  proyectos. Ejecuta sin aviso los scripts de `%LOCALAPPDATA%\ClaudeAdmin\jobs\` y
+  `tests\admin\`, rechaza los demás y lo registra todo. Receta en `SKILLS.md`; regla en
+  `CLAUDE.md` y `MEMORY.md`.
+- Petición del usuario: cerrar el navegador del MCP en cuanto no haga falta. Receta en
+  `SKILLS.md` ("Navegador Helium"), regla en `CLAUDE.md` y `MEMORY.md`.
+- Corregido un dato: el Firewall de Windows está **activado** en los tres perfiles (`MEMORY.md`
+  y "Entorno de la máquina").
+
+**Tests**: no aplica (solo documentación). La tarea se comprobó desde ReWALL.
+
+**Siguiente paso**: ver "Estado actual".
 
 ### 2026-12-18 — Regla: borrar los prompts que ya no sirven (desde una sesión de ReWALL)
 

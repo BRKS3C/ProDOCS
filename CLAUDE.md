@@ -143,7 +143,11 @@ usuario hace `/clear` y pasa el siguiente. Por eso:
   con `/graphify . --update`. `graphify-out/` se puede regenerar, así que no se sube.
 - **Navegador**: usar el MCP **`helium`** (navegador Helium) en lugar de Chrome para cualquier
   tarea web: documentación, pruebas o capturas. Lanza Helium con un perfil aislado, no con el
-  perfil personal del usuario.
+  perfil personal del usuario. **En cuanto deje de hacer falta, se cierra** (preferencia del
+  usuario): el MCP no tiene herramienta para cerrarlo, así que se termina su proceso, solo el
+  del perfil `.cache\chrome-devtools-mcp`. Receta en `SKILLS.md`.
+- **Administrador sin UAC**: lo que necesite administrador se lanza con la tarea
+  `\Claude\AdminRunner`, nunca con `Start-Process -Verb RunAs` (ver "Entorno").
 
 ## Principios del producto
 
@@ -201,3 +205,9 @@ interfaz (ver "Decisiones abiertas" en `PLANS.md`).
   Code cerrado; Git no se ve afectado.
 - Toolchain (Rust, Android SDK/NDK, JDK, emulador): rutas y estado en `PROGRESS.md`, en
   "Entorno de la máquina".
+- **Administrador**: Claude Code no se ejecuta elevado, y el usuario **no quiere tener que
+  aceptar avisos de UAC**. Lo que necesite administrador se escribe como script `.ps1` (solo
+  ASCII) en `%LOCALAPPDATA%\ClaudeAdmin\jobs\` o en `tests\admin\` y se lanza, sin aviso, con
+  `C:\ProgramData\ClaudeAdmin\Invoke-Admin.ps1 -Script <ruta>`, que usa la tarea programada
+  `\Claude\AdminRunner` (instalada el 2026-12-18, compartida con ReWALL). Receta en
+  `SKILLS.md`, "Ejecutar como administrador sin aviso de UAC".

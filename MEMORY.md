@@ -20,6 +20,10 @@ se borra.
   (2026-12-18)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
 - Para ahorrar tokens en código grande, usar **graphify**. (2026-12-18)
+- **No quiere aceptar avisos de UAC** (quiere poder no estar delante del PC): lo que necesite
+  administrador va por la tarea `\Claude\AdminRunner`, aquí y en ReWALL. (2026-12-18)
+- **El navegador del MCP se cierra en cuanto deja de hacer falta**, para que no se quede en
+  segundo plano; aquí y en ReWALL. (2026-12-18)
 - Hará más proyectos en Rust en este PC. El otro, por ahora, es **ReWALL** (`..\ReWALL`).
   (2026-12-18)
 
@@ -27,8 +31,9 @@ se borra.
 
 - ProDOCS es un **proyecto propio**: la documentación lo presenta como tal, sin referencias a otros proyectos.
   (2026-12-18)
-- Desinstalar simplewall fue petición suya. **No quiso activar el Firewall de Windows**, que
-  sigue desactivado. (2026-12-18)
+- Desinstalar simplewall fue petición suya. **No quiso activar el Firewall de Windows**; aun
+  así, el 2026-12-18 (prompt 02 de ReWALL) estaba activado en los tres perfiles. Su estado no
+  se toca sin que lo pida. (2026-12-18)
 - No quiso que Claude escribiera en su `CLAUDE.md` global (`~/.claude/CLAUDE.md`).
   (2026-12-18)
 - Sus documentos reales (cuadrantes de trabajo con nombres de personas) **nunca se suben ni se

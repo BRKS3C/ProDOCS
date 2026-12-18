@@ -47,8 +47,48 @@ Plantilla para cada receta nueva:
   - Lanza Helium con un perfil propio (`~/.cache/chrome-devtools-mcp/`), no con el perfil
     personal. Con `--autoConnect` se conectaría al Helium abierto del usuario; no está activado.
   - Helium vive en `%LOCALAPPDATA%\imput\Helium\Application\chrome.exe`.
-- **Comprobado**: 2026-12-18. Registro correcto y paquete en caché de `npx` (responde a
-  `--help`). ⚠️ Falta la primera sesión real tras reiniciar Claude Code.
+  - **Al terminar, cerrarlo** (preferencia del usuario: que no se quede en segundo plano; dejaba
+    9 procesos y unos 600 MB). `close_page` no cierra la última pestaña y el MCP no tiene
+    herramienta para cerrar el navegador, así que se termina su proceso principal,
+    identificado por su perfil propio para no tocar un Helium personal:
+    ```powershell
+    Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'chrome.exe' -and $_.CommandLine -like '*chrome-devtools-mcp\chrome-profile*' -and $_.CommandLine -notlike '*--type=*' } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+    ```
+    La siguiente herramienta `mcp__helium__*` lo vuelve a abrir sola.
+- **Comprobado**: 2026-12-18. Registro correcto y paquete en caché de `npx`. Usado de verdad en
+  el prompt 02 de ReWALL (documentación de Microsoft); también se comprobó cerrarlo y que
+  `list_pages` lo vuelva a abrir.
+
+### Ejecutar como administrador sin aviso de UAC
+- **Cuándo**: cualquier cosa que necesite administrador. El usuario no quiere aceptar avisos de
+  UAC: **no usar `Start-Process -Verb RunAs`**. Vale igual en ProDOCS y en ReWALL.
+- **Cómo**: la tarea programada `\Claude\AdminRunner` (privilegios máximos, solo bajo demanda)
+  ejecuta scripts sin aviso. Desde una consola normal:
+  1. Escribir un script `.ps1` (solo ASCII) en `%LOCALAPPDATA%\ClaudeAdmin\jobs\` o en
+     `tests\admin\` del repositorio. Lo que haya que conservar, que lo deje en archivos.
+  2. Lanzarlo:
+     ```powershell
+     powershell -NoProfile -ExecutionPolicy Bypass -File C:\ProgramData\ClaudeAdmin\Invoke-Admin.ps1 -Script <ruta.ps1> -TimeoutSec 600
+     ```
+     Imprime la salida del script y devuelve su código de salida (126 si se rechaza, 124 si se
+     agota el tiempo). Los resultados quedan en `%LOCALAPPDATA%\ClaudeAdmin\results\`.
+  3. Al terminar, borrar el script de `jobs\`.
+- **Ojo**:
+  - Solo acepta `.ps1` de las carpetas de `C:\ProgramData\ClaudeAdmin\allowed-roots.txt`
+    (`jobs\` y `tests\admin\` de ReWALL y ProDOCS); el resto se rechaza. Todo queda en
+    `C:\ProgramData\ClaudeAdmin\audit.log`.
+  - Esa carpeta solo la pueden modificar los administradores. Para cambiar el ejecutor, se hace
+    con un trabajo de la propia tarea. Ahí están también `install.ps1` y un `README.md`.
+  - El trabajo se ejecuta con el mismo usuario (mismo `%LOCALAPPDATA%` y PATH), elevado y sin
+    ventana: no puede pedir nada por pantalla. Uno a la vez.
+  - **Riesgo**: cualquier programa que se ejecute con este usuario podría escribir un script en
+    esas carpetas y lanzar la tarea para conseguir administrador sin aviso.
+  - Desinstalar (como administrador, por ejemplo con un último trabajo):
+    `Unregister-ScheduledTask -TaskPath '\Claude\' -TaskName 'AdminRunner' -Confirm:$false` y
+    borrar `C:\ProgramData\ClaudeAdmin`.
+- **Comprobado**: 2026-12-18 (desde ReWALL). Instalada con un único aviso de UAC. Un script de
+  `jobs\` se ejecutó como administrador sin aviso; uno de fuera se rechazó, y el ejecutor no se
+  pudo modificar sin elevar.
 
 ## Entorno Windows: trampas
 

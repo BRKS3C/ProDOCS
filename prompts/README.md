@@ -3,9 +3,13 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Cómo usarlos**: abre Claude Code en esta carpeta y escribe, por ejemplo, *"Haz
-prompts/01-emulador-y-primera-app.md"*. Cuando Claude diga que ha terminado, haz `/clear` y
-pásale el siguiente.
+**Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
+con el primero de la tabla. Cuando Claude diga que ha terminado, haz `/clear` y pásale el
+siguiente.
+
+**Solo hay prompts vivos**: cuando uno termina o queda obsoleto, Claude lo borra del PC y de
+GitHub y quita su fila (regla 6 de "Prompts por partes" en `CLAUDE.md`). Lo que se hizo queda
+en `PROGRESS.md`.
 
 | # | Prompt | Estado |
 | --- | --- | --- |

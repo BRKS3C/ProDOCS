@@ -13,6 +13,8 @@ se borra.
 - Habla en español. La documentación y los commits, en español. (2026-12-18)
 - Trabaja con **prompts por partes** y hace `/clear` entre uno y otro para ahorrar tokens.
   Prefiere que Claude lea lo mínimo. (2026-12-18)
+- **Un prompt que ya no sirve (terminado u obsoleto) se borra del PC y de GitHub**, siempre,
+  aquí y en ReWALL (regla 6 de "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
 - Todo se prueba antes de llegar a `main`, y Claude prueba la app él mismo en el emulador.
   (2026-12-18)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
@@ -35,5 +37,4 @@ se borra.
 
 - GitHub: cuenta `BRKS3C`, repositorio **privado** `BRKS3C/ProDOCS`, rama `main`. Los commits
   usan el email *noreply* de GitHub, configurado solo en este repositorio.
-- Carpeta local: `%USERPROFILE%\Desktop\A\VM\ProDOCS`. El nombre es provisional y se
-  puede renombrar a `ProDOCS`.
+- Carpeta local: `%USERPROFILE%\Desktop\A\VM\ProDOCS`.

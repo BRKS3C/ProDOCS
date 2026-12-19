@@ -29,6 +29,10 @@ se borra.
   segundo plano; aquí y en ReWALL. (2026-12-18)
 - Hará más proyectos en Rust en este PC. El otro, por ahora, es **ReWALL** (`..\ReWALL`).
   (2026-12-18)
+- **Se adapta el programa a los tests, no los tests al programa**, para que los tests y las
+  pruebas de seguridad sean efectivos y reales. Si fallan, se arregla el programa; un test
+  solo se cambia con su aprobación. Aquí y en ReWALL. Regla en `CLAUDE.md`, "Regla de oro".
+  (2026-12-19)
 
 ## Lo que ha decidido o rechazado
 

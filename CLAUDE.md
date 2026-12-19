@@ -126,6 +126,27 @@ se hace**, no solo al final de la sesión.
 5. Si algo falla, no se fusiona. Nunca se borra, se ignora (`#[ignore]`) ni se debilita un
    test para que pase sin que el usuario lo apruebe explícitamente.
 6. Para arreglar un bug, primero se escribe un test que lo reproduzca y después el arreglo.
+7. **Se adapta el programa a los tests, no los tests al programa** (ver abajo).
+
+### Se adapta el programa a los tests, no los tests al programa
+
+Decisión del usuario (2026-12-19), aquí y en ReWALL: para que los tests y las pruebas de
+seguridad sean **efectivos y reales**, el programa se adapta a ellos, y nunca al revés.
+
+- Un test describe lo que la app **debe** hacer, sacado de los requisitos (`PLANS.md`) y de
+  los "Principios del producto", y no de lo que el código hace en ese momento. Se escribe
+  antes que el código o sin mirarlo para decidir qué esperar.
+- Si un test o una prueba de seguridad falla, **se arregla el programa**. No se cambia lo que
+  el test espera, no se rebaja su exigencia (comparaciones más laxas, casos quitados, límites
+  más altos, tolerancias nuevas, aceptar bytes distintos en un test de ida y vuelta) y no se
+  reescribe para que coincida con la salida actual.
+- Lo mismo con los datos de prueba: los fixtures y los golden no se retocan para que la app
+  los abra o los acierte. Es la app la que tiene que tratar bien el archivo.
+- Lo mismo en el emulador: si una prueba en Android falla, se arregla la app, no el guion ni
+  lo que se da por bueno en las capturas o en `logcat`.
+- Si Claude cree que el que está mal es el test (porque espera algo que no es lo correcto), lo
+  explica al usuario con el motivo y solo lo cambia con su aprobación explícita (punto 5). El
+  cambio y su motivo se anotan en el informe de `tests/reports/`.
 
 ## Todo en Rust
 

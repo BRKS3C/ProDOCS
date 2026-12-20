@@ -43,6 +43,17 @@ Actualizado el 2026-12-18:
 
 ## Historial
 
+### 2026-12-20 — Reglas: borrar prompts sin esperar y seguridad con `security-audit` (desde una sesión de ReWALL)
+
+- **Hecho**: dos decisiones del usuario, aquí y en ReWALL:
+  - Cada prompt se borra en cuanto deja de servir, sin esperar a nada, y `prompts/README.md`
+    dice siempre cuál es el siguiente (`CLAUDE.md`, reglas 4 y 6; `MEMORY.md`).
+  - Todas las búsquedas de vulnerabilidades y auditorías, con la skill `security-audit` de
+    Cloudflare, instalada en `~\.claude\skills\` (`CLAUDE.md`, "Herramientas de Claude";
+    `MEMORY.md`; `SKILLS.md`, que remite a la receta de ReWALL).
+- **Tests**: no aplica (solo documentación).
+- **Siguiente paso**: sin cambios, `prompts/01-emulador-y-primera-app.md`.
+
 ### 2026-12-18 — Regla: subir a GitHub cada cambio (desde una sesión de ReWALL)
 
 **Hecho**

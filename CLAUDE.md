@@ -204,6 +204,22 @@ seguridad sean **efectivos y reales**, el programa se adapta a ellos, y nunca al
   del perfil `.cache\chrome-devtools-mcp`. Receta en `SKILLS.md`.
 - **Administrador sin UAC**: lo que necesite administrador se lanza con la tarea
   `\Claude\AdminRunner`, nunca con `Start-Process -Verb RunAs` (ver "Entorno").
+- **Seguridad**: **todas las búsquedas de vulnerabilidades y auditorías se hacen con la skill
+  `security-audit`** de Cloudflare (decisión del usuario, 2026-12-20; aquí y en ReWALL),
+  instalada en `~\.claude\skills\security-audit`, no con `/security-review` ni
+  `cargo audit`:
+  - cada cambio que toque código, dependencias o scripts: su modo *diff review* sobre el diff
+    de la rama, antes de fusionar; cuenta todo hallazgo, bloquee su `gate` o no;
+  - si cambia un lockfile (`Cargo.lock`, Gradle): `deps/scan-deps.cjs --advisories`. Aquí,
+    antes de enviar a OSV los nombres y versiones de las dependencias públicas, se pregunta
+    al usuario (su permiso sin preguntar es solo para ReWALL);
+  - auditoría completa (*unit review*) al cerrar cada fase y antes de publicar, con la
+    aprobación del usuario de lo que calcula `advise.cjs` (agentes, tiempo y coste);
+  - lo que genera se queda en `%LOCALAPPDATA%\security-audit\ProDOCS\<fecha>-<rama>\`, nunca
+    en el repositorio.
+
+  Receta en el `SKILLS.md` de ReWALL, "Revisión de seguridad con la skill
+  `security-audit`".
 
 ## Principios del producto
 

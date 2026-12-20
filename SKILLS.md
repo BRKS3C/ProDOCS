@@ -59,6 +59,15 @@ Plantilla para cada receta nueva:
   el prompt 02 de ReWALL (documentación de Microsoft); también se comprobó cerrarlo y que
   `list_pages` lo vuelva a abrir.
 
+### Revisión de seguridad con la skill `security-audit`
+- **Cuándo**: toda búsqueda de vulnerabilidades o auditoría (`CLAUDE.md`, "Herramientas de
+  Claude").
+- **Cómo**: la receta completa está en el `SKILLS.md` de ReWALL ("Revisión de seguridad con la
+  skill `security-audit`"): instalación, *diff review* con `build-packet.cjs` y `gate.cjs`,
+  dependencias con `scan-deps.cjs` y auditoría completa. Aquí, con `OUT` en
+  `%LOCALAPPDATA%\security-audit\ProDOCS\`.
+- **Comprobado**: 2026-12-20, en ReWALL. En ProDOCS aún no hay código que revisar.
+
 ### Ejecutar como administrador sin aviso de UAC
 - **Cuándo**: cualquier cosa que necesite administrador. El usuario no quiere aceptar avisos de
   UAC: **no usar `Start-Process -Verb RunAs`**. Vale igual en ProDOCS y en ReWALL.

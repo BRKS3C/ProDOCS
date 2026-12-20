@@ -16,6 +16,9 @@ se borra.
 - **Un prompt que ya no sirve (terminado u obsoleto) se borra sin dejar rastro**: del PC, de
   GitHub y del historial de git, siempre, aquí y en ReWALL. Solo lo innecesario (regla 6 de
   "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
+- **Todas las búsquedas de vulnerabilidades y auditorías, con la skill `security-audit`** de
+  Cloudflare (`~\.claude\skills\security-audit`), no con `/security-review` ni
+  `cargo audit`. Aquí y en ReWALL. Regla en `CLAUDE.md`, "Herramientas de Claude". (2026-12-20)
 - **Y se borra en cuanto deja de servir, sin esperar**: aunque su rama no esté fusionada o lo
   que falte pase a otro prompt. Si quedan prompts viejos, el usuario se lía y no sabe cuál
   toca en la siguiente sesión; `prompts/README.md` dice siempre cuál es el siguiente. Aquí y

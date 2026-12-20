@@ -16,6 +16,10 @@ se borra.
 - **Un prompt que ya no sirve (terminado u obsoleto) se borra sin dejar rastro**: del PC, de
   GitHub y del historial de git, siempre, aquí y en ReWALL. Solo lo innecesario (regla 6 de
   "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
+- **Y se borra en cuanto deja de servir, sin esperar**: aunque su rama no esté fusionada o lo
+  que falte pase a otro prompt. Si quedan prompts viejos, el usuario se lía y no sabe cuál
+  toca en la siguiente sesión; `prompts/README.md` dice siempre cuál es el siguiente. Aquí y
+  en ReWALL. (2026-12-20)
 - Todo se prueba antes de llegar a `main`, y Claude prueba la app él mismo en el emulador.
   (2026-12-18)
 - **Todo se sube a GitHub, cada cambio**: commit y push en cuanto se hace, también en las

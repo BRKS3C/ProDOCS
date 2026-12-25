@@ -6,8 +6,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 4 (XLSX y búsqueda con enfoque) terminada.
-- **Último hito**: la lógica para cambiar una celda de Excel sin alterar lo demás (aún no está
-  en la app). En `main`.
+- **Último hito**: la lógica para cambiar una celda de Excel sin alterar lo demás y con los
+  totales al día (aún no está en la app). En `main`.
 - **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
   ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
 - **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
@@ -17,8 +17,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
   archivo que deja la búsqueda (5 por MB), que no depende del ancho; para eso la app tendría que
   escribir también ese número en el registro. No se ha cambiado nada.
-- **Siguiente paso**: `prompts/13b-xlsx-totales.md`; después, 14 (editar XLSX en la app). El
-  índice está en `prompts/README.md`.
+- **Pendiente de tu permiso**: una fórmula que **copia un texto** (`=A1`) conserva lo que tenía
+  y se avisa, porque el test `con_prefijos_de_espacio_de_nombres` espera que esa celda no
+  cambie. Si quieres que también quede al día, hay que cambiar lo que espera ese test. En tus
+  cuadrantes no hay ninguna.
+- **Siguiente paso**: `prompts/14-xlsx-editar.md` (editar XLSX en la app). El índice está en
+  `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -50,6 +54,17 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 13b: los totales al día al cambiar una celda
+
+- **Hecho**:
+  - `Workbook::change` recalcula lo que depende de la celda (`SUM`, `COUNTIF`, cuentas,
+    comparaciones y copias) y dice qué no ha podido y si una hora queda como texto dentro de una
+    suma. Lo decidido, en `PLANS.md`, «Editar celdas de Excel».
+  - En tus cuadrantes solo hay `SUM` y sumas con `+`. Sobre copias (borradas): 198 cambios,
+    todos los totales cuadran, 5 ms como mucho cada uno.
+  - 379 tests en verde. En `main`.
+- **Siguiente**: `prompts/14-xlsx-editar.md`.
 
 ### 2026-12-25 — Prompt 13: cambiar una celda de un XLSX sin alterar lo demás
 

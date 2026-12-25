@@ -659,6 +659,9 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   El programa toma del propio archivo lo que vaya a buscar y **solo imprime números** (filas,
   recuentos, combinadas), nunca textos de celdas. Para la estructura en bruto basta `zipfile` de
   Python, con la misma regla.
+- **Lo que guardó Excel sirve de oráculo** para las fórmulas: cambiar celdas en copias (en el
+  scratchpad) y, con un guion de Python aparte, rehacer cada total y compararlo con lo guardado.
+  Borrar las copias al acabar.
 - **Comprobado**: 2026-12-25 (cuatro libros).
 
 ### Texto: codificación

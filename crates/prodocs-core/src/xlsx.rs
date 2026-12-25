@@ -1,15 +1,63 @@
-//! Libros XLSX (Excel): hojas, valores, fórmulas y celdas combinadas.
+//! Libros XLSX (Excel): hojas, valores, fórmulas, celdas combinadas y lo que enseña cada
+//! celda (su texto y su aspecto).
 //!
 //! Solo lee. El archivo no se toca: quien lo abre conserva sus bytes, y cada hoja recuerda de
 //! qué parte del ZIP salió para que, al editar, se pueda reescribir solo esa.
 
+mod format;
 mod read;
+mod styles;
 mod xml;
 
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use crate::table::Table;
+
 pub use read::read;
+
+/// Un color opaco.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Color {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+}
+
+impl Color {
+    /// De un número como `0xRRGGBB`.
+    pub const fn rgb(value: u32) -> Color {
+        let [_, red, green, blue] = value.to_be_bytes();
+        Color { red, green, blue }
+    }
+}
+
+/// Hacia dónde va el texto dentro de su celda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+/// El aspecto de una celda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Look {
+    /// El color de fondo; sin él, el de la app.
+    pub fill: Option<Color>,
+    /// El color de la letra. Sin él, el de la app; sobre un relleno siempre hay uno.
+    pub color: Option<Color>,
+    pub bold: bool,
+    pub align: Align,
+}
+
+/// Cuántas filas de arriba y columnas de la izquierda no se mueven al desplazarse.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Frozen {
+    pub rows: usize,
+    pub columns: usize,
+}
 
 /// Las dimensiones de una hoja de Excel.
 const MAX_ROWS: usize = 1_048_576;
@@ -318,6 +366,39 @@ impl Sheet {
             .get(index + 1)
             .map_or(self.cells.len(), |&(_, start)| start);
         self.row_starts[index].1..end
+    }
+
+    /// El texto que enseñaría Excel en la celda: el número con su formato, o su valor si el
+    /// formato no se sabe aplicar.
+    pub fn text(&self, _row: usize, _column: usize) -> Cow<'_, str> {
+        todo!()
+    }
+
+    pub fn look(&self, _row: usize, _column: usize) -> Look {
+        todo!()
+    }
+
+    /// El ancho de una columna en caracteres, como lo guarda Excel.
+    pub fn column_width(&self, _column: usize) -> f32 {
+        todo!()
+    }
+
+    pub fn column_hidden(&self, _column: usize) -> bool {
+        todo!()
+    }
+
+    pub fn row_hidden(&self, _row: usize) -> bool {
+        todo!()
+    }
+
+    pub fn frozen(&self) -> Frozen {
+        todo!()
+    }
+
+    /// El texto de la hoja para la rejilla, con las letras de Excel de cabecera. Llega hasta la
+    /// última celda con un valor o un color de fondo, o combinada.
+    pub fn table(&self) -> Result<Table, Error> {
+        todo!()
     }
 
     fn show(&self, cell: &Stored) -> Cell<'_> {

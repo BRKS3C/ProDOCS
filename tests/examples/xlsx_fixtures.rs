@@ -62,6 +62,12 @@ struct Sheet {
     name: &'static str,
     cells: BTreeMap<(u32, u32), (u32, Content)>,
     merges: Vec<String>,
+    /// Lo que no es como en un cuadrante: la vista, la altura por defecto, las columnas y los
+    /// atributos de las filas (que han de tener alguna celda).
+    view: Option<&'static str>,
+    format: Option<&'static str>,
+    cols: Option<&'static str>,
+    rows: BTreeMap<u32, &'static str>,
 }
 
 impl Sheet {
@@ -386,6 +392,189 @@ fn escape(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
+// La vista, las filas y las columnas de un cuadrante.
+const ROSTER_VIEW: &str = "<sheetViews><sheetView workbookViewId=\"0\">\
+    <pane ySplit=\"2\" topLeftCell=\"A3\" activePane=\"bottomLeft\" state=\"frozen\"/>\
+    </sheetView></sheetViews>";
+const ROSTER_FORMAT: &str = "<sheetFormatPr defaultRowHeight=\"15\"/>";
+const ROSTER_COLS: &str = "<cols><col min=\"1\" max=\"1\" width=\"36\" customWidth=\"1\"/>\
+    <col min=\"2\" max=\"33\" width=\"9.5\" customWidth=\"1\"/>\
+    <col min=\"34\" max=\"34\" width=\"11.5\" customWidth=\"1\"/></cols>";
+
+/// El 1 de diciembre de 2026 como número de serie.
+const DECEMBER_FIRST: f64 = 46357.0;
+
+/// Un caso por fila: qué es en la columna A y el valor, con su formato, en la B. Los índices de
+/// estilo son los de `formats_styles`.
+fn formats() -> Sheet {
+    let mut sheet = Sheet::new("FORMATOS");
+    sheet.view = Some(
+        "<sheetViews><sheetView workbookViewId=\"0\"><pane xSplit=\"1\" ySplit=\"1\" \
+         topLeftCell=\"B2\" activePane=\"bottomRight\" state=\"frozen\"/></sheetView></sheetViews>",
+    );
+    sheet.format = Some("<sheetFormatPr defaultColWidth=\"11\" defaultRowHeight=\"15\"/>");
+    sheet.cols = Some(
+        "<cols><col min=\"1\" max=\"1\" width=\"24\" customWidth=\"1\"/>\
+         <col min=\"2\" max=\"2\" width=\"14.5\" customWidth=\"1\"/>\
+         <col min=\"3\" max=\"3\" width=\"9\" hidden=\"1\" customWidth=\"1\"/>\
+         <col min=\"4\" max=\"5\" width=\"6\" style=\"14\" customWidth=\"1\"/></cols>",
+    );
+    for (column, title) in ["CASO", "VALOR", "OCULTA"].into_iter().enumerate() {
+        sheet.text(1, column as u32, 1, title);
+    }
+    let text = |text: &str| Content::Text(text.to_owned());
+    let cases = [
+        ("hora", 2, Content::Number(day_fraction(7))),
+        ("hora con cero", 3, Content::Number(day_fraction(7))),
+        ("total de horas", 4, Content::Number(day_fraction(160))),
+        ("hora de aquí", 5, Content::Number(15.5 / 24.0)),
+        ("fecha", 6, Content::Number(DECEMBER_FIRST)),
+        ("mes", 7, Content::Number(DECEMBER_FIRST)),
+        ("fecha larga", 8, Content::Number(DECEMBER_FIRST)),
+        ("entero", 9, Content::Number(1_234_567.0)),
+        ("decimal", 10, Content::Number(7.5)),
+        ("importe", 11, Content::Number(-1234.5)),
+        ("porcentaje", 12, Content::Number(0.125)),
+        ("sin formato", PLAIN, Content::Number(0.1 + 0.2)),
+        ("formato que no se sabe", 13, Content::Number(1234.5)),
+        ("hora escrita como texto", 2, text("23:00:00")),
+        ("vacía con color", 14, Content::Empty),
+        ("fila oculta", PLAIN, Content::Number(1.0)),
+        ("color de toda la fila", 16, Content::Empty),
+        ("cero que no se ve", 17, Content::Number(0.0)),
+        ("centrada", 18, text("V")),
+        ("color", 15, text("B")),
+        (
+            "sí o no",
+            PLAIN,
+            Content::Formula("1=1".to_owned(), Result_::Bool(true)),
+        ),
+    ];
+    for (row, (case, style, content)) in (2..).zip(cases) {
+        let label = if row == 18 { style } else { PLAIN };
+        sheet.text(row, 0, label, case);
+        // La fila 18 solo tiene la etiqueta: su color es el de la fila.
+        if row != 18 {
+            sheet.set(row, 1, style, content);
+        }
+    }
+    sheet.rows.insert(17, " hidden=\"1\"");
+    sheet.rows.insert(18, " s=\"16\" customFormat=\"1\"");
+    sheet
+}
+
+/// Los estilos de `formats`: colores de tema (con matiz), de la paleta y directos.
+fn formats_styles() -> String {
+    let formats: String = [
+        (164, "hh:mm"),
+        (165, "[h]:mm"),
+        (166, r"[$-C0A]h\:mm"),
+        (167, r"[$-C0A]mmm\-yy"),
+        (168, r"[$-F800]dddd\,\ mmmm\ dd\,\ yyyy"),
+        (169, "#,##0.00\\ \"€\";[Red]\\-#,##0.00\\ \"€\""),
+        (170, "0;-0;;@"),
+    ]
+    .iter()
+    .map(|(id, code)| {
+        format!(
+            "<numFmt numFmtId=\"{id}\" formatCode=\"{}\"/>",
+            escape(code)
+        )
+    })
+    .collect();
+    let font = |bold: &str, color: &str| {
+        format!("<font>{bold}<sz val=\"11\"/><color {color}/><name val=\"Calibri\"/></font>")
+    };
+    let fonts = [
+        font("", "theme=\"1\""),
+        font("<b/>", "theme=\"0\""),
+        font("<b val=\"0\"/>", "indexed=\"12\""),
+    ];
+    let fill = |color: &str| {
+        format!(
+            "<fill><patternFill patternType=\"solid\"><fgColor {color}/>\
+             <bgColor indexed=\"64\"/></patternFill></fill>"
+        )
+    };
+    let fills = [
+        "<fill><patternFill patternType=\"none\"/></fill>".to_owned(),
+        "<fill><patternFill patternType=\"gray125\"/></fill>".to_owned(),
+        fill("theme=\"4\""),
+        fill("theme=\"4\" tint=\"0.7999816888943144\""),
+        fill("indexed=\"13\""),
+        fill("theme=\"0\" tint=\"-0.1499984740745262\""),
+    ];
+    // Formato, fuente, relleno y alineación, en el orden de los índices.
+    let xfs: String = [
+        (0, 0, 0, ""),
+        (0, 1, 2, "center"),
+        (20, 0, 0, ""),
+        (164, 0, 0, ""),
+        (165, 0, 0, ""),
+        (166, 0, 0, ""),
+        (14, 0, 0, ""),
+        (167, 0, 0, ""),
+        (168, 0, 0, ""),
+        (3, 0, 0, ""),
+        (2, 0, 0, ""),
+        (169, 0, 0, ""),
+        (10, 0, 0, ""),
+        (11, 0, 0, ""),
+        (20, 0, 3, ""),
+        (0, 2, 4, ""),
+        (0, 0, 5, ""),
+        (170, 0, 0, ""),
+        (0, 0, 0, "center"),
+    ]
+    .iter()
+    .map(|&(format, font, fill, align)| {
+        let start = format!(
+            "<xf numFmtId=\"{format}\" fontId=\"{font}\" fillId=\"{fill}\" borderId=\"0\" \
+             xfId=\"0\""
+        );
+        match align {
+            "" => format!("{start}/>"),
+            _ => format!("{start}><alignment horizontal=\"{align}\"/></xf>"),
+        }
+    })
+    .collect();
+    format!(
+        "{XML}<styleSheet xmlns=\"{MAIN}\"><numFmts>{formats}</numFmts>\
+         <fonts>{}</fonts><fills>{}</fills>\
+         <borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\
+         <cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/>\
+         </cellStyleXfs><cellXfs>{xfs}</cellXfs></styleSheet>",
+        fonts.concat(),
+        fills.concat()
+    )
+}
+
+/// Un tema con un primer color de énfasis propio, para que se note si no se lee.
+fn theme_xml() -> String {
+    let colors: String = [
+        ("dk2", "44546A"),
+        ("lt2", "E7E6E6"),
+        ("accent1", "336699"),
+        ("accent2", "ED7D31"),
+        ("accent3", "A5A5A5"),
+        ("accent4", "FFC000"),
+        ("accent5", "5B9BD5"),
+        ("accent6", "70AD47"),
+        ("hlink", "0563C1"),
+        ("folHlink", "954F72"),
+    ]
+    .iter()
+    .map(|(name, rgb)| format!("<a:{name}><a:srgbClr val=\"{rgb}\"/></a:{name}>"))
+    .collect();
+    format!(
+        "{XML}<a:theme xmlns:a=\"http://schemas.openxmlformats.org/drawingml/2006/main\" \
+         name=\"Propio\"><a:themeElements><a:clrScheme name=\"Propio\">\
+         <a:dk1><a:sysClr val=\"windowText\" lastClr=\"000000\"/></a:dk1>\
+         <a:lt1><a:sysClr val=\"window\" lastClr=\"FFFFFF\"/></a:lt1>{colors}\
+         </a:clrScheme></a:themeElements></a:theme>"
+    )
+}
+
 const XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>"#;
 const MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 const RELS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
@@ -398,15 +587,11 @@ fn sheet_xml(sheet: &Sheet, mut shared: Option<&mut Vec<String>>) -> String {
     let columns = sheet.cells.keys().map(|&(_, column)| column).max();
     let mut xml = format!(
         "{XML}<worksheet xmlns=\"{MAIN}\" xmlns:r=\"{RELS}\">\
-         <dimension ref=\"A1:{}{rows}\"/>\
-         <sheetViews><sheetView workbookViewId=\"0\">\
-         <pane ySplit=\"2\" topLeftCell=\"A3\" activePane=\"bottomLeft\" state=\"frozen\"/>\
-         </sheetView></sheetViews>\
-         <sheetFormatPr defaultRowHeight=\"15\"/>\
-         <cols><col min=\"1\" max=\"1\" width=\"36\" customWidth=\"1\"/>\
-         <col min=\"2\" max=\"33\" width=\"9.5\" customWidth=\"1\"/>\
-         <col min=\"34\" max=\"34\" width=\"11.5\" customWidth=\"1\"/></cols><sheetData>",
+         <dimension ref=\"A1:{}{rows}\"/>{}{}{}<sheetData>",
         column_name(columns.unwrap_or(0)),
+        sheet.view.unwrap_or(ROSTER_VIEW),
+        sheet.format.unwrap_or(ROSTER_FORMAT),
+        sheet.cols.unwrap_or(ROSTER_COLS),
     );
     let mut open = None;
     for (&(row, column), (style, content)) in &sheet.cells {
@@ -414,7 +599,8 @@ fn sheet_xml(sheet: &Sheet, mut shared: Option<&mut Vec<String>>) -> String {
             if open.is_some() {
                 xml.push_str("</row>");
             }
-            xml.push_str(&format!("<row r=\"{row}\">"));
+            let attributes = sheet.rows.get(&row).copied().unwrap_or_default();
+            xml.push_str(&format!("<row r=\"{row}\"{attributes}>"));
             open = Some(row);
         }
         let start = format!("<c r=\"{}{row}\" s=\"{style}\"", column_name(column));
@@ -517,7 +703,12 @@ fn styles_xml() -> String {
 }
 
 /// El libro entero, como lo escribiría una hoja de cálculo.
-fn workbook(sheets: &[Sheet], shared_strings: bool) -> Vec<u8> {
+fn workbook(
+    sheets: &[Sheet],
+    shared_strings: bool,
+    styles: String,
+    theme: Option<String>,
+) -> Vec<u8> {
     let mut shared = Vec::new();
     let mut parts = Vec::new();
     for (n, sheet) in sheets.iter().enumerate() {
@@ -577,6 +768,17 @@ fn workbook(sheets: &[Sheet], shared_strings: bool) -> Vec<u8> {
             ),
         ));
     }
+    if let Some(theme) = theme {
+        types.push_str(
+            "<Override PartName=\"/xl/theme/theme1.xml\" \
+             ContentType=\"application/vnd.openxmlformats-officedocument.theme+xml\"/>",
+        );
+        links.push_str(&format!(
+            "<Relationship Id=\"rId{}\" Type=\"{RELS}/theme\" Target=\"theme/theme1.xml\"/>",
+            next + 2
+        ));
+        parts.push(("xl/theme/theme1.xml".to_owned(), theme));
+    }
     types.push_str("</Types>");
     links.push_str("</Relationships>");
 
@@ -589,7 +791,7 @@ fn workbook(sheets: &[Sheet], shared_strings: bool) -> Vec<u8> {
         ("_rels/.rels".to_owned(), root),
         ("xl/workbook.xml".to_owned(), book),
         ("xl/_rels/workbook.xml.rels".to_owned(), links),
-        ("xl/styles.xml".to_owned(), styles_xml()),
+        ("xl/styles.xml".to_owned(), styles),
     ];
     all.append(&mut parts);
     zip(&all)
@@ -634,23 +836,32 @@ fn measure() {
         ("números y textos compartidos", false),
         ("todo en línea", true),
     ] {
-        let bytes = workbook(&[large(as_text)], !as_text);
-        let mut times: Vec<f64> = (0..5)
+        let bytes = workbook(&[large(as_text)], !as_text, styles_xml(), None);
+        let (mut reading, mut showing): (Vec<f64>, Vec<f64>) = (0..5)
             .map(|_| {
                 let start = Instant::now();
                 let book = xlsx::read(&bytes).expect("es un XLSX");
-                let time = start.elapsed().as_secs_f64() * 1000.0;
+                let read = start.elapsed().as_secs_f64() * 1000.0;
                 let cells = book.sheets()[0].cells().count();
                 assert_eq!(cells, (LARGE_ROWS * LARGE_COLUMNS) as usize);
-                time
+                let start = Instant::now();
+                let table = book.sheets()[0].table().expect("cabe");
+                let shown = start.elapsed().as_secs_f64() * 1000.0;
+                assert_eq!(table.rows(), LARGE_ROWS as usize);
+                (read, shown)
             })
-            .collect();
-        times.sort_by(f64::total_cmp);
+            .unzip();
+        reading.sort_by(f64::total_cmp);
+        showing.sort_by(f64::total_cmp);
         println!(
-            "{label}: {:.0} ms (de {:.0} a {:.0}), archivo de {} kB",
-            times[2],
-            times[0],
-            times[4],
+            "{label}: leer {:.0} ms (de {:.0} a {:.0}), dar formato {:.0} ms (de {:.0} a {:.0}), \
+             archivo de {} kB",
+            reading[2],
+            reading[0],
+            reading[4],
+            showing[2],
+            showing[0],
+            showing[4],
             bytes.len() / 1024
         );
     }
@@ -668,10 +879,17 @@ fn main() {
         roster("NOCHES", &[ALVARO, BEGONA]),
     ];
     for (name, bytes) in [
-        ("cuadrante-sintetico.xlsx", workbook(&rosters, true)),
+        (
+            "cuadrante-sintetico.xlsx",
+            workbook(&rosters, true, styles_xml(), None),
+        ),
         (
             "cuadrante-horas-texto.xlsx",
-            workbook(&[text_hours()], false),
+            workbook(&[text_hours()], false, styles_xml(), None),
+        ),
+        (
+            "formatos.xlsx",
+            workbook(&[formats()], true, formats_styles(), Some(theme_xml())),
         ),
     ] {
         std::fs::write(folder.join(name), &bytes).expect("escribir el fixture");

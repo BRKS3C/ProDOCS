@@ -35,3 +35,4 @@ cuadrante de trabajo. Sirven a `integration/`.
 | --- | --- | --- | --- |
 | `data/xlsx/cuadrante-sintetico.xlsx` | Del proyecto | Del proyecto | 3 hojas, días en las filas 1-2 (repetidas antes de la leyenda), bloques de 3 filas con el nombre combinado (con y sin número), horas como fracción de día, códigos, un texto partido, turnos de noche, `SUM` en AH, totales con fórmulas compartidas y leyenda de colores |
 | `data/xlsx/cuadrante-horas-texto.xlsx` | Del proyecto | Del proyecto | Una persona: 1 hoja, todo el texto en línea y las horas como texto |
+| `data/xlsx/formatos.xlsx` | Del proyecto | Del proyecto | Un formato de número por fila (horas, fechas, enteros, decimales, importe, porcentaje y uno que no se sabe), colores de tema con matiz, de la paleta y directos, fila y columna ocultas, color de fila y de columna enteras, anchos y paneles inmovilizados |

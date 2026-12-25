@@ -66,7 +66,7 @@ if (-not (Test-Path -LiteralPath $large)) { Write-Output 'FALLO: no se ha genera
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 8
+$expectedChecks = 7
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()

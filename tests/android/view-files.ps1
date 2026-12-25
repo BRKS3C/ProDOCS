@@ -86,11 +86,12 @@ $utf16 = Join-Path $local 'utf16.txt'
 $ansi = Join-Path $local 'windows.txt'
 [IO.File]::WriteAllBytes($ansi, [Text.Encoding]::GetEncoding(1252).GetBytes("A${n}o se${n}alado $([char]0x2013) $([char]0x201C)comillas$([char]0x201D) 5 $([char]0x20AC)`r`n"))
 
-# Cada caso: archivo, tipo, lo que se busca (o nada) y cuantas filas debe dejar la busqueda.
+# Cada caso: archivo, tipo, lo que se busca (o nada) y cuantas filas debe dejar la busqueda. En
+# el registro, por cada MB: la coincidencia y dos lineas a cada lado, de dos filas cada una.
 $cases = @(
     @{ Path = $utf16; Type = 'text/plain'; Query = $null }
     @{ Path = $ansi; Type = 'text/plain'; Query = $null }
-    @{ Path = $log; Type = 'text/plain'; Query = 'error'; Found = 5 * $LargeMB }
+    @{ Path = $log; Type = 'text/plain'; Query = 'error'; Found = 10 * $LargeMB }
     @{ Path = $json; Type = 'application/json'; Query = 'aguja'; Found = 5 }
     @{ Path = $binary; Type = 'application/octet-stream'; Query = 'prodocs-marca'; Found = $null }
 )
@@ -98,7 +99,7 @@ $cases = @(
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $checks = 0
-$expectedChecks = $cases.Count + @($cases | Where-Object { $_.Query }).Count
+$expectedChecks = 2 * $cases.Count + @($cases | Where-Object { $_.Query }).Count
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -135,6 +136,18 @@ function Save-Screen([string]$Name) {
     & $adb -s $Serial shell screencap -p /sdcard/prodocs-screen.png
     & $adb -s $Serial pull /sdcard/prodocs-screen.png $screen 2>&1 | Out-Null
     & $adb -s $Serial shell rm /sdcard/prodocs-screen.png
+}
+
+# La vista llega hasta abajo: el margen de las filas, con su color (claro u oscuro), sigue justo
+# encima de la barra de navegacion. Si no, la app cree que el teclado sigue puesto.
+function Test-FillsScreen([string]$Name) {
+    $path = Join-Path $OutDir "$Name.png"
+    if (-not (Test-Path -LiteralPath $path)) { return $false }
+    Add-Type -AssemblyName System.Drawing
+    $bitmap = New-Object System.Drawing.Bitmap $path
+    try { $pixel = $bitmap.GetPixel(20, $bitmap.Height - 140) }
+    finally { $bitmap.Dispose() }
+    return ('{0:X2}{1:X2}{2:X2}' -f $pixel.R, $pixel.G, $pixel.B) -in 'E8EAF2', '23262F'
 }
 
 function Get-Memory {
@@ -177,6 +190,9 @@ try {
         Write-Output "$name : $((Get-Item -LiteralPath $case.Path).Length) bytes, leer $reading ms, preparar $preparing ms, $shownRows filas, memoria $(Get-Memory)"
         Save-Screen "$index-abierto"
         $checks++
+        # Tambien cuando llega con el teclado puesto por la busqueda del archivo anterior.
+        if (Test-FillsScreen "$index-abierto") { $checks++ }
+        else { $failures += "$name : la vista no llega hasta abajo" }
 
         # Desplazar con el dedo.
         foreach ($swipe in 1..4) { & $adb -s $Serial shell input swipe 500 1800 500 500 150 }

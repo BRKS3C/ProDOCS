@@ -53,6 +53,10 @@ fn android_main(app: slint::android::AndroidApp) {
             {
                 open_incoming(&ui, &app);
             }
+            // Sin esto, un archivo que llega con el teclado puesto se ve con su hueco.
+            if matches!(event, PollEvent::Main(MainEvent::GainedFocus)) {
+                android::refresh_insets(&app);
+            }
         }
     };
     // Android puede recrear la actividad sin cerrar el proceso y volver a llamar aquí.

@@ -12,8 +12,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   búsqueda en ella (solo en el emulador); para Excel, `tests/android/view-xlsx.ps1` (sus
   coordenadas `-Button`, `-Tab` y `-Search` hay que sacarlas en el móvil). Si conserva
   `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: decidir con el usuario el orden de la fase 5 (`PLANS.md`, «Catálogo de
-  formatos») y escribir sus prompts.
+- **Siguiente paso**: `prompts/11b-probar-movil.md`; después, del 12 al 14 (zoom y editar
+  XLSX). El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 

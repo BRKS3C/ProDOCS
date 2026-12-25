@@ -2087,6 +2087,7 @@ version = "0.1.0"
 dependencies = [
  "android_logger",
  "i-slint-backend-testing",
+ "i-slint-core",
  "jni 0.22.5",
  "log",
  "prodocs-core",

@@ -14,6 +14,8 @@ prodocs-core = { path = "crates/prodocs-core" }
 slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2"] }
 slint-build = "1.19.1"
 i-slint-backend-testing = "=1.19.1"
+# Solo para que los tests manden toques dedo a dedo, como Android.
+i-slint-core = { version = "=1.19.1", default-features = false }
 log = "0.4"
 # La misma que usan Slint y android-activity.
 jni = "0.22"

@@ -6,17 +6,18 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 4 (XLSX y búsqueda con enfoque) terminada.
-- **Último hito**: al buscar en un XLSX, cada hoja deja las cabeceras y el bloque de la persona;
-  las pestañas dicen dónde hay coincidencias. En `main`.
+- **Último hito**: la hoja de Excel se amplía y se reduce con dos dedos (50 %–200 %). En `main`.
 - **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
   ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
+- **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
+  toques inyectados que reduce al 50 %; ampliar, con los tests y el emulador.
 - **Pendiente de tu permiso**: `tests/android/view-files.ps1` falla en el móvil («se esperaban
   500 filas y hay 700») aunque la app está bien: cuenta filas de pantalla y da por hecho dos por
   línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
   archivo que deja la búsqueda (5 por MB), que no depende del ancho; para eso la app tendría que
   escribir también ese número en el registro. No se ha cambiado nada.
-- **Siguiente paso**: `prompts/12-zoom.md`; después, del 13 al 14 (editar XLSX). El índice está
-  en `prompts/README.md`.
+- **Siguiente paso**: `prompts/13-xlsx-guardar-celda.md`; después, 13b y 14 (editar XLSX). El
+  índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -48,6 +49,18 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 12: ampliar y reducir la hoja con dos dedos
+
+- **Hecho**:
+  - Slint entrega el gesto en Android: no han hecho falta botones «−» y «+». Lo decidido (límites,
+    qué se amplía, qué se conserva), en `PLANS.md`, «Ver XLSX»; la receta y sus trampas, en
+    `SKILLS.md`, «Ampliar y reducir con dos dedos».
+  - 330 tests en verde; en el emulador, `zoom.ps1` 4 de 4 (nuevo) y `view-xlsx.ps1` 9 de 9.
+  - En el nubia, un pellizco inyectado deja la hoja al 50 %. El resto de la prueba se hizo en el
+    emulador porque estabas usando el móvil (la app pasó delante un par de veces antes de verlo).
+  - Dependencia nueva solo para los tests: `i-slint-core`, para mandar toques dedo a dedo.
+- **Siguiente**: `prompts/13-xlsx-guardar-celda.md`.
 
 ### 2026-12-25 — Prompt 11b: probado en el móvil
 

@@ -26,3 +26,12 @@ con un script). Sirven a `roundtrip/`.
 | `other/txt/windows-1252.txt` | Del proyecto | Del proyecto | Windows-1252 con un byte (`0x81`) sin letra |
 | `other/txt/vacio.txt`, `solo-marca.txt` | Del proyecto | Del proyecto | Vacío, con y sin marca |
 | `other/bin/todos-los-bytes.bin` | Del proyecto | Del proyecto | Binario con todos los valores de un byte |
+
+Los de `data/xlsx/` los genera `cargo run -p prodocs-tests --example xlsx_fixtures`
+(`examples/xlsx_fixtures.rs`), con nombres y turnos inventados; su estructura imita la de un
+cuadrante de trabajo. Sirven a `integration/`.
+
+| Archivo | Origen | Licencia | Qué caso cubre |
+| --- | --- | --- | --- |
+| `data/xlsx/cuadrante-sintetico.xlsx` | Del proyecto | Del proyecto | 3 hojas, días en las filas 1-2 (repetidas antes de la leyenda), bloques de 3 filas con el nombre combinado (con y sin número), horas como fracción de día, códigos, un texto partido, turnos de noche, `SUM` en AH, totales con fórmulas compartidas y leyenda de colores |
+| `data/xlsx/cuadrante-horas-texto.xlsx` | Del proyecto | Del proyecto | Una persona: 1 hoja, todo el texto en línea y las horas como texto |

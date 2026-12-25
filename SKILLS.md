@@ -318,6 +318,10 @@ Plantilla para cada receta nueva:
   - Si Android mata el proceso, la app vuelve recién arrancada: la pantalla necesita el foco
     desde el principio (`forward-focus`) o Atrás no llega y se cierra.
   - Probarlo: `tests\android\pick-file.ps1 -Serial <serie> -Button x,y`.
+- **Ojo al probar el selector**:
+  - «Recientes» no lista lo que Android no reconoce (un `.bin`): se llega desde «Descargas».
+  - `am force-stop` de la app deja el selector abierto en su tarea, y el siguiente `am start` lo
+    trae delante: arrancar con `am start --activity-clear-task`.
 - **Comprobado**: 2026-12-25 (emulador API 37).
 
 ### «Abrir con» desde Rust (JNI)
@@ -463,7 +467,7 @@ Plantilla para cada receta nueva:
   # todo en verde → fusionar con main
   git switch main && git merge --no-ff feat/<nombre> && git push
   ```
-- **Comprobado**: ⚠️ pendiente (aún no hay código).
+- **Comprobado**: 2026-12-25.
 
 ### Renombrar el repositorio
 - **Cómo**: `gh repo rename <nuevo> -R <dueño>/<viejo> --yes` y después

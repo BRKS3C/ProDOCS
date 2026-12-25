@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { SheetData, Span } from "sheet.slint";
+import { PrimaryButton } from "widgets.slint";
 
 /// Lo que se pinta en una celda. Un color transparente es que no tiene: va el de la app.
 export struct BookCellData {
@@ -28,6 +29,12 @@ export struct BookMerge {
     cell: BookCellData,
 }
 
+/// Una hoja con coincidencias a la que saltar desde una que no las tiene.
+export struct FoundSheet {
+    tab: int,
+    name: string,
+}
+
 /// El libro abierto. Lo rellena la lógica en Rust. Filas y columnas son las que se ven, contando
 /// desde 0.
 export global BookData {
@@ -37,6 +44,12 @@ export global BookData {
     /// Cambia con cada libro y cada hoja: así se vuelve a preguntar lo que va en pantalla.
     in property <int> revision;
     in property <string> description;
+    /// La búsqueda tiene la vista reducida.
+    in-out property <bool> focused;
+    /// Las coincidencias de cada pestaña mientras se busca.
+    in-out property <[int]> tab-matches;
+    /// Las otras hojas con coincidencias, si la que se ve no tiene ninguna.
+    in-out property <[FoundSheet]> found-sheets;
 
     in-out property <int> rows;
     in-out property <int> columns;
@@ -59,6 +72,8 @@ export global BookData {
     /// Los bloques combinados de esas filas (primera y cuántas) y columnas.
     pure callback merges(int, int, int, int, int) -> [BookMerge];
     callback select(int);
+    /// Deja de cada hoja lo que coincide o, si no se busca nada, la devuelve como estaba.
+    callback search(string);
 
     /// La fila o columna que le toca al hueco `slot` de un tramo: solo cambia cuando sale.
     public pure function index-of(slot: int, span: Span) -> int {
@@ -68,6 +83,9 @@ export global BookData {
     /// Suelta el libro: va con sus pestañas.
     public function close() {
         self.open = false;
+        self.focused = false;
+        self.tab-matches = [];
+        self.found-sheets = [];
         self.rows = 0;
         self.columns = 0;
         self.tabs = [];
@@ -263,13 +281,17 @@ component RowStrip inherits Rectangle {
 component BookTab inherits Rectangle {
     in property <string> text;
     in property <bool> selected;
+    /// Coincidencias de la hoja al buscar; menos de 0 si no se busca.
+    in property <int> matches: -1;
     callback clicked;
+
+    property <string> shown: root.matches < 0 ? root.text : root.text + " · " + root.matches;
 
     min-width: max(72px, label.preferred-width + 32px);
     height: 48px;
     background: touch.pressed ? Theme.pressed : transparent;
     accessible-role: AccessibleRole.tab;
-    accessible-label: root.text;
+    accessible-label: root.shown;
     accessible-item-selectable: true;
     accessible-item-selected: root.selected;
     accessible-action-default => { root.clicked(); }
@@ -281,8 +303,10 @@ component BookTab inherits Rectangle {
     label := Text {
         width: parent.width;
         height: parent.height;
-        text: root.text;
-        color: root.selected ? Theme.accent : Theme.muted;
+        text: root.shown;
+        // Las hojas sin coincidencias se marcan.
+        color: root.matches == 0 && !root.selected ? Theme.muted.transparentize(50%)
+            : root.selected ? Theme.accent : Theme.muted;
         font-size: 15px;
         font-weight: root.selected ? 700 : 500;
         horizontal-alignment: center;
@@ -461,7 +485,7 @@ export component BookView inherits Rectangle {
         background: Theme.muted;
     }
 
-    if BookData.rows == 0 || BookData.columns == 0: Text {
+    if !BookData.focused && (BookData.rows == 0 || BookData.columns == 0): Text {
         x: 0px;
         y: body.y;
         width: root.width;
@@ -470,6 +494,45 @@ export component BookView inherits Rectangle {
         color: Theme.muted;
         horizontal-alignment: center;
         vertical-alignment: center;
+    }
+
+    // Buscando en una hoja sin coincidencias: la vista queda vacía y ofrece las que las tienen.
+    if BookData.focused && BookData.rows == 0: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: max(0px, root.height - root.tabs-height);
+        background: Theme.background;
+        clip: true;
+
+        empty := Flickable {
+            content-width: self.width;
+            content-height: max(self.height, message.preferred-height);
+
+            message := VerticalLayout {
+                width: parent.width;
+                height: empty.content-height;
+                alignment: center;
+                padding: 16px;
+                spacing: 12px;
+
+                Text {
+                    text: BookData.found-sheets.length == 0
+                        ? "Sin coincidencias" : "Sin coincidencias en esta hoja";
+                    color: Theme.muted;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+
+                for sheet in BookData.found-sheets: HorizontalLayout {
+                    alignment: center;
+                    PrimaryButton {
+                        text: "Ver " + sheet.name;
+                        clicked => { BookData.select(sheet.tab); }
+                    }
+                }
+            }
+        }
     }
 
     // Las pestañas, abajo.
@@ -490,6 +553,7 @@ export component BookView inherits Rectangle {
                 alignment: start;
                 for name[index] in BookData.tabs: BookTab {
                     text: name;
+                    matches: BookData.focused ? BookData.tab-matches[index] : -1;
                     selected: index == BookData.tab;
                     clicked => { BookData.select(index); }
                 }

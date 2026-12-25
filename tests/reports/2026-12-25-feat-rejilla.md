@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/rejilla`
-- **Commit**: `833cea3` (código probado; después solo cambian el guion de medidas y documentos)
+- **Commit**: `3816a6e` (código probado; después solo cambian el guion de medidas y documentos)
 - **Qué cambia**: «Hoja de ejemplo» en el menú: 10.000 filas × 30 columnas de datos inventados en
   una rejilla que solo dibuja lo visible, con cabeceras fijas. En `prodocs-core`, la tabla
   compacta, los datos y el cálculo de lo visible.

@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/enfoque-rejilla`
-- **Commit**: `95a96de` (código probado; después solo cambian `.gitignore`, el guion de medidas y
+- **Commit**: `d55bec3` (código probado; después solo cambian `.gitignore`, el guion de medidas y
   documentos)
 - **Qué cambia**: caja de búsqueda en «Hoja de ejemplo». Al escribir quedan solo las filas que
   coinciden, con su número de fila, o «Sin coincidencias». El botón de borrar o Atrás devuelven la

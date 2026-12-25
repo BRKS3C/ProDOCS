@@ -36,7 +36,7 @@ $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
 $package = 'app.prodocs'
-$activity = "$package/android.app.NativeActivity"
+$activity = "$package/.MainActivity"
 if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot ('out\medidas-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 

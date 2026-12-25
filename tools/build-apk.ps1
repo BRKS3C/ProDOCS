@@ -1,10 +1,10 @@
 <#
 Compila una libreria Rust para Android y la empaqueta en un APK firmado con la clave de
-depuracion, sin Gradle: cargo-ndk, aapt2, jar, zipalign y apksigner.
+depuracion, sin Gradle: cargo-ndk, aapt2, javac y d8 (si hay Java), jar, zipalign y apksigner.
 
 La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml, y puede
-tener res\ con recursos de Android. El nombre de la libreria sale del meta-data
-android.app.lib_name, y el API minimo, de uses-sdk.
+tener res\ con recursos de Android y java\ con las clases Java que necesite. El nombre de la
+libreria sale del meta-data android.app.lib_name, y el API minimo, de uses-sdk.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -CrateDir <carpeta>
@@ -104,6 +104,25 @@ if (Test-Path -LiteralPath $resDir) {
 Assert-Success 'aapt2 link'
 & (Join-Path $env:JAVA_HOME 'bin\jar.exe') --update --file $unaligned --no-manifest --no-compress -C $staging lib
 Assert-Success 'jar'
+
+# Clases Java propias (java\), si las hay: a bytecode y despues a classes.dex.
+$javaDir = Join-Path $CrateDir 'java'
+if (Test-Path -LiteralPath $javaDir) {
+    $classes = Join-Path $work 'classes'
+    $dex = Join-Path $work 'dex'
+    foreach ($dir in $classes, $dex) {
+        if (Test-Path -LiteralPath $dir) { Remove-Item -LiteralPath $dir -Recurse -Force -Confirm:$false }
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+    }
+    $sources = @(Get-ChildItem -LiteralPath $javaDir -Recurse -File -Filter '*.java' | ForEach-Object FullName)
+    & (Join-Path $env:JAVA_HOME 'bin\javac.exe') -encoding UTF-8 --release 17 -classpath $androidJar -d $classes @sources
+    Assert-Success 'javac'
+    $compiledClasses = @(Get-ChildItem -LiteralPath $classes -Recurse -File -Filter '*.class' | ForEach-Object FullName)
+    & (Join-Path $buildTools 'd8.bat') --release --min-api $minSdk --lib $androidJar --output $dex @compiledClasses
+    Assert-Success 'd8'
+    & (Join-Path $env:JAVA_HOME 'bin\jar.exe') --update --file $unaligned --no-manifest -C $dex classes.dex
+    Assert-Success 'jar (dex)'
+}
 
 # 3. Alineado a paginas de 16 KB y firma de depuracion
 & (Join-Path $buildTools 'zipalign.exe') -P 16 -f 4 $unaligned $aligned

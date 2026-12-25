@@ -1,4 +1,4 @@
-import { IconButton, Icons, TopBar } from "widgets.slint";
+import { IconButton, Icons, PrimaryButton, TopBar } from "widgets.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Sheet, SheetData, Span } from "sheet.slint";
@@ -8,8 +8,17 @@ export { Theme, SheetData, Span }
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
     in-out property <bool> open;
+    /// El archivo se ha elegido en el selector: Atrás vuelve al inicio y no a otra app.
+    in-out property <bool> picked;
+    /// Número del último archivo pedido. Lo que llegue de uno anterior ya no se muestra.
+    in-out property <int> request;
     in property <string> title;
     in property <string> detail;
+
+    public function close() {
+        self.request += 1;
+        self.open = false;
+    }
 }
 
 /// El mensaje de la pantalla vacía. Lo calcula `prodocs-core`.
@@ -50,6 +59,9 @@ export component MainWindow inherits Window {
     title: "ProDOCS";
     background: Theme.background;
     default-font-size: 16px;
+    // Atrás tiene que llegar aunque aún no se haya tocado nada: tras elegir un archivo, Android
+    // puede haber cerrado el proceso y la app vuelve recién arrancada.
+    forward-focus: keys;
 
     // Márgenes de las barras del sistema y del teclado. Son propiedades aparte para que los
     // tests puedan simularlos.
@@ -60,6 +72,8 @@ export component MainWindow inherits Window {
 
     in property <string> version;
     pure callback empty-message(string) -> EmptyMessage;
+    /// Pide el selector de archivos del sistema.
+    callback open-file();
 
     property <string> query;
     property <bool> menu-open;
@@ -99,6 +113,8 @@ export component MainWindow inherits Window {
                     root.sheet-query = "";
                 } else if (root.sheet-open) {
                     root.close-sheet();
+                } else if (OpenedData.open && OpenedData.picked) {
+                    OpenedData.close();
                 } else {
                     return reject;
                 }
@@ -144,12 +160,12 @@ export component MainWindow inherits Window {
                 }
             }
 
-            // Atrás no se usa aquí: el archivo ha llegado de otra app y se vuelve a ella.
+            // Si el archivo ha llegado de otra app, Atrás no se usa aquí y se vuelve a ella.
             if OpenedData.open: VerticalLayout {
                 TopBar {
                     title: "Archivo";
                     back: true;
-                    back-clicked => { OpenedData.open = false; }
+                    back-clicked => { OpenedData.close(); }
                 }
 
                 VerticalLayout {
@@ -245,6 +261,19 @@ export component MainWindow inherits Window {
                             font-size: 15px;
                             horizontal-alignment: center;
                             wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            alignment: center;
+                            padding-top: 8px;
+                            PrimaryButton {
+                                text: "Abrir archivo";
+                                clicked => {
+                                    keys.focus(); // cierra el teclado
+                                    root.back-held = 0;
+                                    root.open-file();
+                                }
+                            }
                         }
                     }
                 }

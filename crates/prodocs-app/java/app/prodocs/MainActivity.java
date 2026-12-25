@@ -1,0 +1,18 @@
+package app.prodocs;
+
+import android.app.NativeActivity;
+import android.content.Intent;
+
+/**
+ * La única clase Java propia, excepción a «Todo en Rust» aprobada (PLANS.md): lo que devuelve el
+ * selector de archivos solo llega sobrescribiendo onActivityResult. Todo lo demás está en Rust.
+ */
+public final class MainActivity extends NativeActivity {
+    /** Deja el archivo elegido en el intent; Rust lo recoge al volver a primer plano. */
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        if (result == RESULT_OK && data != null) {
+            setIntent(data.setAction(Intent.ACTION_OPEN_DOCUMENT));
+        }
+    }
+}

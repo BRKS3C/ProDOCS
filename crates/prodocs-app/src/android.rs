@@ -1,9 +1,13 @@
-//! Lo que se pide a Android por JNI: el archivo que llega con «Abrir con».
+//! Lo que se pide a Android por JNI: el selector de archivos y los archivos que entrega, igual que
+//! los de «Abrir con».
 //!
 //! `NativeActivity` no avisa de un *intent* nuevo (`onNewIntent`), así que la app usa el modo de
-//! lanzamiento normal: cada archivo llega en una actividad nueva, con su `android_main`. Solo
-//! puede quedar una viva, porque la interfaz manda el teclado y las barras del sistema a la
-//! última creada; por eso la anterior se cierra.
+//! lanzamiento normal: cada archivo de «Abrir con» llega en una actividad nueva, con su
+//! `android_main`. Solo puede quedar una viva, porque la interfaz manda el teclado y las barras del
+//! sistema a la última creada; por eso la anterior se cierra.
+//!
+//! Tampoco recibe el resultado de otra pantalla: lo hace `MainActivity.java`, que deja el archivo
+//! elegido en el *intent* de la actividad para que se recoja al volver a primer plano.
 
 use std::fs::File;
 use std::io;
@@ -16,6 +20,8 @@ use jni::sys::jobject;
 use jni::{Env, JavaVM, jni_sig, jni_str};
 use prodocs_core::document::{Document, display_name};
 use slint::android::android_activity::AndroidApp;
+
+const OPEN_DOCUMENT: &str = "android.intent.action.OPEN_DOCUMENT";
 
 /// La actividad que está en uso.
 static CURRENT: Mutex<Option<Global<JObject<'static>>>> = Mutex::new(None);
@@ -46,9 +52,17 @@ pub fn replace_previous_activity(app: &AndroidApp) {
     }
 }
 
-/// La dirección del archivo con el que se ha abierto la actividad, si se ha abierto con uno.
-pub fn incoming_uri(app: &AndroidApp) -> Option<String> {
-    let uri = with_activity(app, |env, activity| {
+/// Un archivo entregado a la actividad.
+pub struct Incoming {
+    pub uri: String,
+    /// Se ha elegido en el selector; si no, ha llegado con «Abrir con».
+    pub picked: bool,
+}
+
+/// Lo entregado a la actividad y aún sin abrir. El *intent* se cambia por uno vacío para no volver a
+/// abrirlo cada vez que la app vuelve a primer plano.
+pub fn take_incoming(app: &AndroidApp) -> Option<Incoming> {
+    let incoming = with_activity(app, |env, activity| {
         let intent = env
             .call_method(
                 activity,
@@ -65,15 +79,83 @@ pub fn incoming_uri(app: &AndroidApp) -> Option<String> {
                 &[],
             )?
             .l()?;
-        if uri.is_null() {
+        let Some(uri) = string(env, uri)? else {
             return Ok(None);
-        }
-        Ok(Some(env.cast_local::<JString>(uri)?.try_to_string(env)?))
+        };
+        let action = env
+            .call_method(
+                &intent,
+                jni_str!("getAction"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        let picked = string(env, action)?.as_deref() == Some(OPEN_DOCUMENT);
+        let empty = env.new_object(jni_str!("android/content/Intent"), jni_sig!("()V"), &[])?;
+        env.call_method(
+            activity,
+            jni_str!("setIntent"),
+            jni_sig!("(Landroid/content/Intent;)V"),
+            &[JValue::Object(&empty)],
+        )?;
+        Ok(Some(Incoming { uri, picked }))
     });
-    uri.unwrap_or_else(|error| {
+    incoming.unwrap_or_else(|error| {
         log::error!("no se puede leer el intent: {error}");
         None
     })
+}
+
+/// Abre el selector de archivos de Android. Lo elegido llega a `MainActivity` y se recoge con
+/// [`take_incoming`]. Si el selector no se puede mostrar, se avisa a `failed`.
+pub fn pick_file(app: &AndroidApp, failed: impl FnOnce() + Send + 'static) {
+    let activity_app = app.clone();
+    app.run_on_java_main_thread(Box::new(move || {
+        let shown = with_activity(&activity_app, |env, activity| {
+            let shown = start_picker(env, activity);
+            if shown.is_err() {
+                // Una excepción sin limpiar cerraría la app al volver a Java.
+                env.exception_clear();
+            }
+            shown
+        });
+        if let Err(error) = shown {
+            log::warn!("no se puede abrir el selector: {error}");
+            failed();
+        }
+    }));
+}
+
+fn start_picker(env: &mut Env, activity: &JObject) -> jni::errors::Result<()> {
+    let action = env.new_string(OPEN_DOCUMENT)?;
+    let intent = env.new_object(
+        jni_str!("android/content/Intent"),
+        jni_sig!("(Ljava/lang/String;)V"),
+        &[JValue::Object(&action)],
+    )?;
+    // Solo lo que se puede leer como un archivo, sea del tipo que sea.
+    let openable = env.new_string("android.intent.category.OPENABLE")?;
+    env.call_method(
+        &intent,
+        jni_str!("addCategory"),
+        jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&openable)],
+    )?;
+    let any = env.new_string("*/*")?;
+    env.call_method(
+        &intent,
+        jni_str!("setType"),
+        jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&any)],
+    )?;
+    // El número de petición da igual: solo se pide un resultado.
+    env.call_method(
+        activity,
+        jni_str!("startActivityForResult"),
+        jni_sig!("(Landroid/content/Intent;I)V"),
+        &[JValue::Object(&intent), JValue::Int(1)],
+    )?;
+    Ok(())
 }
 
 /// Lee el archivo de `uri`. Puede tardar: no se llama en el hilo de la interfaz.

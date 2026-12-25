@@ -41,6 +41,43 @@ export component IconButton inherits Rectangle {
     }
 }
 
+/// Botón principal de una pantalla, con su texto.
+export component PrimaryButton inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+
+    height: 48px;
+    min-width: label.preferred-width + 48px;
+    horizontal-stretch: 0;
+    border-radius: 24px;
+    background: Theme.accent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    // Se oscurece o se aclara al pulsarlo.
+    Rectangle {
+        border-radius: parent.border-radius;
+        background: touch.pressed ? Theme.pressed : transparent;
+    }
+
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Theme.on-accent;
+        font-size: 16px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
 /// Barra superior. Lo que se le añada va a la derecha.
 export component TopBar inherits HorizontalLayout {
     in property <string> title;

@@ -24,19 +24,37 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
     Ok(ui)
 }
 
-/// Punto de entrada en Android (`android.app.NativeActivity`).
+/// Punto de entrada en Android (`MainActivity`, una `NativeActivity`).
 #[cfg(target_os = "android")]
 #[unsafe(no_mangle)]
 fn android_main(app: slint::android::AndroidApp) {
+    use std::cell::OnceCell;
+    use std::rc::Rc;
+
     use slint::ComponentHandle;
+    use slint::android::android_activity::{MainEvent, PollEvent};
 
     android_logger::init_once(
         android_logger::Config::default()
             .with_tag("ProDOCS")
             .with_max_level(log::LevelFilter::Info),
     );
+    // La ventana se crea después de decirle a Slint quién escucha los avisos de Android.
+    let window = Rc::new(OnceCell::<slint::Weak<MainWindow>>::new());
+    let listener = {
+        let (app, window) = (app.clone(), window.clone());
+        move |event: &PollEvent| {
+            // Cada vez que la actividad pasa a primer plano puede haber un archivo: el de «Abrir
+            // con» al arrancar o el elegido en el selector.
+            if matches!(event, PollEvent::Main(MainEvent::Resume { .. }))
+                && let Some(ui) = window.get().and_then(slint::Weak::upgrade)
+            {
+                open_incoming(&ui, &app);
+            }
+        }
+    };
     // Android puede recrear la actividad sin cerrar el proceso y volver a llamar aquí.
-    if let Err(error) = slint::android::init(app.clone()) {
+    if let Err(error) = slint::android::init_with_event_listener(app.clone(), listener) {
         log::error!("no se puede iniciar la interfaz: {error}");
         return;
     }
@@ -49,20 +67,49 @@ fn android_main(app: slint::android::AndroidApp) {
         }
     };
     log::info!("ProDOCS {} iniciada", env!("CARGO_PKG_VERSION"));
-    if let Some(uri) = android::incoming_uri(&app) {
-        open_in_background(&ui, app, uri);
-    }
+    // Solo falla si ya tuviera una ventana, y es la primera.
+    let _ = window.set(ui.as_weak());
+    connect_picker(&ui, app);
     if let Err(error) = ui.run() {
         log::error!("la interfaz ha fallado: {error}");
     }
 }
 
-/// Lee el archivo sin parar la interfaz y lo muestra cuando está.
+/// El botón «Abrir archivo» muestra el selector de Android.
 #[cfg(target_os = "android")]
-fn open_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: String) {
+fn connect_picker(ui: &MainWindow, app: slint::android::AndroidApp) {
     use slint::ComponentHandle;
 
-    opened::opening(ui);
+    let weak = ui.as_weak();
+    ui.on_open_file(move || {
+        let weak = weak.clone();
+        android::pick_file(&app, move || {
+            if let Err(error) = weak.upgrade_in_event_loop(|ui| opened::picker_failed(&ui)) {
+                log::warn!("la ventana ya no está: {error}");
+            }
+        });
+    });
+}
+
+/// Abre lo que le hayan entregado a la actividad, si le han entregado algo.
+#[cfg(target_os = "android")]
+fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
+    let Some(incoming) = android::take_incoming(app) else {
+        return;
+    };
+    let request = if incoming.picked {
+        opened::opening_picked(ui)
+    } else {
+        opened::opening(ui)
+    };
+    read_in_background(ui, app.clone(), incoming.uri, request);
+}
+
+/// Lee el archivo sin parar la interfaz y lo muestra cuando está.
+#[cfg(target_os = "android")]
+fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: String, request: i32) {
+    use slint::ComponentHandle;
+
     let ui = ui.as_weak();
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
@@ -76,7 +123,10 @@ fn open_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
             ),
             Err(error) => log::warn!("no se puede abrir el archivo: {:?}", error.kind()),
         }
-        if let Err(error) = ui.upgrade_in_event_loop(move |ui| opened::show(&ui, result)) {
+        let shown = ui.upgrade_in_event_loop(move |ui| {
+            opened::show_if_current(&ui, request, result);
+        });
+        if let Err(error) = shown {
             log::warn!("la ventana ya no está: {error}");
         }
     });

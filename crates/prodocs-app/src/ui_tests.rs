@@ -954,3 +954,74 @@ fn system_back_on_a_file_opened_from_another_app_returns_to_that_app() {
         "no salta antes al inicio"
     );
 }
+
+#[test]
+fn the_start_screen_has_a_button_that_asks_for_a_file() {
+    let ui = window();
+    let asked = Rc::new(Cell::new(0));
+    let counter = asked.clone();
+    ui.on_open_file(move || counter.set(counter.get() + 1));
+    let button = by_label(&ui, "Abrir archivo").expect("botón para abrir un archivo");
+    assert!(button.size().height >= 48.0, "se toca con el dedo");
+    click(&button);
+    assert_eq!(asked.get(), 1);
+    assert!(
+        by_label(&ui, "Ningún archivo abierto").is_some(),
+        "hasta que se elige uno no cambia nada"
+    );
+}
+
+#[test]
+fn system_back_on_a_picked_file_returns_to_the_start_screen() {
+    let ui = window();
+    opened::opening_picked(&ui);
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    // La pulsación llega dos veces en el móvil y solo retrocede una.
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    assert!(accepted(&ui, back_released()));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(by_label(&ui, "notas.txt").is_none());
+    // Ya en el inicio, Atrás cierra la app.
+    assert!(!accepted(&ui, back_pressed()));
+}
+
+#[test]
+fn a_file_from_another_app_after_a_picked_one_still_returns_to_that_app() {
+    let ui = window();
+    opened::opening_picked(&ui);
+    opened::opening(&ui);
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    assert!(!accepted(&ui, back_pressed()));
+}
+
+#[test]
+fn a_file_still_being_read_does_not_come_back_after_leaving_its_screen() {
+    let ui = window();
+    let request = opened::opening_picked(&ui);
+    click(&by_label(&ui, "Volver").expect("flecha"));
+    opened::show_if_current(&ui, request, Ok(document("lento.txt", 5)));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(by_label(&ui, "lento.txt").is_none());
+}
+
+#[test]
+fn only_the_last_requested_file_is_shown() {
+    let ui = window();
+    let first = opened::opening_picked(&ui);
+    let second = opened::opening_picked(&ui);
+    opened::show_if_current(&ui, second, Ok(document("segundo.txt", 5)));
+    opened::show_if_current(&ui, first, Ok(document("primero.txt", 5)));
+    assert!(by_label(&ui, "segundo.txt").is_some());
+    assert!(by_label(&ui, "primero.txt").is_none());
+}
+
+#[test]
+fn if_the_file_picker_cannot_be_shown_the_screen_says_so() {
+    let ui = window();
+    opened::picker_failed(&ui);
+    assert!(by_label(&ui, "No se ha podido abrir el selector de archivos").is_some());
+    assert!(accepted(&ui, back_pressed()), "se vuelve al inicio");
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}

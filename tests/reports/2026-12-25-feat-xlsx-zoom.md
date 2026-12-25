@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-zoom`
-- **Commit**: `67096ad`
+- **Commit**: `76ad25d`
 - **Qué cambia**: la hoja de Excel se amplía y se reduce con dos dedos, del 50 % al 200 %.
 
 ## Resultados

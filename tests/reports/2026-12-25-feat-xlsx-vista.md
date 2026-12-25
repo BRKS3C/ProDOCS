@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-vista`
-- **Commit**: `dafc120`
+- **Commit**: `a378911`
 - **Qué cambia**: la app enseña los XLSX como hoja de cálculo (pestañas, combinadas, colores,
   filas y columnas inmovilizadas), solo lectura, y dice por qué no puede enseñar uno roto.
 

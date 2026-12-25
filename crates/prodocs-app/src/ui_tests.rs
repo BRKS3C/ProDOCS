@@ -6,12 +6,13 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery, mock_elapsed_time};
+use prodocs_core::document::Document;
 use prodocs_core::sample;
 use prodocs_core::table::Table;
 use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 
-use super::{MainWindow, SheetData, Theme, new_window};
+use super::{MainWindow, SheetData, Theme, new_window, opened};
 
 /// Pantalla de un móvil (dp).
 const WIDTH: f32 = 400.0;
@@ -894,4 +895,62 @@ fn results_are_shown_above_the_keyboard() {
     let rows = shown_rows(&ui, &table, HEIGHT - 360.0);
     assert!(!rows.is_empty());
     assert_eq!(rows[..], expected[..rows.len()]);
+}
+
+/// Un documento como los que llegan de otra app.
+fn document(name: &str, length: usize) -> Document {
+    let bytes = vec![b'a'; length];
+    Document::read(name.into(), &bytes[..], &std::env::temp_dir()).expect("se lee")
+}
+
+#[test]
+fn while_a_file_is_being_read_the_screen_says_so() {
+    let ui = window();
+    opened::opening(&ui);
+    assert!(by_label(&ui, "Abriendo el archivo…").is_some());
+    assert!(by_label(&ui, "Ningún archivo abierto").is_none());
+}
+
+#[test]
+fn an_opened_file_shows_its_name_and_size_and_says_it_cannot_be_seen_yet() {
+    let ui = window();
+    opened::opening(&ui);
+    opened::show(&ui, Ok(document("Año señalado.txt", 1_234)));
+    assert!(by_label(&ui, "Año señalado.txt").is_some(), "el nombre");
+    assert!(by_label(&ui, "1,2 kB. Todavía no se puede ver el contenido.").is_some());
+    assert!(by_label(&ui, "Abriendo el archivo…").is_none());
+    assert!(by_label(&ui, "Ningún archivo abierto").is_none());
+    assert_no_technology_names(&ui);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_says_why() {
+    let ui = window();
+    opened::opening(&ui);
+    opened::show(&ui, Err(std::io::ErrorKind::PermissionDenied.into()));
+    assert!(by_label(&ui, "No se ha podido abrir el archivo").is_some());
+    assert!(by_label(&ui, "No hay permiso para leerlo.").is_some());
+    assert!(by_label(&ui, "Abriendo el archivo…").is_none());
+}
+
+#[test]
+fn the_back_arrow_of_an_opened_file_goes_to_the_start_screen() {
+    let ui = window();
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    click(&by_label(&ui, "Volver").expect("flecha"));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(by_label(&ui, "notas.txt").is_none());
+}
+
+#[test]
+fn system_back_on_a_file_opened_from_another_app_returns_to_that_app() {
+    let ui = window();
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    // La app no usa la tecla: el sistema la cierra y se vuelve a quien la llamó.
+    assert!(!accepted(&ui, back_pressed()));
+    assert!(!accepted(&ui, back_released()));
+    assert!(
+        by_label(&ui, "notas.txt").is_some(),
+        "no salta antes al inicio"
+    );
 }

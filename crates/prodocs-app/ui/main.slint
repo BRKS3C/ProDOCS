@@ -5,6 +5,13 @@ import { Sheet, SheetData, Span } from "sheet.slint";
 
 export { Theme, SheetData, Span }
 
+/// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
+export global OpenedData {
+    in-out property <bool> open;
+    in property <string> title;
+    in property <string> detail;
+}
+
 /// El mensaje de la pantalla vacía. Lo calcula `prodocs-core`.
 export struct EmptyMessage {
     title: string,
@@ -137,7 +144,40 @@ export component MainWindow inherits Window {
                 }
             }
 
-            if !root.about-open && !root.sheet-open: VerticalLayout {
+            // Atrás no se usa aquí: el archivo ha llegado de otra app y se vuelve a ella.
+            if OpenedData.open: VerticalLayout {
+                TopBar {
+                    title: "Archivo";
+                    back: true;
+                    back-clicked => { OpenedData.open = false; }
+                }
+
+                VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    padding: 32px;
+                    spacing: 12px;
+
+                    Text {
+                        text: OpenedData.title;
+                        color: Theme.text;
+                        font-size: 20px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: OpenedData.detail;
+                        color: Theme.muted;
+                        font-size: 15px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if !root.about-open && !root.sheet-open && !OpenedData.open: VerticalLayout {
                 TopBar {
                     title: "ProDOCS";
                     IconButton {

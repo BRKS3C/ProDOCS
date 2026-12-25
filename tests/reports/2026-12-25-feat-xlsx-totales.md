@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-totales`
-- **Commit**: `f7373e6`
+- **Commit**: `a62ea2e`
 - **Qué cambia**: al cambiar una celda, `prodocs-core` pone al día las fórmulas que dependen de
   ella y dice lo que no ha podido calcular (`Workbook::change`). Todavía sin interfaz.
 

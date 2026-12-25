@@ -1,3 +1,6 @@
 //! La lógica de ProDOCS, sin nada de Android: se prueba en el PC con `cargo test`.
 
+pub mod grid;
 pub mod home;
+pub mod sample;
+pub mod table;

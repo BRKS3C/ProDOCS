@@ -686,26 +686,12 @@ fn sheet(
 
 #[cfg(test)]
 mod tests {
-    use std::io::Write;
-
-    use zip::ZipWriter;
-    use zip::write::SimpleFileOptions;
-
     use super::*;
+    use crate::xlsx::testing::zip_of as zip;
     use crate::xlsx::{Formula, Value};
 
     const WORKSHEET: &str =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
-
-    fn zip(parts: &[(&str, &[u8])]) -> Vec<u8> {
-        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
-        for (name, content) in parts {
-            zip.start_file(*name, SimpleFileOptions::default())
-                .expect("entrada");
-            zip.write_all(content).expect("escribir");
-        }
-        zip.finish().expect("cerrar").into_inner()
-    }
 
     /// Un libro de una hoja, con `body` dentro de `<worksheet>`.
     fn book_with(body: &str, shared: Option<&str>) -> Vec<u8> {

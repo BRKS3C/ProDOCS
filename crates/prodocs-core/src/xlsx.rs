@@ -7,6 +7,8 @@
 mod format;
 mod read;
 mod styles;
+#[cfg(test)]
+pub(crate) mod testing;
 mod xml;
 
 use std::borrow::Cow;
@@ -203,7 +205,7 @@ impl fmt::Display for CellRange {
 }
 
 /// Las letras de una columna, contando desde 0: A, B… Z, AA…
-fn column_name(column: usize) -> String {
+pub fn column_name(column: usize) -> String {
     let mut letters = Vec::new();
     let mut column = column + 1;
     while column > 0 {
@@ -497,7 +499,7 @@ impl Sheet {
     /// última celda con un valor o un color de fondo, o combinada: las que solo tienen formato
     /// suelen seguir hasta el final de la hoja. Las filas y columnas ocultas van también.
     pub fn table(&self) -> Result<Table, Error> {
-        let (rows, columns) = self.used();
+        let (rows, columns) = self.extent();
         if rows.saturating_mul(columns) > MAX_TABLE_CELLS {
             return Err(Error::TooLarge);
         }
@@ -528,8 +530,9 @@ impl Sheet {
         Ok(table)
     }
 
-    /// Cuántas filas y columnas ocupa lo que se ve.
-    fn used(&self) -> (usize, usize) {
+    /// Cuántas filas y columnas ocupa lo que se ve: hasta la última celda con un valor o un
+    /// color de fondo, o combinada.
+    pub fn extent(&self) -> (usize, usize) {
         let (mut rows, mut columns) = (0, 0);
         for (at, cell) in self.cells() {
             if cell.value != Value::Empty || self.styles.get(cell.style).fill.is_some() {

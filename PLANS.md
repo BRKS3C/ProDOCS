@@ -41,6 +41,13 @@ personales):
 - Las horas se guardan como fracción de día (`0.2916…` = 07:00), así que hay que respetar el
   formato de número de cada celda. También hay códigos de texto como `V`, `B`, `CUR` o `PK`.
 - Al final hay filas de totales y una leyenda de colores.
+- Vistos otros cuatro archivos el 2026-12-25 (tampoco se suben). Además de lo anterior:
+  - La celda del nombre suele llevar delante el número de empleado; en algunas hojas, solo el
+    nombre.
+  - Un texto puede ir partido entre la celda de entrada y la de salida del mismo día.
+  - Los libros llegan a 6 hojas; la rejilla ocupa hasta la columna AK y la fila 180.
+  - La exportación de una sola persona tiene una hoja y **guarda las horas como texto**
+    (`23:00:00`), no como fracción de día.
 
 **Comportamiento esperado**: al buscar un nombre (o parte de él), cada hoja muestra solo:
 

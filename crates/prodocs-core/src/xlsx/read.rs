@@ -8,10 +8,11 @@ use std::sync::Arc;
 use zip::ZipArchive;
 use zip::result::ZipError;
 
+use super::styles::{self, Styles};
 use super::xml::{Element, Xml, attribute, name, prefixed_attribute};
 use super::{
-    CellRange, CellRef, Error, MAX_COLUMNS, MAX_ROWS, Sheet, Stored, StoredFormula, StoredValue,
-    Strings, Workbook,
+    CellRange, CellRef, ColumnSpan, DEFAULT_WIDTH, Error, Frozen, MAX_COLUMNS, MAX_ROWS, Sheet,
+    Stored, StoredFormula, StoredValue, Strings, Workbook,
 };
 
 /// Lo más que puede ocupar descomprimida una parte del libro.
@@ -59,6 +60,17 @@ pub fn read(bytes: &[u8]) -> Result<Workbook, Error> {
     };
     let shared = Arc::new(shared);
 
+    let theme = package.optional(&links, "/theme", styles::theme);
+    let theme = theme.unwrap_or(styles::OFFICE_THEME);
+    let styles = package.optional(&links, "/styles", |xml, part| {
+        styles::read(xml, part, &theme)
+    });
+    let context = Context {
+        shared,
+        styles: Arc::new(styles.unwrap_or_default()),
+        date_1904,
+    };
+
     let mut sheets = Vec::with_capacity(tabs.len());
     for tab in tabs {
         let relation = links
@@ -71,15 +83,16 @@ pub fn read(bytes: &[u8]) -> Result<Workbook, Error> {
         }
         let part = relation.target.clone();
         let xml = package.required(&part)?;
-        sheets.push(sheet(
-            &xml,
-            tab.name,
-            part,
-            tab.hidden,
-            Arc::clone(&shared),
-        )?);
+        sheets.push(sheet(&xml, tab.name, part, tab.hidden, &context)?);
     }
     Ok(Workbook { sheets, date_1904 })
+}
+
+/// Lo que comparten las hojas de un libro.
+struct Context {
+    shared: Arc<Strings>,
+    styles: Arc<Styles>,
+    date_1904: bool,
 }
 
 /// El ZIP del libro.
@@ -122,6 +135,18 @@ impl Package<'_> {
     fn required(&mut self, part: &str) -> Result<String, Error> {
         self.part(part)?
             .ok_or_else(|| Error::Damaged(part.to_owned()))
+    }
+
+    /// Una parte que solo cambia el aspecto: si falta o está dañada, el libro se abre sin ella.
+    fn optional<T>(
+        &mut self,
+        links: &[Relation],
+        kind: &str,
+        parse: impl FnOnce(&str, &str) -> Result<T, Error>,
+    ) -> Option<T> {
+        let part = &links.iter().find(|r| r.kind.ends_with(kind))?.target;
+        let xml = self.part(part).ok()??;
+        parse(&xml, part).ok()
     }
 }
 
@@ -347,6 +372,11 @@ struct Builder {
     masters: HashMap<u32, CellRef>,
     /// Las celdas (por su índice en `cells`) que usan una fórmula compartida.
     followers: Vec<(usize, u32)>,
+    column_spans: Vec<ColumnSpan>,
+    default_width: Option<f32>,
+    hidden_rows: Vec<usize>,
+    row_styles: Vec<(usize, u32)>,
+    frozen: Frozen,
     // Reutilizados de celda en celda.
     value: String,
     inline: String,
@@ -374,6 +404,15 @@ impl Builder {
                 return Err(xml.damaged());
             }
             next_row = index + 1;
+            if flag(&row, "hidden") {
+                self.hidden_rows.push(index);
+            }
+            // El estilo de la fila solo cuenta si lo dice `customFormat`.
+            if flag(&row, "customFormat")
+                && let Some(style) = number(&row, "s")
+            {
+                self.row_styles.push((index, style));
+            }
             let mut next = CellRef {
                 row: index,
                 column: 0,
@@ -407,9 +446,7 @@ impl Builder {
         at: CellRef,
         shared: &Strings,
     ) -> Result<(), Error> {
-        let style = attribute(element, "s")
-            .and_then(|style| style.parse().ok())
-            .unwrap_or(0);
+        let style = number(element, "s").unwrap_or(0);
         let kind = attribute(element, "t");
         let (mut has_value, mut has_inline) = (false, false);
         let mut formula = StoredFormula::None;
@@ -496,7 +533,64 @@ impl Builder {
         Ok(())
     }
 
-    fn finish(mut self, name: String, part: String, hidden: bool, shared: Arc<Strings>) -> Sheet {
+    fn columns(&mut self, xml: &mut Xml<'_>) -> Result<(), Error> {
+        while let Some(element) = xml.child()? {
+            // Las columnas se numeran desde 1.
+            let index = |key| {
+                number::<usize>(&element, key)
+                    .filter(|n| (1..=MAX_COLUMNS).contains(n))
+                    .map(|n| n - 1)
+            };
+            if name(&element) == "col"
+                && let (Some(first), Some(last)) = (index("min"), index("max"))
+            {
+                self.column_spans.push(ColumnSpan {
+                    first,
+                    last,
+                    width: number(&element, "width"),
+                    hidden: flag(&element, "hidden"),
+                    style: number(&element, "style").unwrap_or(0),
+                });
+            }
+            xml.skip()?;
+        }
+        Ok(())
+    }
+
+    /// Los paneles inmovilizados de la primera vista de la hoja.
+    fn views(&mut self, xml: &mut Xml<'_>) -> Result<(), Error> {
+        let mut first = true;
+        while let Some(view) = xml.child()? {
+            if !first || name(&view) != "sheetView" {
+                xml.skip()?;
+                continue;
+            }
+            first = false;
+            // Lo que ya estaba desplazado al inmovilizar queda encima.
+            let corner = attribute(&view, "topLeftCell")
+                .and_then(|text| CellRef::parse(&text))
+                .unwrap_or(CellRef { row: 0, column: 0 });
+            while let Some(pane) = xml.child()? {
+                let state = attribute(&pane, "state");
+                if name(&pane) == "pane"
+                    && matches!(state.as_deref(), Some("frozen" | "frozenSplit"))
+                {
+                    let count = |key, before: usize, most: usize| match number::<f64>(&pane, key) {
+                        Some(count) if count >= 1.0 => (before + count as usize).min(most),
+                        _ => 0,
+                    };
+                    self.frozen = Frozen {
+                        rows: count("ySplit", corner.row, MAX_ROWS),
+                        columns: count("xSplit", corner.column, MAX_COLUMNS),
+                    };
+                }
+                xml.skip()?;
+            }
+        }
+        Ok(())
+    }
+
+    fn finish(mut self, name: String, part: String, hidden: bool, context: &Context) -> Sheet {
         for (index, group) in self.followers {
             // Sin la celda que la define, queda solo el valor guardado.
             if let Some(&master) = self.masters.get(&group) {
@@ -531,6 +625,9 @@ impl Builder {
             columns = columns.max(merge.last.column + 1);
         }
 
+        self.hidden_rows.sort_unstable();
+        self.row_styles.sort_unstable_by_key(|&(row, _)| row);
+
         Sheet {
             name,
             part,
@@ -540,10 +637,22 @@ impl Builder {
             merges: self.merges,
             rows,
             columns,
-            shared,
+            shared: Arc::clone(&context.shared),
             own: self.own,
+            styles: Arc::clone(&context.styles),
+            date_1904: context.date_1904,
+            column_spans: self.column_spans,
+            default_width: self.default_width.unwrap_or(DEFAULT_WIDTH),
+            hidden_rows: self.hidden_rows,
+            row_styles: self.row_styles,
+            frozen: self.frozen,
         }
     }
+}
+
+/// Un atributo que es un número.
+fn number<T: std::str::FromStr>(element: &Element<'_>, key: &str) -> Option<T> {
+    attribute(element, key)?.parse().ok()
 }
 
 fn sheet(
@@ -551,7 +660,7 @@ fn sheet(
     tab: String,
     part: String,
     hidden: bool,
-    shared: Arc<Strings>,
+    context: &Context,
 ) -> Result<Sheet, Error> {
     let mut builder = Builder::default();
     let mut xml = Xml::new(text, &part);
@@ -560,13 +669,19 @@ fn sheet(
     }
     while let Some(element) = xml.child()? {
         match name(&element) {
-            "sheetData" => builder.rows(&mut xml, &shared)?,
+            "sheetViews" => builder.views(&mut xml)?,
+            "sheetFormatPr" => {
+                builder.default_width = number(&element, "defaultColWidth");
+                xml.skip()?;
+            }
+            "cols" => builder.columns(&mut xml)?,
+            "sheetData" => builder.rows(&mut xml, &context.shared)?,
             "mergeCells" => builder.merges(&mut xml)?,
             _ => xml.skip()?,
         }
     }
     xml.finish()?;
-    Ok(builder.finish(tab, part, hidden, shared))
+    Ok(builder.finish(tab, part, hidden, context))
 }
 
 #[cfg(test)]

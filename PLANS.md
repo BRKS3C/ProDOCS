@@ -204,8 +204,28 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`); todavía no se ve en la ap
   editar se reescriba solo esa y el resto se copie tal cual.
 - **Errores** que se pueden explicar: no es un ZIP o está cortado; `.xls` antiguo o con
   contraseña; `.xlsb`; ZIP sin libro; una parte dañada (con su nombre); una parte de más de 512 MB.
-- **Falta** (lo que sigue de la fase 4 y lo no pedido todavía): formatos de número y colores,
-  anchos de columna, filas y columnas ocultas, paneles inmovilizados y editar.
+
+**Lo que enseña cada celda** (hecho el 2026-12-25), como un Excel en español:
+
+- **Números**: coma decimal y punto de millares; «General» con hasta once cifras. Secciones
+  (positivos, negativos, cero y texto), porcentajes, miles, moneda y texto fijo.
+- **Fechas y horas**: meses y días en español, los de serie como en España (`dd/mm/aaaa`), la
+  cuenta de 1900 (con su 29 de febrero inexistente) y la de 1904, y `[h]:mm` para más de 24 h.
+- **Texto, sí/no y errores**: el texto, tal como está escrito (las horas guardadas como texto se
+  ven `23:00:00`); `VERDADERO`/`FALSO` y `#¡DIV/0!`.
+- **Lo que no se sabe aplicar** (científica, fracciones, condiciones como `[>100]`) se ve con su
+  valor. Una celda solo queda vacía si su formato la oculta a propósito (`0;-0;;@`), como en Excel.
+- **Aspecto**: color de fondo (solo rellenos sólidos) y de letra (del tema con su matiz, de la
+  paleta o directo, y el `[Red]` de un formato), negrita y alineación; las celdas sin escribir
+  toman el de su fila o columna.
+- **Hoja**: anchos de columna, filas y columnas ocultas y paneles inmovilizados. La tabla para la
+  rejilla llega hasta la última celda con valor o color, o combinada, con un máximo de 5 millones
+  de celdas (si no, se dice que es demasiado grande).
+- Si `styles.xml` o el tema faltan o están dañados, el libro se abre sin ese aspecto.
+- **No se lee**: formato condicional (los cuadrantes vistos no lo usan), bordes, cursiva, tamaño
+  de letra ni altura de las filas.
+
+**Falta** (lo que sigue de la fase 4 y lo no pedido todavía): verlo en la app y editar.
 
 ## Integración con Android
 

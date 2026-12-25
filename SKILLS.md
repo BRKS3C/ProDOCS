@@ -600,6 +600,12 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   - `quick-xml` 0.43 entrega `&amp;` y `&#10;` como un evento aparte (`GeneralRef`), no dentro
     del texto; y un documento cortado no da error al llegar al final: hay que contar los
     elementos abiertos (`xlsx/xml.rs`).
+  - Los colores de tema se numeran con los fondos primero (0 = `lt1`, 1 = `dk1`), al revés de
+    como van en `theme1.xml`. Los cuadrantes reales usan sobre todo tema con matiz y paleta
+    indexada, casi nada `rgb` suelto.
+  - El `topLeftCell` de `<pane>` es por dónde va el desplazamiento, no dónde acaba lo
+    inmovilizado: eso lo dicen `xSplit` e `ySplit`.
+  - Una celda sin escribir puede tener color: el de su `<row customFormat>` o su `<col style>`.
   - Este PC no tiene Excel. Para comprobar con un lector independiente que un XLSX generado es
     válido: `openpyxl` en un entorno temporal (`python -m venv <scratchpad>/oracle` y
     `pip install openpyxl`).

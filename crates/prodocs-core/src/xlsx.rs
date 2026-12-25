@@ -1,19 +1,73 @@
-//! Libros XLSX (Excel): hojas, valores, fórmulas y celdas combinadas.
+//! Libros XLSX (Excel): hojas, valores, fórmulas, celdas combinadas y lo que enseña cada
+//! celda (su texto y su aspecto).
 //!
 //! Solo lee. El archivo no se toca: quien lo abre conserva sus bytes, y cada hoja recuerda de
 //! qué parte del ZIP salió para que, al editar, se pueda reescribir solo esa.
 
+mod format;
 mod read;
+mod styles;
 mod xml;
 
+use std::borrow::Cow;
 use std::fmt;
 use std::sync::Arc;
 
+use crate::table::Table;
+use styles::Styles;
+
 pub use read::read;
+
+/// Un color opaco.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Color {
+    pub red: u8,
+    pub green: u8,
+    pub blue: u8,
+}
+
+impl Color {
+    /// De un número como `0xRRGGBB`.
+    pub const fn rgb(value: u32) -> Color {
+        let [_, red, green, blue] = value.to_be_bytes();
+        Color { red, green, blue }
+    }
+}
+
+/// Hacia dónde va el texto dentro de su celda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Align {
+    Left,
+    Center,
+    Right,
+}
+
+/// El aspecto de una celda.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Look {
+    /// El color de fondo; sin él, el de la app.
+    pub fill: Option<Color>,
+    /// El color de la letra. Sin él, el de la app; sobre un relleno siempre hay uno.
+    pub color: Option<Color>,
+    pub bold: bool,
+    pub align: Align,
+}
+
+/// Cuántas filas de arriba y columnas de la izquierda no se mueven al desplazarse.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Frozen {
+    pub rows: usize,
+    pub columns: usize,
+}
 
 /// Las dimensiones de una hoja de Excel.
 const MAX_ROWS: usize = 1_048_576;
 const MAX_COLUMNS: usize = 16_384;
+/// Lo más que puede tener la tabla de una hoja: celdas y bytes de texto.
+const MAX_TABLE_CELLS: usize = 5_000_000;
+const MAX_TABLE_TEXT: usize = 256 * 1024 * 1024;
+/// El ancho de una columna de Excel a la que no se le ha puesto otro, en caracteres.
+const DEFAULT_WIDTH: f32 = 9.140625;
 
 /// Por qué no se puede leer un libro.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,15 +162,7 @@ impl CellRef {
 
 impl fmt::Display for CellRef {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let mut letters = Vec::new();
-        let mut column = self.column + 1;
-        while column > 0 {
-            column -= 1;
-            letters.push(char::from(b'A' + (column % 26) as u8));
-            column /= 26;
-        }
-        letters.iter().rev().try_for_each(|c| write!(f, "{c}"))?;
-        write!(f, "{}", self.row + 1)
+        write!(f, "{}{}", column_name(self.column), self.row + 1)
     }
 }
 
@@ -156,7 +202,33 @@ impl fmt::Display for CellRange {
     }
 }
 
-/// Lo que hay guardado en una celda. El formato de número no se aplica aquí.
+/// Las letras de una columna, contando desde 0: A, B… Z, AA…
+fn column_name(column: usize) -> String {
+    let mut letters = Vec::new();
+    let mut column = column + 1;
+    while column > 0 {
+        column -= 1;
+        letters.push(char::from(b'A' + (column % 26) as u8));
+        column /= 26;
+    }
+    letters.iter().rev().collect()
+}
+
+/// Un error de cálculo como lo escribe un Excel en español.
+fn spanish_error(error: &str) -> &str {
+    match error {
+        "#DIV/0!" => "#¡DIV/0!",
+        "#NAME?" => "#¿NOMBRE?",
+        "#VALUE!" => "#¡VALOR!",
+        "#REF!" => "#¡REF!",
+        "#NUM!" => "#¡NUM!",
+        "#NULL!" => "#¡NULO!",
+        other => other,
+    }
+}
+
+/// Lo que hay guardado en una celda. El formato de número no se aplica aquí: lo que se enseña
+/// lo da [`Sheet::text`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Value<'a> {
     Empty,
@@ -258,6 +330,26 @@ pub struct Sheet {
     columns: usize,
     shared: Arc<Strings>,
     own: Strings,
+    styles: Arc<Styles>,
+    date_1904: bool,
+    /// Los tramos de columnas con algo propio (ancho, ocultas o estilo).
+    column_spans: Vec<ColumnSpan>,
+    default_width: f32,
+    /// Ordenadas.
+    hidden_rows: Vec<usize>,
+    /// Las filas con un estilo para todas sus celdas, ordenadas.
+    row_styles: Vec<(usize, u32)>,
+    frozen: Frozen,
+}
+
+/// Lo que dice un `<col>`: vale para las columnas de `first` a `last`.
+#[derive(Debug, Clone, Copy)]
+struct ColumnSpan {
+    first: usize,
+    last: usize,
+    width: Option<f32>,
+    hidden: bool,
+    style: u32,
 }
 
 impl Sheet {
@@ -290,13 +382,20 @@ impl Sheet {
 
     /// La celda de una fila y una columna; vacía y sin formato si no está escrita.
     pub fn cell(&self, row: usize, column: usize) -> Cell<'_> {
-        let Ok(found) = self.row_starts.binary_search_by_key(&row, |&(row, _)| row) else {
-            return BLANK;
-        };
+        self.stored(row, column)
+            .map_or(BLANK, |cell| self.show(cell))
+    }
+
+    fn stored(&self, row: usize, column: usize) -> Option<&Stored> {
+        let found = self
+            .row_starts
+            .binary_search_by_key(&row, |&(row, _)| row)
+            .ok()?;
         let cells = &self.cells[self.row_range(found)];
-        cells
+        let found = cells
             .binary_search_by_key(&column, |cell| cell.column as usize)
-            .map_or(BLANK, |found| self.show(&cells[found]))
+            .ok()?;
+        Some(&cells[found])
     }
 
     /// Las celdas escritas, en orden de lectura.
@@ -318,6 +417,131 @@ impl Sheet {
             .get(index + 1)
             .map_or(self.cells.len(), |&(_, start)| start);
         self.row_starts[index].1..end
+    }
+
+    /// El texto que enseñaría Excel en la celda: el número con su formato, o su valor si el
+    /// formato no se sabe aplicar.
+    pub fn text(&self, row: usize, column: usize) -> Cow<'_, str> {
+        self.shown(self.cell(row, column))
+    }
+
+    fn shown<'a>(&self, cell: Cell<'a>) -> Cow<'a, str> {
+        let format = &self.styles.get(cell.style).format;
+        match cell.value {
+            Value::Empty => Cow::Borrowed(""),
+            Value::Number(number) => Cow::Owned(format.number(number, self.date_1904)),
+            Value::Text(text) => format.text(text),
+            Value::Bool(true) => Cow::Borrowed("VERDADERO"),
+            Value::Bool(false) => Cow::Borrowed("FALSO"),
+            Value::Error(error) => Cow::Borrowed(spanish_error(error)),
+        }
+    }
+
+    /// El aspecto de la celda. Una sin escribir toma el de su fila o el de su columna.
+    pub fn look(&self, row: usize, column: usize) -> Look {
+        let stored = self.stored(row, column);
+        let value = stored.map_or(Value::Empty, |cell| self.show(cell).value);
+        let style = stored.map(|cell| cell.style).unwrap_or_else(|| {
+            match self.row_styles.binary_search_by_key(&row, |&(row, _)| row) {
+                Ok(found) => self.row_styles[found].1,
+                Err(_) => self.column_span(column).map_or(0, |span| span.style),
+            }
+        });
+        let style = self.styles.get(style);
+        let (format_color, natural) = match value {
+            Value::Number(number) => (style.format.color(Some(number)), Align::Right),
+            Value::Text(_) => (style.format.color(None), Align::Left),
+            Value::Bool(_) | Value::Error(_) => (None, Align::Center),
+            Value::Empty => (None, Align::Left),
+        };
+        const BLACK: Color = Color::rgb(0);
+        let color = format_color.or(style.color);
+        Look {
+            fill: style.fill,
+            // La letra negra es la de Excel por defecto: sin relleno, vale la de la app.
+            color: match style.fill {
+                Some(_) => color.or(Some(BLACK)),
+                None => color.filter(|&color| color != BLACK),
+            },
+            bold: style.bold,
+            align: style.align.unwrap_or(natural),
+        }
+    }
+
+    fn column_span(&self, column: usize) -> Option<&ColumnSpan> {
+        self.column_spans
+            .iter()
+            .find(|span| (span.first..=span.last).contains(&column))
+    }
+
+    /// El ancho de una columna en caracteres, como lo guarda Excel.
+    pub fn column_width(&self, column: usize) -> f32 {
+        self.column_span(column)
+            .and_then(|span| span.width)
+            .unwrap_or(self.default_width)
+    }
+
+    pub fn column_hidden(&self, column: usize) -> bool {
+        self.column_span(column).is_some_and(|span| span.hidden)
+    }
+
+    pub fn row_hidden(&self, row: usize) -> bool {
+        self.hidden_rows.binary_search(&row).is_ok()
+    }
+
+    pub fn frozen(&self) -> Frozen {
+        self.frozen
+    }
+
+    /// El texto de la hoja para la rejilla, con las letras de Excel de cabecera. Llega hasta la
+    /// última celda con un valor o un color de fondo, o combinada: las que solo tienen formato
+    /// suelen seguir hasta el final de la hoja. Las filas y columnas ocultas van también.
+    pub fn table(&self) -> Result<Table, Error> {
+        let (rows, columns) = self.used();
+        if rows.saturating_mul(columns) > MAX_TABLE_CELLS {
+            return Err(Error::TooLarge);
+        }
+        let mut table = Table::new((0..columns).map(column_name));
+        let mut length = 0;
+        let mut line = vec![Cow::Borrowed(""); columns];
+        let mut written = 0;
+        for row in 0..rows {
+            line.fill(Cow::Borrowed(""));
+            if self
+                .row_starts
+                .get(written)
+                .is_some_and(|&(next, _)| next == row)
+            {
+                for cell in &self.cells[self.row_range(written)] {
+                    if let Some(slot) = line.get_mut(cell.column as usize) {
+                        *slot = self.shown(self.show(cell));
+                        length += slot.len();
+                    }
+                }
+                written += 1;
+            }
+            if length > MAX_TABLE_TEXT {
+                return Err(Error::TooLarge);
+            }
+            table.push_row(&line);
+        }
+        Ok(table)
+    }
+
+    /// Cuántas filas y columnas ocupa lo que se ve.
+    fn used(&self) -> (usize, usize) {
+        let (mut rows, mut columns) = (0, 0);
+        for (at, cell) in self.cells() {
+            if cell.value != Value::Empty || self.styles.get(cell.style).fill.is_some() {
+                rows = rows.max(at.row + 1);
+                columns = columns.max(at.column + 1);
+            }
+        }
+        for merge in &self.merges {
+            rows = rows.max(merge.last.row + 1);
+            columns = columns.max(merge.last.column + 1);
+        }
+        (rows, columns)
     }
 
     fn show(&self, cell: &Stored) -> Cell<'_> {

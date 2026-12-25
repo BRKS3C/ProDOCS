@@ -6,11 +6,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 3 (núcleo) terminada. Sigue la 4: XLSX y búsqueda con enfoque.
-- **Último hito**: `prodocs-core` lee XLSX (hojas, valores, fórmulas y combinadas). En `main`;
-  la app todavía no los enseña.
+- **Último hito**: `prodocs-core` lee XLSX y sabe qué enseña cada celda (texto, colores,
+  anchos, ocultas e inmovilizadas). En `main`; la app todavía no los enseña.
 - **Pendiente de probar en el móvil**: el selector, el visor y la edición (solo en el emulador).
   Si conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/09-xlsx-formatos.md`. El índice completo está en
+- **Siguiente paso**: `prompts/10-xlsx-en-la-app.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -43,6 +43,24 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 09: XLSX, lo que enseña cada celda
+
+- **Hecho**:
+  - `Sheet` (módulo `xlsx`) da `text(fila, columna)`, `look(fila, columna)` (fondo, color de
+    letra, negrita y alineación), `column_width`, `column_hidden`, `row_hidden`, `frozen()` y
+    `table()` (la `Table` de la rejilla, con las ocultas dentro). Todo desde 0.
+  - Se leen `styles.xml` y el tema. Cómo se ve cada cosa, en `PLANS.md`, «Leer XLSX».
+  - Decidido al implementarlo (se puede cambiar): números y fechas como un Excel en español, y
+    las horas guardadas como texto, tal como están escritas (`23:00:00`).
+  - Fixture nuevo `data/xlsx/formatos.xlsx`.
+- **Para el prompt 10**: en los cuadrantes reales la fila 1 va inmovilizada, casi todo va
+  centrado y la tabla queda en 122 × 36 (lo demás hasta la fila 180 no tiene valor ni color;
+  los bordes no se leen).
+- **Tests**: `fmt`, `clippy` (PC y Android) y 248 tests en verde. Dar formato a 10.000 × 30
+  celdas tarda 41 ms en el PC, además de los 137 ms de leerlas. Sin cambios de interfaz. Informe
+  en `tests/reports/2026-12-25-feat-xlsx-formatos.md`.
+- **Siguiente paso**: `prompts/10-xlsx-en-la-app.md`.
 
 ### 2026-12-25 — Prompt 08: leer XLSX (hojas, celdas y combinadas)
 

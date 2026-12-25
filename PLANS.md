@@ -11,7 +11,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | # | Requisito | Prioridad | Estado |
 | --- | --- | --- | --- |
 | R1 | **Todo en Rust**, interfaz incluida, para que sea muy rápida y consuma pocos recursos (nativa, sin WebView ni JavaScript) | P0 | Decidido (2026-12-18) |
-| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona por filas en la hoja de ejemplo (2026-12-25); bloques combinados y XLSX, en la fase 4 |
+| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en la hoja de ejemplo y en el visor de texto y hexadecimal (2026-12-25); bloques combinados y XLSX, en la fase 4 |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 
@@ -77,6 +77,12 @@ aparece se ocultan o se marcan como "sin coincidencias".
   encuentra "Muñoz" (concretado al implementarlo, 2026-12-25; se puede cambiar). Los espacios
   de los lados no cuentan y una coincidencia no pasa de una celda a otra. Las cabeceras de
   columna no se buscan: son contexto. Por decidir: búsqueda de varios términos a la vez.
+- **Texto** (concretado al implementarlo, 2026-12-25; se puede cambiar): cada línea que coincide
+  se ve con **2 líneas** antes y después, y una raya separa los bloques. De una línea que ocupa
+  más de 12 filas de pantalla solo se ven las filas de lo encontrado, con 2 alrededor.
+- **Binario** (igual, se puede cambiar): solo las filas con la coincidencia. Se busca el texto,
+  sin distinguir mayúsculas (las letras con tilde, tal cual), y también los bytes si lo escrito
+  es hexadecimal (`ff d8`).
 - **Varias hojas o páginas**: un resumen indica en cuáles hay coincidencias y permite saltar
   entre ellas.
 - **Salida**: un toque (el botón de borrar, o Atrás) vuelve a la vista completa, en la misma
@@ -115,7 +121,7 @@ Todo lo que ProDOCS debe abrir y editar a largo plazo. Falta decidir el orden.
 | Subtítulos | SRT, WebVTT, ASS/SSA con forma de onda | por decidir |
 | Trazas y perfiles | Perfetto, systrace, pprof, perf y otros (línea de tiempo y gráfico de llama) | por decidir |
 | Archivos comprimidos | ZIP, TAR, 7z, RAR: explorar, abrir y editar dentro | por decidir |
-| Resto | Texto desconocido como texto y binario desconocido como hexadecimal | **primero** (garantía básica) |
+| Resto | Texto desconocido como texto y binario desconocido como hexadecimal | **primero** (garantía básica): visor hecho (2026-12-25); editar, después |
 | Transversal | Edición colaborativa P2P, 12 idiomas, autoguardado del trabajo en curso, archivos con contraseña | por decidir |
 
 El catálogo es muy amplio y es un objetivo a largo plazo, así que se avanza por fases y se
@@ -143,6 +149,21 @@ comparar antes con otros frameworks.
   4. Fluidez: varios `adb shell input swipe` seguidos, midiendo los fotogramas lentos.
   5. Teclado de Android: aparece al tocar la caja y las tildes y la ñ funcionan.
   6. Tiempo de filtrado sobre 10.000 filas × 30 columnas, tomado de logcat.
+
+## Visor de texto y hexadecimal
+
+Hecho el 2026-12-25 (garantía de «nada deja de abrirse»). Solo lectura, y la app lo dice.
+
+- **Qué es un archivo** se decide por su contenido, no por su nombre (`detect.rs`): con marca de
+  orden, UTF-8 o UTF-16; sin ella, binario si tiene un cero o más de un 1 % de caracteres de
+  control que un texto no lleva (salvo que sea UTF-16 en letras latinas); si no, UTF-8, o
+  Windows-1252 cuando lo que no es UTF-8 abunda. UTF-32 se ve como binario.
+- **Texto**: las líneas largas se parten entre palabras al ancho de la pantalla, con su número
+  de línea. **Binario**: posición, bytes en hexadecimal y letras; 8 bytes por fila con el móvil
+  de pie y 16 tumbado.
+- Solo se escriben las filas que se ven.
+- **Falta** (no pedido todavía): una barra para saltar a cualquier punto de un archivo enorme,
+  y seleccionar y copiar texto.
 
 ## Integración con Android
 
@@ -203,9 +224,9 @@ comparar antes con otros frameworks.
 - [x] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
       y esqueleto de la app con Slint, rejilla grande y búsqueda con enfoque por filas, probados
       en Android.
-- [ ] **Fase 3. Núcleo**: detección del tipo de archivo, apertura desde "Abrir con" y el
-      selector del sistema, visor de texto y hexadecimal ("nada deja de abrirse") y guardado
-      fiel con tests de ida y vuelta.
+- [~] **Fase 3. Núcleo**: hechos la detección del tipo, la apertura desde «Abrir con» y el
+      selector del sistema y el visor de texto y hexadecimal («nada deja de abrirse»). Falta el
+      guardado fiel con tests de ida y vuelta.
 - [ ] **Fase 4. XLSX + búsqueda con enfoque** (propuesta de primera entrega útil): abrir
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.

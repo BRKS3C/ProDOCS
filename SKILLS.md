@@ -413,6 +413,27 @@ Plantilla para cada receta nueva:
     espía.
 - **Comprobado**: 2026-12-25 (10.000 × 30 en el móvil).
 
+### Lista de millones de filas con letra de ancho fijo
+- **Cuándo**: el visor de texto y hexadecimal (`ui/viewer.slint`, `src/viewer.rs`).
+- **Cómo**: las filas son un `Model` de Slint escrito en Rust (`row_data` solo se pide para las que
+  se dibujan) y las líneas partidas, en `prodocs-core`. Un `Flickable` vacío con el alto total
+  recibe los gestos; las filas van **fuera**, en `(fila - primera) * alto + first-y`.
+- **Ojo**:
+  - Dentro del `Flickable`, con `y = fila * alto`, a partir de unos 16 millones de dp el `f32`
+    avanza de 2 en 2 y las filas quedan desiguales. Fuera, la separación siempre es exacta.
+  - `font-family: "monospace"` **no existe** para Slint en Android (busca por el nombre que lleva
+    dentro la fuente): es «Droid Sans Mono» (`/system/fonts/DroidSansMono.ttf`).
+  - El ancho en caracteres se mide con un `Text` oculto. El backend de tests usa las fuentes del
+    PC, así que en los tests caben menos caracteres que en el móvil: no dar por hecho el ancho.
+- **Comprobado**: 2026-12-25 (emulador; 53 MB de texto y 52 MB de binario).
+
+### Hueco del teclado en una ventana nueva
+- **Síntoma**: llega un archivo con el teclado puesto y la pantalla nueva deja en blanco el sitio
+  del teclado.
+- **Cómo**: pedir los márgenes otra vez en `MainEvent::GainedFocus`
+  (`getWindow().getDecorView().requestApplyInsets()`, `android::refresh_insets`).
+- **Comprobado**: 2026-12-25 (emulador; lo vigila `view-files.ps1`).
+
 ### Buscar mientras se escribe
 - **Cuándo**: algo tiene que reaccionar al texto de una caja.
 - **Cómo**: un `changed` sobre la propiedad unida a la caja (`changed sheet-query => { … }`),
@@ -532,6 +553,19 @@ Plantilla para cada receta nueva:
   `styles.xml`.
 - **Comprobado**: 2026-12-18 (análisis del cuadrante para R2).
 
+### Probar el visor con archivos grandes
+- **Cómo**: con el APK instalado, `tests\android\view-files.ps1 -Serial <serie> -Search x,y`
+  (en `ProDOCS_API37`: `-Search 500,357`). Genera y borra los archivos; imprime tiempos y memoria.
+- **Ojo**: deja capturas en las que hay que mirar lo que el guion no puede comprobar.
+- **Comprobado**: 2026-12-25.
+
 ## Formatos
 
-*(Vacío. Aquí irán las notas de cada formato: crates usadas, rarezas, casos límite).*
+Notas de cada formato: crates usadas, rarezas, casos límite.
+
+### Texto: codificación
+- Se decide en `prodocs-core/src/detect.rs` mirando el archivo entero, sin crates.
+- Windows-1252 es Latin-1 salvo de `0x80` a `0x9F`. Un UTF-8 con algún byte roto sigue siendo
+  UTF-8 si tiene al menos el doble de letras acentuadas que de errores.
+- Descomponer con `nfd` una línea entera solo porque lleva una tilde es caro: `fold_into`
+  descompone solo los tramos que no son ASCII (índice de 53 MB: de 700 a 260 ms).

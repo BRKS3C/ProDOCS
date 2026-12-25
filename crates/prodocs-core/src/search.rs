@@ -34,14 +34,16 @@ impl SearchIndex {
         index
     }
 
-    fn empty(rows: usize) -> Self {
+    /// Sin filas todavía, con sitio para `rows`.
+    pub(crate) fn empty(rows: usize) -> Self {
         SearchIndex {
             text: String::new(),
             row_ends: Vec::with_capacity(rows),
         }
     }
 
-    fn push<'a>(&mut self, cells: impl IntoIterator<Item = &'a str>) {
+    /// Añade una fila con esas celdas.
+    pub(crate) fn push<'a>(&mut self, cells: impl IntoIterator<Item = &'a str>) {
         for cell in cells {
             fold_into(cell, &mut self.text);
             self.text.push(SEPARATOR);

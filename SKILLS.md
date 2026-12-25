@@ -356,13 +356,25 @@ Plantilla para cada receta nueva:
   `set_len`, `sync_data` y `close()` desde Java, que es como quien da el archivo se entera de que
   se ha terminado. Si falla, se reescribe lo que había (`prodocs_core::save`).
 - **Ojo**:
-  - El selector (`ACTION_OPEN_DOCUMENT`) da permiso de escritura; «Abrir con», según quien envía
-    (con `am start`: añadir `--grant-write-uri-permission`).
+  - El selector (`ACTION_OPEN_DOCUMENT`) da permiso de escritura **aunque el proveedor no deje
+    escribir**; «Abrir con», según quien envía (con `am start`: añadir
+    `--grant-write-uri-permission`).
+  - **Proton Drive solo deja leer** (su código es público, `ProtonDriveApps/android-drive`,
+    `OpenDocument.kt`: rechaza cualquier modo que no sea `r`), no declara
+    `FLAG_SUPPORTS_WRITE` y no deja crear archivos: la copia va al móvil.
+  - Lo que declara un documento (columna `flags`) no basta: en Android 17, «Documentos»
+    (`com.android.providers.media.documents`) declara que no y deja escribir. Se comprueba
+    abriéndolo en `rw`, que no lo vacía (`w` y `wt` sí).
+  - La app anota en el registro el proveedor y lo que puede hacer («proveedor …: permiso de
+    escritura sí, declara admitirla no, se puede escribir sí»), y la clase de la excepción de
+    Java si algo falla, sin nombres ni rutas.
   - Probarlo: `tests\android\edit-save.ps1`; en `ProDOCS_API37`:
     `-Button 540,1610 -Line 300,525 -Done 940,205 -Save 910,205 -Delete 173,1442
     -Keys "325,2025 593,1715 218,2025"`.
+  - La copia, a mano: `am start` con solo `--grant-read-uri-permission` sobre
+    `content://media/external/file/<id>`, tocar una celda y «Guardar una copia».
   - `adb shell cat` en Windows convierte cada `\n` en `\r\n`: para comparar bytes, `adb pull`.
-- **Comprobado**: 2026-12-25 (emulador API 37, sobre MediaStore).
+- **Comprobado**: 2026-12-25 (emulador API 37, sobre MediaStore y «Documentos»).
 
 ## Slint en Android
 

@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use prodocs_core::book::{Book, Found, Grid, SheetIndex, Shown, Target};
 use prodocs_core::document::Bytes;
 use prodocs_core::view::Snapshot;
-use prodocs_core::xlsx::{Align, Color};
+use prodocs_core::xlsx::{Align, Color, EditError};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker, SharedString, VecModel};
 
 use crate::{
@@ -291,7 +291,10 @@ fn edit(ui: &MainWindow, row: usize, x: f32) {
     let viewer = ui.global::<ViewerData>();
     match target {
         None => {}
+        Some(Err(EditError::ReadOnly)) => crate::viewer::refuse(&viewer),
         Some(Err(why)) => {
+            // Los motivos dicen qué clase de celda es, nunca lo que hay en ella.
+            log::info!("no se puede cambiar: {why:?}");
             viewer.set_failure(why.to_string().into());
             viewer.set_dialog("locked".into());
         }
@@ -329,11 +332,11 @@ pub fn apply(ui: &MainWindow) {
             }
             open.grid = current_grid(&open);
         }
-        Ok::<bool, prodocs_core::xlsx::EditError>(changed)
+        Ok::<bool, EditError>(changed)
     });
     match result {
         Some(Err(error)) => {
-            log::warn!("no se puede hacer el cambio");
+            log::warn!("no se puede hacer el cambio: {error:?}");
             viewer.set_editor_error(error.to_string().into());
         }
         Some(Ok(true)) => {
@@ -358,6 +361,24 @@ pub fn to_save(ui: &MainWindow) -> Option<(Snapshot, Bytes)> {
         Some((book.snapshot()?, book.saved_bytes()?))
     })
     .flatten()
+}
+
+/// El libro tal como está ahora, haya o no algo sin guardar.
+pub fn snapshot(ui: &MainWindow) -> Option<Snapshot> {
+    shown(&ui.global::<BookData>(), |tabs| {
+        tabs.open.borrow().book.snapshot()
+    })
+    .flatten()
+}
+
+/// Se ha escrito `snapshot` en una copia y se sigue en ella, que sí se puede cambiar.
+pub fn moved_to_copy(ui: &MainWindow, snapshot: &Snapshot) {
+    shown(&ui.global::<BookData>(), |tabs| {
+        let mut open = tabs.open.borrow_mut();
+        open.book.allow_saving();
+        open.book.mark_saved(snapshot);
+    });
+    show_state(ui);
 }
 
 /// Ha terminado un guardado: `written` es lo que se ha escrito, si se ha podido.

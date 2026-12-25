@@ -14,6 +14,8 @@ use prodocs_core::xlsx::{self, CellRef};
 
 use super::*;
 
+mod copy;
+
 const WRITE_PERMISSION: &str = "No hay permiso para cambiarlo. Tus cambios siguen aquí.";
 const FORMULA_WHY: &str =
     "La celda tiene una fórmula: lo que se ve es su resultado y no se puede cambiar.";

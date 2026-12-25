@@ -19,11 +19,18 @@ use jni::refs::Global;
 use jni::sys::jobject;
 use jni::{Env, JavaVM, jni_sig, jni_str};
 use prodocs_core::document::{Document, display_name};
+use prodocs_core::save;
 use slint::android::android_activity::AndroidApp;
 
 const OPEN_DOCUMENT: &str = "android.intent.action.OPEN_DOCUMENT";
+const CREATE_DOCUMENT: &str = "android.intent.action.CREATE_DOCUMENT";
+/// Los números de petición a otra pantalla: los que distingue `MainActivity`.
+const TO_OPEN: i32 = 1;
+const TO_COPY: i32 = 2;
 /// `Intent.FLAG_GRANT_WRITE_URI_PERMISSION`.
 const WRITE_PERMISSION: i32 = 2;
+/// `DocumentsContract.Document.FLAG_SUPPORTS_WRITE`.
+const SUPPORTS_WRITE: i32 = 2;
 
 /// La actividad que está en uso.
 static CURRENT: Mutex<Option<Global<JObject<'static>>>> = Mutex::new(None);
@@ -97,8 +104,17 @@ fn request_insets(env: &mut Env, activity: &JObject) -> jni::errors::Result<()> 
 /// Un archivo entregado a la actividad.
 pub struct Incoming {
     pub uri: String,
-    /// Se ha elegido en el selector; si no, ha llegado con «Abrir con».
-    pub picked: bool,
+    pub kind: Kind,
+}
+
+/// Para qué se ha entregado un archivo.
+pub enum Kind {
+    /// Ha llegado con «Abrir con».
+    Shared,
+    /// Se ha elegido en el selector para abrirlo.
+    Picked,
+    /// Se ha creado en el selector para guardar en él una copia.
+    Copy,
 }
 
 /// Lo entregado a la actividad y aún sin abrir. El *intent* se cambia por uno vacío para no volver a
@@ -132,7 +148,11 @@ pub fn take_incoming(app: &AndroidApp) -> Option<Incoming> {
                 &[],
             )?
             .l()?;
-        let picked = string(env, action)?.as_deref() == Some(OPEN_DOCUMENT);
+        let kind = match string(env, action)?.as_deref() {
+            Some(OPEN_DOCUMENT) => Kind::Picked,
+            Some(CREATE_DOCUMENT) => Kind::Copy,
+            _ => Kind::Shared,
+        };
         let empty = env.new_object(jni_str!("android/content/Intent"), jni_sig!("()V"), &[])?;
         env.call_method(
             activity,
@@ -140,7 +160,7 @@ pub fn take_incoming(app: &AndroidApp) -> Option<Incoming> {
             jni_sig!("(Landroid/content/Intent;)V"),
             &[JValue::Object(&empty)],
         )?;
-        Ok(Some(Incoming { uri, picked }))
+        Ok(Some(Incoming { uri, kind }))
     });
     incoming.unwrap_or_else(|error| {
         log::error!("no se puede leer el intent: {error}");
@@ -151,10 +171,39 @@ pub fn take_incoming(app: &AndroidApp) -> Option<Incoming> {
 /// Abre el selector de archivos de Android. Lo elegido llega a `MainActivity` y se recoge con
 /// [`take_incoming`]. Si el selector no se puede mostrar, se avisa a `failed`.
 pub fn pick_file(app: &AndroidApp, failed: impl FnOnce() + Send + 'static) {
+    show_picker(app, failed, |env, activity| {
+        // Solo lo que se puede leer como un archivo, sea del tipo que sea.
+        let intent = openable_intent(env, OPEN_DOCUMENT, "*/*")?;
+        start_for_result(env, activity, &intent, TO_OPEN)
+    });
+}
+
+/// Pide al selector dónde crear una copia que se llame `name`. Lo elegido se recoge igual.
+pub fn create_document(app: &AndroidApp, name: String, failed: impl FnOnce() + Send + 'static) {
+    show_picker(app, failed, move |env, activity| {
+        let mime = mime_of(env, &name)?;
+        let intent = openable_intent(env, CREATE_DOCUMENT, &mime)?;
+        let key = env.new_string("android.intent.extra.TITLE")?;
+        let name = env.new_string(&name)?;
+        env.call_method(
+            &intent,
+            jni_str!("putExtra"),
+            jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"),
+            &[JValue::Object(&key), JValue::Object(&name)],
+        )?;
+        start_for_result(env, activity, &intent, TO_COPY)
+    });
+}
+
+fn show_picker(
+    app: &AndroidApp,
+    failed: impl FnOnce() + Send + 'static,
+    start: impl FnOnce(&mut Env, &JObject) -> jni::errors::Result<()> + Send + 'static,
+) {
     let activity_app = app.clone();
     app.run_on_java_main_thread(Box::new(move || {
         let shown = with_activity(&activity_app, |env, activity| {
-            let shown = start_picker(env, activity);
+            let shown = start(env, activity);
             if shown.is_err() {
                 // Una excepción sin limpiar cerraría la app al volver a Java.
                 env.exception_clear();
@@ -168,14 +217,18 @@ pub fn pick_file(app: &AndroidApp, failed: impl FnOnce() + Send + 'static) {
     }));
 }
 
-fn start_picker(env: &mut Env, activity: &JObject) -> jni::errors::Result<()> {
-    let action = env.new_string(OPEN_DOCUMENT)?;
+/// Un *intent* del selector para archivos de tipo `mime`.
+fn openable_intent<'local>(
+    env: &mut Env<'local>,
+    action: &str,
+    mime: &str,
+) -> jni::errors::Result<JObject<'local>> {
+    let action = env.new_string(action)?;
     let intent = env.new_object(
         jni_str!("android/content/Intent"),
         jni_sig!("(Ljava/lang/String;)V"),
         &[JValue::Object(&action)],
     )?;
-    // Solo lo que se puede leer como un archivo, sea del tipo que sea.
     let openable = env.new_string("android.intent.category.OPENABLE")?;
     env.call_method(
         &intent,
@@ -183,21 +236,56 @@ fn start_picker(env: &mut Env, activity: &JObject) -> jni::errors::Result<()> {
         jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
         &[JValue::Object(&openable)],
     )?;
-    let any = env.new_string("*/*")?;
+    let mime = env.new_string(mime)?;
     env.call_method(
         &intent,
         jni_str!("setType"),
         jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
-        &[JValue::Object(&any)],
+        &[JValue::Object(&mime)],
     )?;
-    // El número de petición da igual: solo se pide un resultado.
+    Ok(intent)
+}
+
+fn start_for_result(
+    env: &mut Env,
+    activity: &JObject,
+    intent: &JObject,
+    request: i32,
+) -> jni::errors::Result<()> {
     env.call_method(
         activity,
         jni_str!("startActivityForResult"),
         jni_sig!("(Landroid/content/Intent;I)V"),
-        &[JValue::Object(&intent), JValue::Int(1)],
+        &[JValue::Object(intent), JValue::Int(request)],
     )?;
     Ok(())
+}
+
+/// El tipo que Android da a la extensión de `name`: con él, si ya hay uno igual, el selector numera
+/// antes de la extensión y no detrás.
+fn mime_of(env: &mut Env, name: &str) -> jni::errors::Result<String> {
+    let unknown = "application/octet-stream";
+    let Some((_, extension)) = name.rsplit_once('.') else {
+        return Ok(unknown.to_owned());
+    };
+    let map = env
+        .call_static_method(
+            jni_str!("android/webkit/MimeTypeMap"),
+            jni_str!("getSingleton"),
+            jni_sig!("()Landroid/webkit/MimeTypeMap;"),
+            &[],
+        )?
+        .l()?;
+    let extension = env.new_string(extension.to_lowercase())?;
+    let mime = env
+        .call_method(
+            &map,
+            jni_str!("getMimeTypeFromExtension"),
+            jni_sig!("(Ljava/lang/String;)Ljava/lang/String;"),
+            &[JValue::Object(&extension)],
+        )?
+        .l()?;
+    Ok(string(env, mime)?.unwrap_or_else(|| unknown.to_owned()))
 }
 
 /// Lee el archivo de `uri`. Puede tardar: no se llama en el hilo de la interfaz.
@@ -211,21 +299,100 @@ pub fn read_document(app: &AndroidApp, uri: &str) -> io::Result<Document> {
     Document::read(name, file, &spill_dir)
 }
 
-/// Quien ha entregado `uri` deja escribir en él. El selector lo permite; «Abrir con», según la
-/// app que lo envía.
+/// Quien ha entregado `uri` deja escribir en él («Abrir con», según la app que lo envía; el
+/// selector, según el proveedor). Ver [`save::can_write`].
 pub fn can_write(app: &AndroidApp, uri: &str) -> bool {
-    let granted = with_activity(app, |env, activity| {
+    let checked = with_activity(app, |env, activity| {
         let uri = parse(env, uri)?;
-        env.call_method(
-            activity,
-            jni_str!("checkCallingOrSelfUriPermission"),
-            jni_sig!("(Landroid/net/Uri;I)I"),
-            &[JValue::Object(&uri), JValue::Int(WRITE_PERMISSION)],
-        )?
-        .i()
+        let permission = env
+            .call_method(
+                activity,
+                jni_str!("checkCallingOrSelfUriPermission"),
+                jni_sig!("(Landroid/net/Uri;I)I"),
+                &[JValue::Object(&uri), JValue::Int(WRITE_PERMISSION)],
+            )?
+            .i()?;
+        let declared = declares_writing(env, activity, &uri).unwrap_or_else(|error| {
+            env.exception_clear();
+            log::warn!("no se puede saber si el proveedor admite escribir: {error}");
+            None
+        });
+        let authority = env
+            .call_method(
+                &uri,
+                jni_str!("getAuthority"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        let resolver = resolver(env, activity)?;
+        // 0 es `PackageManager.PERMISSION_GRANTED`.
+        let granted = permission == 0;
+        let writable = save::can_write(granted, declared, || {
+            opens_for_writing(env, &resolver, &uri)
+        });
+        // El proveedor es la app que da el archivo: no dice nada del archivo ni de nadie.
+        log::info!(
+            "proveedor {}: permiso de escritura {}, declara admitirla {}, se puede escribir {}",
+            string(env, authority)?.unwrap_or_default(),
+            yes_or_no(Some(granted)),
+            yes_or_no(declared),
+            yes_or_no(Some(writable)),
+        );
+        Ok(writable)
     });
-    // 0 es `PackageManager.PERMISSION_GRANTED`.
-    granted.is_ok_and(|result| result == 0)
+    checked.unwrap_or_else(|error| {
+        log::warn!("no se puede saber si se puede escribir: {error}");
+        false
+    })
+}
+
+/// Si el documento se deja abrir para leer y escribir. No lo vacía ni escribe nada (`rw`; `w` y
+/// `wt` sí lo vaciarían).
+fn opens_for_writing(env: &mut Env, resolver: &JObject, uri: &JObject) -> bool {
+    let Ok(descriptor) = descriptor(env, resolver, uri, "rw") else {
+        return false;
+    };
+    if env
+        .call_method(&descriptor, jni_str!("close"), jni_sig!("()V"), &[])
+        .is_err()
+    {
+        env.exception_clear();
+    }
+    true
+}
+
+fn yes_or_no(value: Option<bool>) -> &'static str {
+    match value {
+        Some(true) => "sí",
+        Some(false) => "no",
+        None => "sin decirlo",
+    }
+}
+
+/// Lo que declara el proveedor de un documento del selector (`Document.COLUMN_FLAGS`). `None` si no
+/// es un documento o no lo dice.
+fn declares_writing(
+    env: &mut Env,
+    activity: &JObject,
+    uri: &JObject,
+) -> jni::errors::Result<Option<bool>> {
+    let is_document = env
+        .call_static_method(
+            jni_str!("android/provider/DocumentsContract"),
+            jni_str!("isDocumentUri"),
+            jni_sig!("(Landroid/content/Context;Landroid/net/Uri;)Z"),
+            &[JValue::Object(activity), JValue::Object(uri)],
+        )?
+        .z()?;
+    if !is_document {
+        return Ok(None);
+    }
+    let resolver = resolver(env, activity)?;
+    let flags = first_value(env, &resolver, uri, "flags")?;
+    Ok(flags
+        .and_then(|flags| flags.parse::<i32>().ok())
+        .map(|flags| flags & SUPPORTS_WRITE != 0))
 }
 
 /// Sustituye todo el contenido del archivo de `uri`. Puede tardar: no se llama en el hilo de la
@@ -333,28 +500,41 @@ fn descriptor<'local>(
     Ok(descriptor)
 }
 
+/// El nombre del archivo de `uri`.
+pub fn name_of(app: &AndroidApp, uri: &str) -> String {
+    let name = with_activity(app, |env, activity| {
+        let resolver = resolver(env, activity)?;
+        let uri = parse(env, uri)?;
+        name(env, &resolver, &uri)
+    });
+    name.unwrap_or_else(|_| display_name(None, None))
+}
+
+fn name(env: &mut Env, resolver: &JObject, uri: &JObject) -> jni::errors::Result<String> {
+    // Sin nombre no se deja de abrir: hay proveedores que no lo dan.
+    let given = first_value(env, resolver, uri, "_display_name").unwrap_or_else(|error| {
+        env.exception_clear();
+        log::warn!("no se puede saber el nombre: {error}");
+        None
+    });
+    let last = env
+        .call_method(
+            uri,
+            jni_str!("getLastPathSegment"),
+            jni_sig!("()Ljava/lang/String;"),
+            &[],
+        )?
+        .l()?;
+    let last = string(env, last)?;
+    Ok(display_name(given.as_deref(), last.as_deref()))
+}
+
 /// Pide al dueño de `uri` el nombre del archivo y un descriptor para leerlo.
 fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
     let opened = with_activity(app, |env, activity| {
         let resolver = resolver(env, activity)?;
         let uri = parse(env, uri)?;
-
-        // Sin nombre no se deja de abrir: hay proveedores que no lo dan.
-        let given = given_name(env, &resolver, &uri).unwrap_or_else(|error| {
-            env.exception_clear();
-            log::warn!("no se puede saber el nombre: {error}");
-            None
-        });
-        let last = env
-            .call_method(
-                &uri,
-                jni_str!("getLastPathSegment"),
-                jni_sig!("()Ljava/lang/String;"),
-                &[],
-            )?
-            .l()?;
-        let last = string(env, last)?;
-        let name = display_name(given.as_deref(), last.as_deref());
+        let name = name(env, &resolver, &uri)?;
 
         let descriptor = match descriptor(env, &resolver, &uri, "r") {
             Ok(descriptor) => descriptor,
@@ -370,11 +550,12 @@ fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
     opened.map_err(io::Error::other)?
 }
 
-/// El nombre que declara el proveedor del archivo (`OpenableColumns.DISPLAY_NAME`).
-fn given_name(
+/// Lo que dice el proveedor del archivo en la columna `column`.
+fn first_value(
     env: &mut Env,
     resolver: &JObject,
     uri: &JObject,
+    column: &str,
 ) -> jni::errors::Result<Option<String>> {
     let null = JObject::null();
     let cursor = env
@@ -395,12 +576,12 @@ fn given_name(
     if cursor.is_null() {
         return Ok(None);
     }
-    let mut name = None;
+    let mut found = None;
     if env
         .call_method(&cursor, jni_str!("moveToFirst"), jni_sig!("()Z"), &[])?
         .z()?
     {
-        let column = env.new_string("_display_name")?;
+        let column = env.new_string(column)?;
         let index = env
             .call_method(
                 &cursor,
@@ -418,11 +599,11 @@ fn given_name(
                     &[JValue::Int(index)],
                 )?
                 .l()?;
-            name = string(env, value)?;
+            found = string(env, value)?;
         }
     }
     env.call_method(&cursor, jni_str!("close"), jni_sig!("()V"), &[])?;
-    Ok(name)
+    Ok(found)
 }
 
 /// Un `String` de Java que puede ser nulo.
@@ -439,6 +620,8 @@ fn java_error(env: &mut Env, error: jni::errors::Error) -> io::Error {
         return io::Error::other(error);
     };
     env.exception_clear();
+    // Solo la clase: el mensaje de Java puede llevar la ruta del archivo.
+    log::warn!("excepción de Java: {}", class_name(env, &thrown));
     let is = |env: &mut Env, class| env.is_instance_of(&thrown, class).unwrap_or(false);
     let kind = if is(env, jni_str!("java/lang/SecurityException")) {
         io::ErrorKind::PermissionDenied
@@ -448,6 +631,24 @@ fn java_error(env: &mut Env, error: jni::errors::Error) -> io::Error {
         io::ErrorKind::Other
     };
     io::Error::new(kind, error)
+}
+
+/// El nombre de la clase de `thrown`.
+fn class_name(env: &mut Env, thrown: &JObject) -> String {
+    let name: jni::errors::Result<Option<String>> = (|| {
+        let class = env.get_object_class(thrown)?;
+        let name = env
+            .call_method(
+                &class,
+                jni_str!("getName"),
+                jni_sig!("()Ljava/lang/String;"),
+                &[],
+            )?
+            .l()?;
+        string(env, name)
+    })();
+    env.exception_clear();
+    name.ok().flatten().unwrap_or_default()
 }
 
 fn with_activity<T>(

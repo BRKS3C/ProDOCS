@@ -71,6 +71,17 @@ pub fn picker_failed(ui: &MainWindow) {
     );
 }
 
+/// Android ha cerrado la app mientras se elegía dónde guardar una copia: no queda nada que
+/// escribir en ella.
+pub fn copy_lost(ui: &MainWindow) {
+    start(ui, true);
+    set(
+        ui,
+        "No se ha podido guardar la copia",
+        "Android ha cerrado la app mientras elegías dónde guardarla. Abre el archivo y repítelo.",
+    );
+}
+
 fn start(ui: &MainWindow, picked: bool) -> i32 {
     let data = ui.global::<OpenedData>();
     let request = data.get_request().wrapping_add(1);

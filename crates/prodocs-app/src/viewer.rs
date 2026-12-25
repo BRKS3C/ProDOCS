@@ -94,6 +94,7 @@ pub fn show(ui: &MainWindow, mut view: View) {
     data.invoke_close();
     data.set_notice(view.notice().unwrap_or_default().into());
     data.set_editable(view.is_editable());
+    data.set_read_only(view.lacks_permission());
     data.set_rows(ModelRc::new(Rows {
         view: Rc::new(RefCell::new(view)),
         matching: None,
@@ -136,6 +137,77 @@ pub fn save_job(ui: &MainWindow) -> Option<SaveJob> {
         old,
         request: ui.global::<OpenedData>().get_request(),
     })
+}
+
+/// Una copia recién escrita: dónde está y cómo se llama.
+pub struct Copied {
+    pub source: String,
+    pub name: String,
+}
+
+/// Lo que hay que escribir en una copia: el archivo tal como está en pantalla. Mientras se escribe
+/// no se sale de él.
+pub fn copy_job(ui: &MainWindow) -> Option<SaveJob> {
+    let data = ui.global::<ViewerData>();
+    if data.get_saving() {
+        return None;
+    }
+    let snapshot = if ui.global::<BookData>().get_open() {
+        book::snapshot(ui)?
+    } else {
+        shown(&data)?.view.borrow().snapshot()
+    };
+    data.set_dialog("".into());
+    data.set_saving(true);
+    Some(SaveJob {
+        old: snapshot.bytes.clone(),
+        snapshot,
+        request: ui.global::<OpenedData>().get_request(),
+    })
+}
+
+/// Cómo ha ido la copia de `job`. Si se ha escrito, se sigue en ella: el original no se ha tocado.
+/// Si ya se ha salido del archivo, no hay nada que decir.
+pub fn copied(ui: &MainWindow, job: SaveJob, result: io::Result<Copied>) {
+    let opened = ui.global::<OpenedData>();
+    if opened.get_request() != job.request {
+        return;
+    }
+    let data = ui.global::<ViewerData>();
+    data.set_saving(false);
+    let copy = match result {
+        Ok(copy) => copy,
+        Err(error) => {
+            let kept = if data.get_unsaved() {
+                " Tus cambios siguen aquí."
+            } else {
+                ""
+            };
+            let failure = format!("{}{kept}", save_failure_text(&error));
+            data.set_failure(failure.into());
+            data.set_dialog("failed".into());
+            return;
+        }
+    };
+    opened.set_source(copy.source.into());
+    opened.set_title(copy.name.into());
+    if ui.global::<BookData>().get_open() {
+        book::moved_to_copy(ui, &job.snapshot);
+    } else if let Some(shown) = shown(&data) {
+        let mut view = shown.view.borrow_mut();
+        view.allow_saving();
+        view.mark_saved(&job.snapshot);
+        data.set_editable(view.is_editable());
+        data.set_read_only(view.lacks_permission());
+        show_state(&data, &view);
+    }
+}
+
+/// No se ha podido mostrar el selector para guardar la copia.
+pub fn copy_picker_failed(ui: &MainWindow) {
+    let data = ui.global::<ViewerData>();
+    data.set_failure("No se ha podido abrir el selector para guardar la copia.".into());
+    data.set_dialog("failed".into());
 }
 
 /// Cómo ha ido la escritura de `job`. Si ya se ha salido de ese archivo, no hay nada que decir.
@@ -198,7 +270,9 @@ fn connect_editor(ui: &MainWindow) {
     data.on_edit(move |index| {
         if let Some(ui) = weak.upgrade() {
             let data = ui.global::<ViewerData>();
-            if let Some(found) = fragment_at(&data, usize::try_from(index).unwrap_or(0)) {
+            if data.get_read_only() {
+                refuse(&data);
+            } else if let Some(found) = fragment_at(&data, usize::try_from(index).unwrap_or(0)) {
                 open_editor(&data, &found);
                 fragment.replace(Some(found));
             }
@@ -235,6 +309,17 @@ fn connect_editor(ui: &MainWindow) {
             }
         }
     });
+}
+
+/// Dice por qué no se puede cambiar el archivo y ofrece guardar una copia.
+pub fn refuse(data: &ViewerData) {
+    log::info!("no se puede cambiar: el archivo es de solo lectura");
+    let failure = format!(
+        "{} Puedes guardar una copia y cambiar esa.",
+        prodocs_core::xlsx::EditError::ReadOnly
+    );
+    data.set_failure(failure.into());
+    data.set_dialog("read-only".into());
 }
 
 /// Lo que se edita al tocar la fila que hace `index` de las que se ven. Debajo de la última, esa.
@@ -282,7 +367,16 @@ fn change(
         (before, result)
     };
     if let Err(error) = result {
-        log::warn!("no se puede hacer el cambio");
+        // La letra que no cabe en la codificación es contenido del archivo: no va al registro.
+        match &error {
+            EditError::CannotWrite { encoding, .. } => {
+                log::warn!(
+                    "no se puede hacer el cambio: falta una letra en {}",
+                    encoding.name()
+                );
+            }
+            EditError::Io(cause) => log::warn!("no se puede hacer el cambio: {:?}", cause.kind()),
+        }
         data.set_editor_error(error.to_string().into());
         return;
     }

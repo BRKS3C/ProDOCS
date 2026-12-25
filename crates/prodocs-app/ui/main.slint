@@ -88,6 +88,8 @@ export component MainWindow inherits Window {
     callback open-file();
     /// Pide que se escriba en el archivo lo que hay en pantalla.
     callback save-file();
+    /// Pide dónde guardar una copia de lo que hay en pantalla.
+    callback save-copy();
     /// Salir de la app, hacia la que envió el archivo.
     callback leave();
 
@@ -491,17 +493,25 @@ export component MainWindow inherits Window {
             }
         }
 
-        if ViewerData.dialog == "failed": Dialog {
+        if ViewerData.dialog == "failed" || ViewerData.dialog == "read-only": Dialog {
             x: 0px;
             y: 0px;
             width: root.width;
             height: root.height;
-            title: "No se ha podido guardar";
+            title: ViewerData.dialog == "failed" ? "No se ha podido guardar" : "No se puede cambiar";
             detail: ViewerData.failure;
 
-            PrimaryButton {
+            TextButton {
                 text: "Entendido";
                 clicked => { ViewerData.dialog = ""; }
+            }
+
+            PrimaryButton {
+                text: "Guardar una copia";
+                clicked => {
+                    ViewerData.dialog = "";
+                    root.save-copy();
+                }
             }
         }
 

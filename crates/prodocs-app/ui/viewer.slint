@@ -34,6 +34,8 @@ export global ViewerData {
 
     /// Es texto y se puede escribir en el archivo.
     in-out property <bool> editable;
+    /// Es texto y no se puede escribir en él: tocar una línea dice por qué.
+    in-out property <bool> read-only;
     /// Hay cambios que el archivo aún no tiene.
     in-out property <bool> unsaved;
     in-out property <bool> saving;
@@ -51,7 +53,8 @@ export global ViewerData {
     in property <string> editor-error;
 
     /// Qué aviso está puesto: "discard" (hay cambios sin guardar), "failed" (no se ha podido
-    /// guardar), "locked" (lo que se ha tocado no se puede cambiar) o ninguno.
+    /// guardar), "locked" (lo que se ha tocado no se puede cambiar), "read-only" (el archivo no se
+    /// puede cambiar, pero sí una copia) o ninguno.
     in-out property <string> dialog;
     /// Por qué no se ha podido.
     in property <string> failure;
@@ -72,6 +75,7 @@ export global ViewerData {
         self.rows = [];
         self.notice = "";
         self.editable = false;
+        self.read-only = false;
         self.unsaved = false;
         self.saving = false;
         self.editing = false;
@@ -152,7 +156,7 @@ export component FileView inherits Rectangle {
         content-height: max(root.count * root.row-height, root.height);
         content-y <=> ViewerData.offset-y;
 
-        if ViewerData.editable: TouchArea {
+        if ViewerData.editable || ViewerData.read-only: TouchArea {
             clicked => { ViewerData.edit(floor(self.mouse-y / root.row-height)); }
         }
     }

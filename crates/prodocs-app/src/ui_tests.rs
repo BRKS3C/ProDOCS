@@ -2,6 +2,7 @@
 //! pantalla: se escribieron antes que la interfaz.
 
 mod book;
+mod copy;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -15,7 +16,7 @@ use prodocs_core::view::View;
 use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, SharedString};
 
-use super::{MainWindow, SheetData, Theme, ViewerData, new_window, opened, viewer};
+use super::{MainWindow, OpenedData, SheetData, Theme, ViewerData, new_window, opened, viewer};
 
 /// Pantalla de un móvil (dp).
 const WIDTH: f32 = 400.0;

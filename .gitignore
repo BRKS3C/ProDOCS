@@ -40,3 +40,8 @@ graphify-out/
 # --- Salidas temporales de tests (los informes de tests/reports/ SÍ se suben) ---
 tests/**/out/
 tests/**/*.tmp
+
+# --- Documentos sueltos en la raíz (pueden ser reales): NUNCA subir ---
+/*.xlsx
+/*.xlsm
+/*.xls

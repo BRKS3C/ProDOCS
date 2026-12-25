@@ -187,6 +187,26 @@ Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede 
   app (hoy se pierden; ver «autoguardado» en el catálogo); avisar antes de guardar si otra app
   ha cambiado el archivo desde que se abrió (hoy se sobrescribe); editar binarios.
 
+## Leer XLSX
+
+Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`); todavía no se ve en la app.
+
+- **Con qué** (decidido al implementarlo): `zip` (deflate con `zlib-rs`) y `quick-xml`, las dos
+  en Rust, sin partes en C, y un lector propio encima. Descartado `calamine`: no da el formato
+  de cada celda (hace falta para enseñarla) ni deja saber de dónde sale cada cosa (hace falta
+  para editar sin alterar el resto).
+- **Qué lee**: las hojas en el orden de sus pestañas (las ocultas, marcadas; las de gráfico no
+  salen), los valores (número, texto compartido o en línea, sí/no y error), las fórmulas con su
+  resultado guardado (las compartidas señalan a la celda que las define), las combinadas, el
+  índice de formato de cada celda y si las fechas cuentan desde 1904.
+- **No calcula** fórmulas: se enseña el valor que guardó quien escribió el archivo.
+- **Fidelidad**: leer no toca los bytes, y cada hoja recuerda su entrada del ZIP para que al
+  editar se reescriba solo esa y el resto se copie tal cual.
+- **Errores** que se pueden explicar: no es un ZIP o está cortado; `.xls` antiguo o con
+  contraseña; `.xlsb`; ZIP sin libro; una parte dañada (con su nombre); una parte de más de 512 MB.
+- **Falta** (lo que sigue de la fase 4 y lo no pedido todavía): formatos de número y colores,
+  anchos de columna, filas y columnas ocultas, paneles inmovilizados y editar.
+
 ## Integración con Android
 
 - "Abrir con", el selector de archivos y (cuando llegue) compartir se hacen **desde Rust con
@@ -237,6 +257,7 @@ Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede 
 | 2026-12-25 | La interfaz se hace con **Slint** y tiene aspecto moderno | Petición del usuario |
 | 2026-12-25 | El selector de archivos es el del sistema, con **una clase Java propia** (`MainActivity`), única excepción a "Todo en Rust" | Elegida por el usuario: sin Java no hay forma de recibir lo que devuelve el selector |
 | 2026-12-25 | El APK se empaqueta con `cargo-ndk` y las herramientas oficiales (`tools/build-apk.ps1`), sin Gradle | Sin Java ni Kotlin, y sin depender de un empaquetador parado (ver `SKILLS.md`) |
+| 2026-12-25 | El XLSX se lee con un lector propio sobre `zip` y `quick-xml` (ver «Leer XLSX») | Rust puro; hace falta el formato de cada celda y, al editar, no alterar lo demás |
 
 ## Hoja de ruta (borrador)
 
@@ -249,7 +270,7 @@ Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede 
 - [x] **Fase 3. Núcleo**: la detección del tipo, la apertura desde «Abrir con» y el
       selector del sistema, el visor de texto y hexadecimal («nada deja de abrirse») y la
       edición de texto con guardado fiel y tests de ida y vuelta.
-- [ ] **Fase 4. XLSX + búsqueda con enfoque** (propuesta de primera entrega útil): abrir
+- [~] **Fase 4. XLSX + búsqueda con enfoque** (propuesta de primera entrega útil): abrir
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el

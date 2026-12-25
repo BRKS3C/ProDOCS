@@ -20,6 +20,9 @@ jni = "0.22"
 unicode-normalization = "0.1"
 memmap2 = "0.9"
 tempfile = "3"
+# XLSX: un ZIP con XML dentro. Las dos, sin nada escrito en C.
+zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+quick-xml = "0.43"
 android_logger = { version = "0.15", default-features = false }
 
 [profile.release]

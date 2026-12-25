@@ -590,6 +590,21 @@ Plantilla para cada receta nueva:
 
 Notas de cada formato: crates usadas, rarezas, casos límite.
 
+### XLSX: leerlo, generar los de prueba y medir
+- **Cómo** (en la raíz):
+  ```bash
+  cargo run -p prodocs-tests --example xlsx_fixtures                    # escribe los fixtures
+  cargo run --release -p prodocs-tests --example xlsx_fixtures -- medir # hoja de 10.000 × 30
+  ```
+- **Ojo**:
+  - `quick-xml` 0.43 entrega `&amp;` y `&#10;` como un evento aparte (`GeneralRef`), no dentro
+    del texto; y un documento cortado no da error al llegar al final: hay que contar los
+    elementos abiertos (`xlsx/xml.rs`).
+  - Este PC no tiene Excel. Para comprobar con un lector independiente que un XLSX generado es
+    válido: `openpyxl` en un entorno temporal (`python -m venv <scratchpad>/oracle` y
+    `pip install openpyxl`).
+- **Comprobado**: 2026-12-25.
+
 ### Texto: codificación
 - Se decide en `prodocs-core/src/detect.rs` mirando el archivo entero, sin crates.
 - Windows-1252 es Latin-1 salvo de `0x80` a `0x9F`. Un UTF-8 con algún byte roto sigue siendo

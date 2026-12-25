@@ -27,15 +27,16 @@ Detalle en `CLAUDE.md`, "Se adapta el programa a los tests, no los tests al prog
 | `roundtrip/` | Tests de ida y vuelta: abrir y guardar sin tocar nada debe producir los **mismos bytes**; editar una parte no debe alterar el resto | `cargo test --workspace` |
 | `android/` | Tests en emulador: UI, "Abrir con", selector de archivos, permisos. Guiones con `adb` que instalan el APK, ejecutan el caso, toman capturas y revisan `logcat` | emulador AVD `ProDOCS_API<nivel>` (ver `SKILLS.md`, "Android") |
 | `fixtures/` | Archivos de entrada de ejemplo, organizados por categoría | los usan los tests de arriba |
+| `examples/` | Programas que generan fixtures y miden tiempos | `cargo run -p prodocs-tests --example <nombre>` |
 | `golden/` | Salidas esperadas (texto extraído, árbol del documento, render) para comparar | los usan los tests de arriba |
 | `reports/` | Un informe por cada ejecución de tests previa a una fusión | se escriben a mano o con un script |
 
 Los **tests unitarios** no van aquí. En Rust viven junto al código que prueban, en un módulo
 `#[cfg(test)] mod tests` dentro del mismo archivo.
 
-`roundtrip/` es un destino del crate `prodocs-tests` (`Cargo.toml` de esta carpeta), miembro del
-workspace: `cargo test --workspace` lo ejecuta junto a todo lo demás. Una carpeta nueva (como
-`integration/`) se añade allí como otro `[[test]]`.
+`integration/` y `roundtrip/` son destinos del crate `prodocs-tests` (`Cargo.toml` de esta
+carpeta), miembro del workspace: `cargo test --workspace` los ejecuta junto a todo lo demás.
+Una carpeta nueva se añade allí como otro `[[test]]`.
 
 ## Convenciones
 

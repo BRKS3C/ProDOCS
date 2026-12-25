@@ -12,3 +12,4 @@ pub mod search;
 pub mod table;
 pub mod text;
 pub mod view;
+pub mod xlsx;

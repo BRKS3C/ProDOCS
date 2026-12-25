@@ -1,0 +1,760 @@
+//! Del ZIP a las hojas.
+
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::io::{Cursor, Read};
+use std::sync::Arc;
+
+use zip::ZipArchive;
+use zip::result::ZipError;
+
+use super::xml::{Element, Xml, attribute, name, prefixed_attribute};
+use super::{
+    CellRange, CellRef, Error, MAX_COLUMNS, MAX_ROWS, Sheet, Stored, StoredFormula, StoredValue,
+    Strings, Workbook,
+};
+
+/// Lo más que puede ocupar descomprimida una parte del libro.
+const MAX_PART: u64 = 512 * 1024 * 1024;
+
+/// Así empiezan los archivos de Office antiguos, que también envuelven a los cifrados.
+const OLD_OFFICE: [u8; 8] = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+/// Lee un libro XLSX. `bytes` no se modifica.
+pub fn read(bytes: &[u8]) -> Result<Workbook, Error> {
+    if bytes.starts_with(&OLD_OFFICE) {
+        return Err(Error::OldOrProtected);
+    }
+    let mut package = Package {
+        archive: ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::NotZip)?,
+    };
+
+    // El paquete dice dónde está el libro; casi siempre, en `xl/workbook.xml`.
+    let book_part = match package.part("_rels/.rels")? {
+        Some(xml) => relations(&xml, "_rels/.rels", "")?
+            .into_iter()
+            .find(|relation| relation.kind.ends_with("/officeDocument"))
+            .map(|relation| relation.target),
+        None => None,
+    };
+    let book_part = book_part.unwrap_or_else(|| "xl/workbook.xml".to_owned());
+    if book_part.ends_with(".bin") {
+        return Err(Error::Binary);
+    }
+    let Some(book) = package.part(&book_part)? else {
+        return Err(Error::NotWorkbook);
+    };
+    let (tabs, date_1904) = tabs(&book, &book_part)?;
+
+    let links_part = relations_part(&book_part);
+    let links = package.required(&links_part)?;
+    let links = relations(&links, &links_part, &book_part)?;
+
+    let shared = match links.iter().find(|r| r.kind.ends_with("/sharedStrings")) {
+        Some(relation) => {
+            let xml = package.required(&relation.target)?;
+            shared_strings(&xml, &relation.target)?
+        }
+        None => Strings::default(),
+    };
+    let shared = Arc::new(shared);
+
+    let mut sheets = Vec::with_capacity(tabs.len());
+    for tab in tabs {
+        let relation = links
+            .iter()
+            .find(|relation| relation.id == tab.relation)
+            .ok_or_else(|| Error::Damaged(book_part.clone()))?;
+        // Las hojas de gráfico o de macros no tienen celdas que enseñar.
+        if !relation.kind.ends_with("/worksheet") {
+            continue;
+        }
+        let part = relation.target.clone();
+        let xml = package.required(&part)?;
+        sheets.push(sheet(
+            &xml,
+            tab.name,
+            part,
+            tab.hidden,
+            Arc::clone(&shared),
+        )?);
+    }
+    Ok(Workbook { sheets, date_1904 })
+}
+
+/// El ZIP del libro.
+struct Package<'a> {
+    archive: ZipArchive<Cursor<&'a [u8]>>,
+}
+
+impl Package<'_> {
+    /// El texto de una parte, o `None` si no está.
+    fn part(&mut self, part: &str) -> Result<Option<String>, Error> {
+        let damaged = || Error::Damaged(part.to_owned());
+        // Los nombres de las partes no distinguen mayúsculas.
+        let entry = match self.archive.index_for_name(part) {
+            Some(index) => Some(index),
+            None => (0..self.archive.len()).find(|&index| {
+                matches!(
+                    self.archive.name_for_index(index),
+                    Some(Ok(name)) if name.eq_ignore_ascii_case(part)
+                )
+            }),
+        };
+        let Some(index) = entry else {
+            return Ok(None);
+        };
+        let file = match self.archive.by_index(index) {
+            Ok(file) => file,
+            Err(ZipError::FileNotFound) => return Ok(None),
+            Err(_) => return Err(damaged()),
+        };
+        let mut bytes = Vec::new();
+        file.take(MAX_PART + 1)
+            .read_to_end(&mut bytes)
+            .map_err(|_| damaged())?;
+        if bytes.len() as u64 > MAX_PART {
+            return Err(Error::TooLarge);
+        }
+        decode(bytes).map(Some).ok_or_else(damaged)
+    }
+
+    fn required(&mut self, part: &str) -> Result<String, Error> {
+        self.part(part)?
+            .ok_or_else(|| Error::Damaged(part.to_owned()))
+    }
+}
+
+/// El XML va en UTF-8 o, con marca de orden, en UTF-16.
+fn decode(mut bytes: Vec<u8>) -> Option<String> {
+    let order: fn([u8; 2]) -> u16 = match bytes.as_slice() {
+        [0xFF, 0xFE, ..] => u16::from_le_bytes,
+        [0xFE, 0xFF, ..] => u16::from_be_bytes,
+        _ => {
+            if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
+                bytes.drain(..3);
+            }
+            return String::from_utf8(bytes).ok();
+        }
+    };
+    let (units, odd) = bytes[2..].as_chunks::<2>();
+    let units: Vec<u16> = units.iter().map(|&unit| order(unit)).collect();
+    odd.is_empty()
+        .then(|| String::from_utf16(&units).ok())
+        .flatten()
+}
+
+/// Un enlace de una parte del paquete a otra.
+struct Relation {
+    id: String,
+    kind: String,
+    target: String,
+}
+
+/// Dónde están los enlaces que salen de `part`.
+fn relations_part(part: &str) -> String {
+    match part.rsplit_once('/') {
+        Some((folder, file)) => format!("{folder}/_rels/{file}.rels"),
+        None => format!("_rels/{part}.rels"),
+    }
+}
+
+/// El destino de un enlace que sale de `from`, como nombre de entrada del ZIP.
+fn resolve(from: &str, target: &str) -> String {
+    if let Some(absolute) = target.strip_prefix('/') {
+        return absolute.to_owned();
+    }
+    let mut path: Vec<&str> = from.split('/').collect();
+    path.pop();
+    for step in target.split('/') {
+        match step {
+            "" | "." => {}
+            ".." => {
+                path.pop();
+            }
+            name => path.push(name),
+        }
+    }
+    path.join("/")
+}
+
+fn relations(xml: &str, part: &str, from: &str) -> Result<Vec<Relation>, Error> {
+    let mut xml = Xml::new(xml, part);
+    xml.root()?;
+    let mut relations = Vec::new();
+    while let Some(element) = xml.child()? {
+        if name(&element) == "Relationship"
+            && attribute(&element, "TargetMode").as_deref() != Some("External")
+            && let (Some(id), Some(kind), Some(target)) = (
+                attribute(&element, "Id"),
+                attribute(&element, "Type"),
+                attribute(&element, "Target"),
+            )
+        {
+            relations.push(Relation {
+                id: id.into_owned(),
+                kind: kind.into_owned(),
+                target: resolve(from, &target),
+            });
+        }
+        xml.skip()?;
+    }
+    xml.finish()?;
+    Ok(relations)
+}
+
+/// Una pestaña del libro.
+struct Tab {
+    name: String,
+    relation: String,
+    hidden: bool,
+}
+
+fn flag(element: &Element<'_>, name: &str) -> bool {
+    matches!(attribute(element, name).as_deref(), Some("1" | "true"))
+}
+
+/// Las pestañas y si las fechas cuentan desde 1904.
+fn tabs(text: &str, part: &str) -> Result<(Vec<Tab>, bool), Error> {
+    let mut xml = Xml::new(text, part);
+    // Un `.docx` llega hasta aquí con un documento en lugar de un libro.
+    if name(&xml.root()?) != "workbook" {
+        return Err(Error::NotWorkbook);
+    }
+    let mut tabs = Vec::new();
+    let mut date_1904 = false;
+    while let Some(element) = xml.child()? {
+        match name(&element) {
+            "workbookPr" => {
+                date_1904 = flag(&element, "date1904");
+                xml.skip()?;
+            }
+            "sheets" => {
+                while let Some(sheet) = xml.child()? {
+                    let tab = Tab {
+                        name: attribute(&sheet, "name")
+                            .ok_or_else(|| xml.damaged())?
+                            .into_owned(),
+                        relation: prefixed_attribute(&sheet, "id")
+                            .ok_or_else(|| xml.damaged())?
+                            .into_owned(),
+                        hidden: matches!(
+                            attribute(&sheet, "state").as_deref(),
+                            Some("hidden" | "veryHidden")
+                        ),
+                    };
+                    tabs.push(tab);
+                    xml.skip()?;
+                }
+            }
+            _ => xml.skip()?,
+        }
+    }
+    xml.finish()?;
+    Ok((tabs, date_1904))
+}
+
+/// Excel escribe como `_x000D_` los caracteres que XML no admite.
+fn unescape(text: &str) -> Cow<'_, str> {
+    /// La unidad UTF-16 de un `_xHHHH_` al principio de `text`.
+    fn unit(text: &str) -> Option<u16> {
+        let code = text.strip_prefix("_x")?;
+        let (digits, rest) = code.split_at_checked(4)?;
+        let hex = digits.bytes().all(|byte| byte.is_ascii_hexdigit());
+        (hex && rest.starts_with('_'))
+            .then(|| u16::from_str_radix(digits, 16).ok())
+            .flatten()
+    }
+    const LENGTH: usize = "_x0000_".len();
+
+    if !text.contains("_x") {
+        return Cow::Borrowed(text);
+    }
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find('_') {
+        out.push_str(&rest[..at]);
+        rest = &rest[at..];
+        let Some(first) = unit(rest) else {
+            out.push('_');
+            rest = &rest[1..];
+            continue;
+        };
+        // Lo que no cabe en una unidad va en dos seguidas.
+        let second = unit(&rest[LENGTH..]);
+        let mut decoded = char::decode_utf16([first].into_iter().chain(second));
+        match decoded.next() {
+            Some(Ok(character)) => {
+                out.push(character);
+                rest = &rest[LENGTH * character.len_utf16()..];
+            }
+            _ => {
+                out.push_str(&rest[..LENGTH]);
+                rest = &rest[LENGTH..];
+            }
+        }
+    }
+    out.push_str(rest);
+    Cow::Owned(out)
+}
+
+/// El texto de un `<si>` o un `<is>`: sus `<t>`, sueltos o en tramos con formato. La guía de
+/// pronunciación (`<rPh>`) no es parte del texto.
+fn rich_text(xml: &mut Xml<'_>, out: &mut String) -> Result<(), Error> {
+    while let Some(element) = xml.child()? {
+        match name(&element) {
+            "t" => xml.content(out)?,
+            "r" => {
+                while let Some(inner) = xml.child()? {
+                    match name(&inner) {
+                        "t" => xml.content(out)?,
+                        _ => xml.skip()?,
+                    }
+                }
+            }
+            _ => xml.skip()?,
+        }
+    }
+    Ok(())
+}
+
+fn shared_strings(text: &str, part: &str) -> Result<Strings, Error> {
+    let mut xml = Xml::new(text, part);
+    xml.root()?;
+    let mut strings = Strings::default();
+    let mut text = String::new();
+    while let Some(element) = xml.child()? {
+        if name(&element) == "si" {
+            text.clear();
+            rich_text(&mut xml, &mut text)?;
+            strings.push(&unescape(&text))?;
+        } else {
+            xml.skip()?;
+        }
+    }
+    xml.finish()?;
+    Ok(strings)
+}
+
+/// Lo que se va reuniendo de una hoja.
+#[derive(Default)]
+struct Builder {
+    /// Cada celda con su fila, según aparecen.
+    cells: Vec<(usize, Stored)>,
+    merges: Vec<CellRange>,
+    own: Strings,
+    /// La celda que define cada fórmula compartida.
+    masters: HashMap<u32, CellRef>,
+    /// Las celdas (por su índice en `cells`) que usan una fórmula compartida.
+    followers: Vec<(usize, u32)>,
+    // Reutilizados de celda en celda.
+    value: String,
+    inline: String,
+    formula: String,
+}
+
+impl Builder {
+    fn rows(&mut self, xml: &mut Xml<'_>, shared: &Strings) -> Result<(), Error> {
+        let mut next_row = 0;
+        while let Some(row) = xml.child()? {
+            if name(&row) != "row" {
+                xml.skip()?;
+                continue;
+            }
+            // Sin `r`, la fila sigue a la anterior; y la celda, igual.
+            let index = match attribute(&row, "r") {
+                Some(number) => number
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|number| number.checked_sub(1))
+                    .ok_or_else(|| xml.damaged())?,
+                None => next_row,
+            };
+            if index >= MAX_ROWS {
+                return Err(xml.damaged());
+            }
+            next_row = index + 1;
+            let mut next = CellRef {
+                row: index,
+                column: 0,
+            };
+            while let Some(cell) = xml.child()? {
+                if name(&cell) != "c" {
+                    xml.skip()?;
+                    continue;
+                }
+                let at = match attribute(&cell, "r") {
+                    Some(text) => CellRef::parse(&text).ok_or_else(|| xml.damaged())?,
+                    None => next,
+                };
+                if at.column >= MAX_COLUMNS {
+                    return Err(xml.damaged());
+                }
+                next = CellRef {
+                    row: at.row,
+                    column: at.column + 1,
+                };
+                self.cell(xml, &cell, at, shared)?;
+            }
+        }
+        Ok(())
+    }
+
+    fn cell(
+        &mut self,
+        xml: &mut Xml<'_>,
+        element: &Element<'_>,
+        at: CellRef,
+        shared: &Strings,
+    ) -> Result<(), Error> {
+        let style = attribute(element, "s")
+            .and_then(|style| style.parse().ok())
+            .unwrap_or(0);
+        let kind = attribute(element, "t");
+        let (mut has_value, mut has_inline) = (false, false);
+        let mut formula = StoredFormula::None;
+        let mut follows = None;
+        while let Some(child) = xml.child()? {
+            match name(&child) {
+                "v" => {
+                    has_value = true;
+                    self.value.clear();
+                    xml.content(&mut self.value)?;
+                }
+                "is" => {
+                    has_inline = true;
+                    self.inline.clear();
+                    rich_text(xml, &mut self.inline)?;
+                }
+                "f" => {
+                    let group = (attribute(&child, "t").as_deref() == Some("shared"))
+                        .then(|| attribute(&child, "si")?.parse::<u32>().ok())
+                        .flatten();
+                    self.formula.clear();
+                    xml.content(&mut self.formula)?;
+                    if !self.formula.is_empty() {
+                        formula = StoredFormula::Own(self.own.push(&self.formula)?);
+                        if let Some(group) = group {
+                            self.masters.insert(group, at);
+                        }
+                    } else {
+                        follows = group;
+                    }
+                }
+                _ => xml.skip()?,
+            }
+        }
+
+        let value = self.value.as_str();
+        let value = match kind.as_deref() {
+            Some("inlineStr") if has_inline => {
+                StoredValue::Text(self.own.push(&unescape(&self.inline))?)
+            }
+            _ if !has_value || value.is_empty() => StoredValue::Empty,
+            Some("s") => {
+                let index: u32 = value.trim().parse().map_err(|_| xml.damaged())?;
+                if index as usize >= shared.len() {
+                    return Err(xml.damaged());
+                }
+                StoredValue::Shared(index)
+            }
+            Some("str") => StoredValue::Text(self.own.push(&unescape(value))?),
+            Some("b") => StoredValue::Bool(matches!(value.trim(), "1" | "true")),
+            Some("e") => StoredValue::Error(self.own.push(value)?),
+            // Un número que no se entiende se enseña como está escrito.
+            _ => match value.trim().parse() {
+                Ok(number) => StoredValue::Number(number),
+                Err(_) => StoredValue::Text(self.own.push(value)?),
+            },
+        };
+        if let Some(group) = follows {
+            self.followers.push((self.cells.len(), group));
+        }
+        let column = at.column as u32;
+        self.cells.push((
+            at.row,
+            Stored {
+                column,
+                style,
+                value,
+                formula,
+            },
+        ));
+        Ok(())
+    }
+
+    fn merges(&mut self, xml: &mut Xml<'_>) -> Result<(), Error> {
+        while let Some(element) = xml.child()? {
+            if name(&element) == "mergeCell" {
+                let range = attribute(&element, "ref")
+                    .and_then(|text| CellRange::parse(&text))
+                    .ok_or_else(|| xml.damaged())?;
+                self.merges.push(range);
+            }
+            xml.skip()?;
+        }
+        Ok(())
+    }
+
+    fn finish(mut self, name: String, part: String, hidden: bool, shared: Arc<Strings>) -> Sheet {
+        for (index, group) in self.followers {
+            // Sin la celda que la define, queda solo el valor guardado.
+            if let Some(&master) = self.masters.get(&group) {
+                self.cells[index].1.formula = StoredFormula::Shared(master);
+            }
+        }
+
+        let key = |(row, cell): &(usize, Stored)| (*row, cell.column);
+        if !self.cells.is_sorted_by(|a, b| key(a) < key(b)) {
+            self.cells.sort_by_key(key);
+            // De dos celdas en el mismo sitio vale la última.
+            self.cells.dedup_by(|later, kept| {
+                let same = key(later) == key(kept);
+                if same {
+                    std::mem::swap(later, kept);
+                }
+                same
+            });
+        }
+
+        let mut row_starts: Vec<(usize, usize)> = Vec::new();
+        let (mut rows, mut columns) = (0, 0);
+        for (index, (row, cell)) in self.cells.iter().enumerate() {
+            if row_starts.last().is_none_or(|&(last, _)| last != *row) {
+                row_starts.push((*row, index));
+            }
+            rows = rows.max(row + 1);
+            columns = columns.max(cell.column as usize + 1);
+        }
+        for merge in &self.merges {
+            rows = rows.max(merge.last.row + 1);
+            columns = columns.max(merge.last.column + 1);
+        }
+
+        Sheet {
+            name,
+            part,
+            hidden,
+            cells: self.cells.into_iter().map(|(_, cell)| cell).collect(),
+            row_starts,
+            merges: self.merges,
+            rows,
+            columns,
+            shared,
+            own: self.own,
+        }
+    }
+}
+
+fn sheet(
+    text: &str,
+    tab: String,
+    part: String,
+    hidden: bool,
+    shared: Arc<Strings>,
+) -> Result<Sheet, Error> {
+    let mut builder = Builder::default();
+    let mut xml = Xml::new(text, &part);
+    if name(&xml.root()?) != "worksheet" {
+        return Err(xml.damaged());
+    }
+    while let Some(element) = xml.child()? {
+        match name(&element) {
+            "sheetData" => builder.rows(&mut xml, &shared)?,
+            "mergeCells" => builder.merges(&mut xml)?,
+            _ => xml.skip()?,
+        }
+    }
+    xml.finish()?;
+    Ok(builder.finish(tab, part, hidden, shared))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io::Write;
+
+    use zip::ZipWriter;
+    use zip::write::SimpleFileOptions;
+
+    use super::*;
+    use crate::xlsx::{Formula, Value};
+
+    const WORKSHEET: &str =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet";
+
+    fn zip(parts: &[(&str, &[u8])]) -> Vec<u8> {
+        let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
+        for (name, content) in parts {
+            zip.start_file(*name, SimpleFileOptions::default())
+                .expect("entrada");
+            zip.write_all(content).expect("escribir");
+        }
+        zip.finish().expect("cerrar").into_inner()
+    }
+
+    /// Un libro de una hoja, con `body` dentro de `<worksheet>`.
+    fn book_with(body: &str, shared: Option<&str>) -> Vec<u8> {
+        let book = concat!(
+            r#"<workbook xmlns:r="r"><sheets>"#,
+            r#"<sheet name="Uno" sheetId="1" r:id="a"/></sheets></workbook>"#,
+        );
+        let mut links = format!(
+            r#"<Relationships><Relationship Id="a" Type="{WORKSHEET}" Target="/xl/hoja.xml"/>"#
+        );
+        let sheet = format!("<worksheet>{body}</worksheet>");
+        let mut parts = vec![("xl/workbook.xml", book.as_bytes())];
+        if let Some(shared) = shared {
+            links.push_str(
+                r#"<Relationship Id="b" Type="x/sharedStrings" Target="sharedStrings.xml"/>"#,
+            );
+            // Con otra mayúscula: los nombres de las partes no las distinguen.
+            parts.push(("xl/SharedStrings.xml", shared.as_bytes()));
+        }
+        links.push_str("</Relationships>");
+        parts.push(("xl/_rels/workbook.xml.rels", links.as_bytes()));
+        parts.push(("xl/hoja.xml", sheet.as_bytes()));
+        zip(&parts)
+    }
+
+    fn values(sheet: &Sheet) -> Vec<(String, Value<'_>)> {
+        sheet
+            .cells()
+            .map(|(at, cell)| (at.to_string(), cell.value))
+            .collect()
+    }
+
+    fn texts(cells: &[(&'static str, Value<'static>)]) -> Vec<(String, Value<'static>)> {
+        cells
+            .iter()
+            .map(|&(at, value)| (at.to_owned(), value))
+            .collect()
+    }
+
+    #[test]
+    fn las_celdas_sin_referencia_siguen_a_la_anterior() {
+        let body = concat!(
+            "<sheetData><row><c><v>1</v></c><c><v>2</v></c></row>",
+            r#"<row r="4"><c r="C4"><v>3</v></c><c><v>4</v></c></row>"#,
+            "<row><c><v>5</v></c></row></sheetData>",
+        );
+        let book = read(&book_with(body, None)).expect("se lee");
+        assert_eq!(
+            values(&book.sheets()[0]),
+            texts(&[
+                ("A1", Value::Number(1.0)),
+                ("B1", Value::Number(2.0)),
+                ("C4", Value::Number(3.0)),
+                ("D4", Value::Number(4.0)),
+                ("A5", Value::Number(5.0)),
+            ])
+        );
+    }
+
+    #[test]
+    fn las_celdas_desordenadas_o_repetidas_quedan_en_su_sitio() {
+        let body = concat!(
+            r#"<sheetData><row r="2"><c r="B2"><v>1</v></c><c r="A2"><v>2</v></c></row>"#,
+            r#"<row r="1"><c r="A1"><v>3</v></c></row>"#,
+            r#"<row r="2"><c r="B2"><v>4</v></c></row></sheetData>"#,
+        );
+        let book = read(&book_with(body, None)).expect("se lee");
+        let sheet = &book.sheets()[0];
+        assert_eq!(
+            values(sheet),
+            texts(&[
+                ("A1", Value::Number(3.0)),
+                ("A2", Value::Number(2.0)),
+                ("B2", Value::Number(4.0)),
+            ])
+        );
+        assert_eq!(sheet.cell(1, 1).value, Value::Number(4.0));
+    }
+
+    #[test]
+    fn los_textos_con_entidades_tramos_y_escapes_salen_como_se_ven() {
+        let shared = concat!(
+            "<sst>",
+            "<si><t>Pérez &amp; hijos &lt;&#65;&gt;</t></si>",
+            r#"<si><r><rPr><b/></rPr><t xml:space="preserve">dos </t></r><r><t>tramos</t></r>"#,
+            "<rPh><t>fonética</t></rPh></si>",
+            "<si><t>a_x000A_b _x005F_x000A_ _xD83C__xDFB5_ x_y _x12_</t></si>",
+            "<si/>",
+            "</sst>",
+        );
+        let body = concat!(
+            r#"<sheetData><row r="1">"#,
+            r#"<c t="s"><v>0</v></c><c t="s"><v>1</v></c><c t="s"><v>2</v></c>"#,
+            r#"<c t="s"><v>3</v></c>"#,
+            r#"<c t="inlineStr"><is><t xml:space="preserve">  <![CDATA[<>]]>  </t></is></c>"#,
+            "</row></sheetData>",
+        );
+        let book = read(&book_with(body, Some(shared))).expect("se lee");
+        assert_eq!(
+            values(&book.sheets()[0]),
+            texts(&[
+                ("A1", Value::Text("Pérez & hijos <A>")),
+                ("B1", Value::Text("dos tramos")),
+                ("C1", Value::Text("a\nb _x000A_ 🎵 x_y _x12_")),
+                ("D1", Value::Text("")),
+                ("E1", Value::Text("  <>  ")),
+            ])
+        );
+    }
+
+    #[test]
+    fn un_libro_con_prefijos_de_espacio_de_nombres_se_lee_igual() {
+        let book = concat!(
+            r#"<x:workbook xmlns:x="m" xmlns:rel="r"><x:workbookPr date1904="1"/><x:sheets>"#,
+            r#"<x:sheet name="Oculta" sheetId="1" state="hidden" rel:id="a"/>"#,
+            r#"<x:sheet name="Gráfico" sheetId="2" rel:id="g"/>"#,
+            r#"</x:sheets></x:workbook>"#,
+        );
+        let links = concat!(
+            r#"<Relationships><Relationship Id="a" Type="x/worksheet" Target="./h/../hoja.xml"/>"#,
+            r#"<Relationship Id="g" Type="x/chartsheet" Target="grafico.xml"/></Relationships>"#,
+        );
+        let sheet = concat!(
+            r#"<x:worksheet xmlns:x="m"><x:sheetData><x:row r="1">"#,
+            r#"<x:c r="A1" t="str"><x:f>"a"&amp;"b"</x:f><x:v>ab</x:v></x:c>"#,
+            r#"</x:row></x:sheetData><x:mergeCells><x:mergeCell ref="A1:B1"/></x:mergeCells>"#,
+            "</x:worksheet>",
+        );
+        // La hoja, en UTF-16.
+        let sheet: Vec<u8> = std::iter::once(0xFEFF)
+            .chain(sheet.encode_utf16())
+            .flat_map(u16::to_le_bytes)
+            .collect();
+        let bytes = zip(&[
+            ("xl/workbook.xml", book.as_bytes()),
+            ("xl/_rels/workbook.xml.rels", links.as_bytes()),
+            ("xl/hoja.xml", &sheet),
+        ]);
+        let book = read(&bytes).expect("se lee");
+        assert!(book.date_1904());
+        assert_eq!(book.sheets().len(), 1);
+        let sheet = &book.sheets()[0];
+        assert_eq!((sheet.name(), sheet.hidden()), ("Oculta", true));
+        assert_eq!(sheet.part(), "xl/hoja.xml");
+        assert_eq!(sheet.cell(0, 0).value, Value::Text("ab"));
+        assert_eq!(sheet.cell(0, 0).formula, Some(Formula::Own("\"a\"&\"b\"")));
+        assert_eq!((sheet.rows(), sheet.columns()), (1, 2));
+    }
+
+    #[test]
+    fn lo_que_apunta_a_ninguna_parte_es_un_libro_danado() {
+        let damaged = Err(Error::Damaged("xl/hoja.xml".into()));
+        for body in [
+            // Un texto compartido que no existe.
+            r#"<sheetData><row><c t="s"><v>1</v></c></row></sheetData>"#,
+            r#"<sheetData><row><c r="?"><v>1</v></c></row></sheetData>"#,
+            r#"<sheetData><row r="0"/></sheetData>"#,
+            r#"<sheetData><row r="9999999"/></sheetData>"#,
+            r#"<mergeCells><mergeCell ref="A1:"/></mergeCells>"#,
+            "<sheetData><row><c><v>&nada;</v></c></row></sheetData>",
+            "<sheetData></row>",
+        ] {
+            let bytes = book_with(body, Some("<sst><si><t>uno</t></si></sst>"));
+            assert_eq!(read(&bytes).map(|_| ()), damaged, "{body}");
+        }
+    }
+}

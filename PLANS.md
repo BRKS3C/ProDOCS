@@ -323,7 +323,7 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - [x] **Fase 3. Núcleo**: la detección del tipo, la apertura desde «Abrir con» y el
       selector del sistema, el visor de texto y hexadecimal («nada deja de abrirse») y la
       edición de texto con guardado fiel y tests de ida y vuelta.
-- [~] **Fase 4. XLSX + búsqueda con enfoque** (propuesta de primera entrega útil): abrir
+- [x] **Fase 4. XLSX + búsqueda con enfoque** (propuesta de primera entrega útil): abrir
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el

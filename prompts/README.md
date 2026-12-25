@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`06-visor-texto-y-hex.md`](06-visor-texto-y-hex.md).
+**Siguiente**: [`07-guardado-fiel.md`](07-guardado-fiel.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,5 +16,4 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
-| 06 | [Detectar el tipo y ver texto o hexadecimal](06-visor-texto-y-hex.md) | pendiente |
 | 07 | [Editar texto y guardar sin alterar lo no tocado](07-guardado-fiel.md) | pendiente |

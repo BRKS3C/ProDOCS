@@ -3,4 +3,5 @@
 pub mod grid;
 pub mod home;
 pub mod sample;
+pub mod search;
 pub mod table;

@@ -8,14 +8,36 @@ export struct Span {
 
 /// La hoja abierta. La rellena la lógica en Rust.
 export global SheetData {
+    /// Filas a la vista: todas, o las que coinciden con la búsqueda.
     in property <int> rows;
     in property <int> columns;
+    /// Qué fila de la tabla es cada una de las filas a la vista.
+    in property <[int]> row-map;
+    /// La búsqueda tiene la vista reducida.
+    in property <bool> focused;
+    /// Desplazamiento vertical de la rejilla.
+    in-out property <length> offset-y;
+    // Dónde estaba la vista completa antes de buscar.
+    property <length> full-offset-y;
+
     /// Qué filas o columnas hay que dibujar: desplazamiento, vista, tamaño de celda y total.
     pure callback span(length, length, length, int) -> Span;
     pure callback header(int) -> string;
     pure callback cell(int, int) -> string;
     callback open-sample();
+    /// Deja en `row-map` las filas que coinciden y pone `focused`.
+    callback filter(string);
     callback close();
+
+    /// Busca en la hoja. Cada búsqueda empieza por su primer resultado y, al vaciarla, se
+    /// vuelve adonde se estaba.
+    public function search(query: string) {
+        if (!self.focused) {
+            self.full-offset-y = self.offset-y;
+        }
+        self.filter(query);
+        self.offset-y = self.focused ? 0px : self.full-offset-y;
+    }
 }
 
 component GridCell inherits Rectangle {
@@ -99,6 +121,7 @@ export component Sheet inherits Rectangle {
         height: root.height - self.y;
         content-width: SheetData.columns * root.column-width;
         content-height: SheetData.rows * root.row-height;
+        content-y <=> SheetData.offset-y;
 
         // Líneas entre filas y entre columnas.
         for slot in root.shown-rows.count: Rectangle {
@@ -113,7 +136,8 @@ export component Sheet inherits Rectangle {
             x: (root.index-of(slot, root.shown-columns) + 1) * root.column-width - 1px;
             y: -body.content-y;
             width: 1px;
-            height: body.height;
+            // Con pocos resultados, las líneas acaban donde acaban las filas.
+            height: min(body.height, body.content-height);
             background: Theme.line;
         }
 
@@ -127,7 +151,7 @@ export component Sheet inherits Rectangle {
             y: self.row-index * root.row-height;
             width: root.column-width;
             height: root.row-height;
-            text: SheetData.cell(self.row-index, self.column-index);
+            text: SheetData.cell(SheetData.row-map[self.row-index], self.column-index);
         }
     }
 
@@ -167,8 +191,20 @@ export component Sheet inherits Rectangle {
             y: self.row-index * root.row-height + body.content-y;
             width: root.number-width;
             height: root.row-height;
-            text: self.row-index + 1;
+            // El número de la fila en la tabla, se vea o no todo lo que va antes.
+            text: SheetData.row-map[self.row-index] + 1;
         }
+    }
+
+    if SheetData.focused && SheetData.rows == 0: Text {
+        x: 0px;
+        y: root.row-height;
+        width: root.width;
+        height: root.height - self.y;
+        text: "Sin coincidencias";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
     }
 
     // La esquina, encima de las dos cabeceras.

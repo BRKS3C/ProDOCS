@@ -5,9 +5,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 4 (XLSX y búsqueda con enfoque) terminada.
-- **Último hito**: la lógica para cambiar una celda de Excel sin alterar lo demás y con los
-  totales al día (aún no está en la app). En `main`.
+- **Fase**: 4 terminada, con edición de Excel. Toca la fase 5 (CSV primero).
+- **Último hito**: se edita una celda de Excel en la app y se guarda, con los totales al día. En
+  `main`.
 - **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
   ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
 - **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
@@ -21,7 +21,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   y se avisa, porque el test `con_prefijos_de_espacio_de_nombres` espera que esa celda no
   cambie. Si quieres que también quede al día, hay que cambiar lo que espera ese test. En tus
   cuadrantes no hay ninguna.
-- **Siguiente paso**: `prompts/14-xlsx-editar.md` (editar XLSX en la app). El índice está en
+- **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
+  Está en el prompt 15.
+- **Siguiente paso**: `prompts/15-csv-ver.md` (ver CSV como tabla). El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -54,6 +56,20 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 14: editar una celda de Excel en la app
+
+- **Hecho**:
+  - Tocar una celda abre su editor; «Listo» o Intro la cambian y «Guardar» escribe en el archivo,
+    sin alterar las demás partes. Avisos de fórmulas sin recalcular y de horas que una suma no
+    cuenta. Lo decidido, en `PLANS.md`, «Editar celdas de Excel».
+  - 412 tests en verde. En el nubia: `edit-xlsx.ps1` 7 de 7 (nuevo), `edit-save.ps1`, `zoom.ps1` y
+    `view-xlsx.ps1` en verde. En `main`.
+  - Los tests encontraron y ya está arreglado: ampliar con dos dedos habría abierto celdas y el
+    gesto perdía un paso (`SKILLS.md`, «Tocar un punto de algo que además se pellizca»).
+  - Escritos los prompts 15 a 19 (CSV, PDF, DOCX y Markdown).
+- **No probado**: abrir en Excel lo que guarda el móvil (no está en este PC).
+- **Siguiente**: `prompts/15-csv-ver.md`.
 
 ### 2026-12-25 — Prompt 13b: los totales al día al cambiar una celda
 

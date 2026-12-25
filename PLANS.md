@@ -261,6 +261,8 @@ hechas el 2026-12-25. Lo decidido al implementarlo (se puede cambiar):
   volver a abrir el archivo (guardar no las quita), y la de una hora guardada como texto dentro
   de una suma se va al arreglar su celda. Se nombran hasta tres celdas, con su hoja si hay
   varias, y se cuentan las demás.
+- **Medido** en el nubia: en un libro de 10.000 × 30, un cambio tarda 0,4 s (se hace en el hilo
+  de la interfaz) y guardar, 16 ms; en un cuadrante, 14 ms.
 - **Falta** (no pedido todavía): deshacer, y escribir más allá de lo que la hoja ya tiene (una
   hoja vacía no se puede empezar).
 
@@ -410,4 +412,5 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el
-      orden que marque el usuario.
+      orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/15` a `19`):
+      CSV (ver y editar), PDF, DOCX y Markdown.

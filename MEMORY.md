@@ -38,7 +38,8 @@ se borra.
 - **No quiere aceptar avisos de UAC** (quiere poder no estar delante del PC): lo que necesite
   administrador va por la tarea `\Claude\AdminRunner`, aquí y en ReWALL. (2026-12-18)
 - **El navegador del MCP se cierra en cuanto deja de hacer falta**, para que no se quede en
-  segundo plano; aquí y en ReWALL. (2026-12-18)
+  segundo plano; aquí y en ReWALL. (2026-12-18) Lo volvió a pedir y ahora además lo cierra solo
+  un hook `Stop` (receta en `SKILLS.md`). (2026-12-25)
 - Hará más proyectos en Rust en este PC. El otro, por ahora, es **ReWALL** (`..\ReWALL`).
   (2026-12-18)
 - **Se adapta el programa a los tests, no los tests al programa**, para que los tests y las

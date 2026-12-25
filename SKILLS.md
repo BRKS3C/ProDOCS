@@ -58,6 +58,10 @@ Plantilla para cada receta nueva:
     la revisión.
   - Lanza Helium con un perfil propio (`~/.cache/chrome-devtools-mcp/`), no con el perfil
     personal. Con `--autoConnect` se conectaría al Helium abierto del usuario; no está activado.
+  - **Se cierra solo al acabar cada turno**: un hook `Stop` de `~/.claude/settings.json` lanza
+    `~/.claude/hooks/cerrar-helium.ps1` (vale para todos los proyectos; comprobado el
+    2026-12-25 con el comando del hook). Si otra sesión lo estaba usando, se le cierra también y
+    su siguiente herramienta lo reabre.
   - Helium vive en `%LOCALAPPDATA%\imput\Helium\Application\chrome.exe`.
   - **Al terminar, cerrarlo** (preferencia del usuario: que no se quede en segundo plano; dejaba
     9 procesos y unos 600 MB). `close_page` no cierra la última pestaña y el MCP no tiene

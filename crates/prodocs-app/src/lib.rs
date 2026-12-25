@@ -2,6 +2,7 @@
 
 slint::include_modules!();
 
+mod sheet;
 #[cfg(test)]
 mod ui_tests;
 
@@ -16,6 +17,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
             detail: state.detail.into(),
         }
     });
+    sheet::connect(&ui);
     Ok(ui)
 }
 

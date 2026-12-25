@@ -1,11 +1,17 @@
-//! Tests de la interfaz sin pantalla (`i-slint-backend-testing`). Describen lo que pide la
-//! pantalla de inicio: se escribieron antes que la interfaz.
+//! Tests de la interfaz sin pantalla (`i-slint-backend-testing`). Describen lo que pide cada
+//! pantalla: se escribieron antes que la interfaz.
 
-use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
+use std::cell::Cell;
+use std::rc::Rc;
+use std::time::Duration;
+
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery, mock_elapsed_time};
+use prodocs_core::sample;
+use prodocs_core::table::Table;
 use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
-use slint::{ComponentHandle, LogicalSize, SharedString};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 
-use super::{MainWindow, Theme, new_window};
+use super::{MainWindow, SheetData, Theme, new_window};
 
 /// Pantalla de un móvil (dp).
 const WIDTH: f32 = 400.0;
@@ -344,4 +350,299 @@ fn light_and_dark_themes_are_readable() {
         backgrounds.push(background);
     }
     assert!(contrast(backgrounds[0], backgrounds[1]) > 10.0);
+}
+
+// ---- La hoja: una rejilla grande con datos de ejemplo ----
+
+/// Los mismos datos que muestra la app en «Hoja de ejemplo».
+fn sample_table() -> Table {
+    sample::schedule(sample::ROWS, sample::SEED)
+}
+
+fn open_sheet(ui: &MainWindow) {
+    click(&by_label(ui, "Menú").expect("botón del menú"));
+    click(&by_label(ui, "Hoja de ejemplo").expect("opción del menú"));
+}
+
+/// Los elementos de la rejilla de un tipo: `GridCell`, `ColumnHeader` o `RowNumber`.
+fn of_type(ui: &MainWindow, type_name: &str) -> Vec<ElementHandle> {
+    ElementQuery::from_root(ui)
+        .match_descendants()
+        .match_inherits(type_name)
+        .find_all()
+}
+
+struct Placed {
+    x: f32,
+    y: f32,
+    width: f32,
+    height: f32,
+    label: String,
+}
+
+/// Cada elemento una vez: la búsqueda de la herramienta de test repite los de la rejilla. Que
+/// no estén repetidos de verdad lo comprueba `only_what_is_visible_is_drawn`.
+fn placed(ui: &MainWindow, type_name: &str) -> Vec<Placed> {
+    let mut all: Vec<Placed> = of_type(ui, type_name)
+        .iter()
+        .map(|element| Placed {
+            x: element.absolute_position().x,
+            y: element.absolute_position().y,
+            width: element.size().width,
+            height: element.size().height,
+            label: element.accessible_label().unwrap_or_default().to_string(),
+        })
+        .collect();
+    all.sort_by(|a, b| (a.y, a.x).partial_cmp(&(b.y, b.x)).unwrap());
+    all.dedup_by(|a, b| a.x == b.x && a.y == b.y && a.label == b.label);
+    all
+}
+
+/// Lo que se ve de la rejilla: en cada hueco a la vista, entre las cabeceras y los bordes de
+/// abajo y de la derecha, está la celda que toca con su texto. Devuelve las filas (desde 1) y
+/// las columnas (desde 0) a la vista.
+fn assert_no_blank_cells(ui: &MainWindow, table: &Table, bottom: f32) -> (Vec<usize>, Vec<usize>) {
+    let mut headers = placed(ui, "ColumnHeader");
+    let mut numbers = placed(ui, "RowNumber");
+    assert!(!headers.is_empty() && !numbers.is_empty(), "sin cabeceras");
+    let top = headers[0].y + headers[0].height;
+    let left = numbers[0].x + numbers[0].width;
+
+    headers.retain(|h| h.x < WIDTH && h.x + h.width > left);
+    numbers.retain(|n| n.y < bottom && n.y + n.height > top);
+    headers.sort_by(|a, b| a.x.total_cmp(&b.x));
+    numbers.sort_by(|a, b| a.y.total_cmp(&b.y));
+
+    let columns: Vec<usize> = headers
+        .iter()
+        .map(|header| {
+            (0..table.columns())
+                .find(|&column| table.header(column) == header.label)
+                .unwrap_or_else(|| panic!("cabecera desconocida «{}»", header.label))
+        })
+        .collect();
+    let rows: Vec<usize> = numbers
+        .iter()
+        .map(|number| number.label.parse().expect("número de fila"))
+        .collect();
+
+    // Las cabeceras cubren la vista sin saltos.
+    assert!(columns.windows(2).all(|w| w[1] == w[0] + 1), "{columns:?}");
+    assert!(rows.windows(2).all(|w| w[1] == w[0] + 1), "{rows:?}");
+    assert!(headers[0].x <= left + 0.5, "hueco a la izquierda");
+    let last_header = headers.last().unwrap();
+    assert!(
+        last_header.x + last_header.width >= WIDTH - 0.5
+            || columns.last() == Some(&(table.columns() - 1)),
+        "hueco a la derecha"
+    );
+    assert!(numbers[0].y <= top + 0.5, "hueco arriba");
+    let last_number = numbers.last().unwrap();
+    assert!(
+        last_number.y + last_number.height >= bottom - 0.5 || rows.last() == Some(&table.rows()),
+        "hueco abajo"
+    );
+
+    let cells = placed(ui, "GridCell");
+    for (number, &row) in numbers.iter().zip(&rows) {
+        for (header, &column) in headers.iter().zip(&columns) {
+            let cell = cells
+                .iter()
+                .find(|c| (c.x - header.x).abs() < 0.5 && (c.y - number.y).abs() < 0.5)
+                .unwrap_or_else(|| panic!("celda en blanco: fila {row}, columna {column}"));
+            assert_eq!(cell.label, table.cell(row - 1, column), "fila {row}");
+            assert!((cell.width - header.width).abs() < 0.5);
+        }
+    }
+    (rows, columns)
+}
+
+/// Gesto de desplazamiento (rueda o panel táctil) y un rato para que pare.
+fn scroll(ui: &MainWindow, delta_x: f32, delta_y: f32) {
+    ui.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(WIDTH / 2.0, HEIGHT / 2.0),
+        delta_x,
+        delta_y,
+    });
+    mock_elapsed_time(Duration::from_secs(2));
+}
+
+/// Arrastre con el dedo desde el centro, con su inercia.
+fn drag(ui: &MainWindow, delta_x: f32, delta_y: f32) {
+    let start = LogicalPosition::new(WIDTH / 2.0, HEIGHT / 2.0);
+    let window = ui.window();
+    window.dispatch_event(WindowEvent::PointerMoved { position: start });
+    window.dispatch_event(WindowEvent::PointerPressed {
+        position: start,
+        button: PointerEventButton::Left,
+    });
+    let mut position = start;
+    for step in 1..=10_u8 {
+        let part = f32::from(step) / 10.0;
+        position = LogicalPosition::new(start.x + delta_x * part, start.y + delta_y * part);
+        mock_elapsed_time(Duration::from_millis(16));
+        window.dispatch_event(WindowEvent::PointerMoved { position });
+    }
+    window.dispatch_event(WindowEvent::PointerReleased {
+        position,
+        button: PointerEventButton::Left,
+    });
+    mock_elapsed_time(Duration::from_secs(5));
+}
+
+#[test]
+fn the_menu_opens_the_sample_sheet_at_its_first_cells() {
+    let ui = window();
+    assert!(of_type(&ui, "GridCell").is_empty());
+    open_sheet(&ui);
+    assert!(by_label(&ui, "Hoja de ejemplo").is_some(), "título");
+    let table = sample_table();
+    let (rows, columns) = assert_no_blank_cells(&ui, &table, HEIGHT);
+    assert_eq!((rows[0], columns[0]), (1, 0));
+    assert!(by_label(&ui, "Nombre").is_some());
+    assert!(by_label(&ui, table.cell(0, 0)).is_some());
+}
+
+#[test]
+fn only_what_is_visible_is_drawn() {
+    let ui = window();
+    // Cada celda que existe pide su texto una vez: se cuentan las peticiones.
+    let asked = Rc::new(Cell::new(0));
+    let (counter, table) = (asked.clone(), sample_table());
+    ui.global::<SheetData>().on_cell(move |row, column| {
+        counter.set(counter.get() + 1);
+        table.cell(row as usize, column as usize).into()
+    });
+    open_sheet(&ui);
+    let (rows, columns) = assert_no_blank_cells(&ui, &sample_table(), HEIGHT);
+    // Como mucho, una fila y una columna de más; nunca las 300.000.
+    assert!(
+        asked.get() <= (rows.len() + 1) * (columns.len() + 1),
+        "{} celdas para {} x {}",
+        asked.get(),
+        rows.len(),
+        columns.len()
+    );
+}
+
+#[test]
+fn scrolling_leaves_no_blank_cells_and_the_headers_stay() {
+    let ui = window();
+    open_sheet(&ui);
+    let table = sample_table();
+    let header_y = placed(&ui, "ColumnHeader")[0].y;
+    let number_x = placed(&ui, "RowNumber")[0].x;
+
+    let role_x = || {
+        let headers = placed(&ui, "ColumnHeader");
+        headers.iter().find(|h| h.label == "Puesto").map(|h| h.x)
+    };
+
+    let mut seen = Vec::new();
+    let mut role = Vec::new();
+    for (dx, dy) in [
+        (0.0, -53.0),
+        (0.0, -1_000.0),
+        (-91.0, 0.0),
+        (-700.0, -90_000.0),
+        (300.0, 45_000.0),
+    ] {
+        scroll(&ui, dx, dy);
+        let (rows, columns) = assert_no_blank_cells(&ui, &table, HEIGHT);
+        seen.push((rows[0], columns[0]));
+        role.push(role_x());
+        assert!(placed(&ui, "ColumnHeader").iter().all(|h| h.y == header_y));
+        assert!(placed(&ui, "RowNumber").iter().all(|n| n.x == number_x));
+    }
+    assert!(seen[1].0 > seen[0].0 && seen[0].0 > 1, "vertical: {seen:?}");
+    let moved = role[1].expect("a la vista") - role[2].expect("a la vista");
+    assert!((moved - 91.0).abs() < 0.5, "horizontal: {role:?}");
+    assert!(seen[3].1 > 3, "horizontal: {seen:?}");
+    assert!(seen[3].0 > 2_000 && seen[4].0 < seen[3].0, "{seen:?}");
+}
+
+#[test]
+fn a_finger_drags_the_sheet_both_ways() {
+    let ui = window();
+    open_sheet(&ui);
+    let table = sample_table();
+    drag(&ui, 0.0, -300.0);
+    let (rows, columns) = assert_no_blank_cells(&ui, &table, HEIGHT);
+    assert!(rows[0] > 5 && columns[0] == 0, "fila {}", rows[0]);
+    drag(&ui, -250.0, 0.0);
+    let (_, columns) = assert_no_blank_cells(&ui, &table, HEIGHT);
+    assert!(columns[0] > 0);
+}
+
+#[test]
+fn the_last_row_and_column_can_be_reached() {
+    let ui = window();
+    open_sheet(&ui);
+    scroll(&ui, -1e7, -1e7);
+    let (rows, columns) = assert_no_blank_cells(&ui, &sample_table(), HEIGHT);
+    assert_eq!(rows.last(), Some(&sample::ROWS));
+    assert_eq!(columns.last(), Some(&(sample::COLUMNS - 1)));
+}
+
+#[test]
+fn the_sheet_follows_a_change_of_size() {
+    let ui = window();
+    open_sheet(&ui);
+    scroll(&ui, -200.0, -4_000.0);
+    ui.set_inset_bottom(360.0);
+    assert_no_blank_cells(&ui, &sample_table(), HEIGHT - 360.0);
+    ui.set_inset_bottom(0.0);
+    assert_no_blank_cells(&ui, &sample_table(), HEIGHT);
+}
+
+#[test]
+fn back_closes_the_sheet_and_returns_to_the_start_screen() {
+    let ui = window();
+    open_sheet(&ui);
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    assert!(of_type(&ui, "GridCell").is_empty());
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(!accepted(&ui, back_pressed()));
+
+    open_sheet(&ui);
+    click(&by_label(&ui, "Volver").expect("botón de volver"));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}
+
+#[test]
+fn reopening_the_sheet_starts_at_the_top() {
+    let ui = window();
+    open_sheet(&ui);
+    scroll(&ui, -500.0, -5_000.0);
+    press(&ui, Key::Back);
+    open_sheet(&ui);
+    let (rows, columns) = assert_no_blank_cells(&ui, &sample_table(), HEIGHT);
+    assert_eq!((rows[0], columns[0]), (1, 0));
+}
+
+#[test]
+fn the_sheet_respects_system_bars_touch_targets_and_says_nothing_of_its_tools() {
+    let ui = window();
+    ui.set_inset_top(40.0);
+    ui.set_inset_bottom(32.0);
+    open_sheet(&ui);
+    assert_inside(
+        &by_label(&ui, "Volver").expect("volver"),
+        40.0,
+        HEIGHT - 32.0,
+    );
+    assert_touch_targets(&ui);
+    assert_no_technology_names(&ui);
+    let top = placed(&ui, "ColumnHeader")[0].y;
+    assert!(
+        top >= 40.0 + 56.0,
+        "la rejilla va bajo la barra superior: {top}"
+    );
+    scroll(&ui, -1e7, -1e7);
+    let last = placed(&ui, "RowNumber")
+        .into_iter()
+        .find(|n| n.label == "10000")
+        .expect("última fila");
+    assert!(last.y + last.height <= HEIGHT - 32.0 + 0.5, "tapada abajo");
 }

@@ -11,9 +11,10 @@ Uso:
 -Button son las coordenadas del boton "Abrir archivo" (en el AVD ProDOCS_API37: 540,1610).
 
 Deja en OutDir (por defecto tests\android\out\pick-file-<fecha-hora>) capturas de la app: en
-ellas hay que mirar el nombre y el tamano. El movil es personal: no se borra su logcat, del
-selector solo se lee donde estan los archivos de la prueba (no se guarda ni se captura), y solo
-se captura con la app en primer plano, quedandose con la franja central.
+ellas hay que mirar el contenido (el tamano lo comprueba el guion en logcat). El movil es
+personal: no se borra su logcat, del selector solo se lee donde estan los archivos de la prueba
+(no se guarda ni se captura), y solo se captura con la app en primer plano, quedandose en el
+movil con la franja central (sin el nombre del archivo, que va arriba).
 
 Sale con 1 si no se hacen todas las comprobaciones o si alguna falla.
 #>
@@ -176,7 +177,7 @@ function Save-Screen([string]$Name) {
     if ($Serial -notlike 'emulator-*') { Limit-ToCenter $screen }
 }
 
-# Deja de la captura la franja del centro, donde la app pone el nombre y el tamano.
+# Deja de la captura la franja del centro, con el contenido del archivo y sin lo de arriba.
 function Limit-ToCenter([string]$Path) {
     Add-Type -AssemblyName System.Drawing
     $whole = New-Object System.Drawing.Bitmap $Path

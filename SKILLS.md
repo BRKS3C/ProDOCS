@@ -318,6 +318,10 @@ Plantilla para cada receta nueva:
 - **Ojo**:
   - Reescribir solo `main` (`-- main`). Con `-- --all` también se reescribe `origin/main` y
     `--force-with-lease` falla.
+  - Si otra rama viva contiene el prompt, se nombra también (`-- main proto/…`) y se sube con
+    su `--force-with-lease`; las ramas ya fusionadas se borran, o el prompt seguiría en ellas.
+  - `git merge -F -` no lee la entrada estándar, ni `-F <(…)` funciona en Windows: el mensaje
+    va en un archivo.
   - Cambian los SHA de todos los commits: otra copia del repositorio hay que volver a
     clonarla.
   - GitHub sigue sirviendo los commits huérfanos a quien conozca su SHA hasta su limpieza

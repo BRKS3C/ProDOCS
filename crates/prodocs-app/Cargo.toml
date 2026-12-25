@@ -26,3 +26,5 @@ slint-build.workspace = true
 
 [dev-dependencies]
 i-slint-backend-testing.workspace = true
+# Para montar en los tests archivos ZIP que no son libros.
+zip.workspace = true

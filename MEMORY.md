@@ -52,6 +52,10 @@ se borra.
   efectivos y reales. Si fallan, se arregla el programa; un test solo se cambia con su
   aprobación. Aquí y en ReWALL. Regla en `CLAUDE.md`, "Regla de oro". (2026-12-19)
 
+- **Los prompts no le hacen preguntas**: los lanza y se va. Claude elige lo que más
+  recomienda, lo hace y lo anota; lo que de verdad necesite su permiso se deja sin hacer y
+  anotado. (2026-12-25)
+
 ## Lo que ha decidido o rechazado
 
 - La interfaz es **moderna y se hace con Slint**. (2026-12-25)

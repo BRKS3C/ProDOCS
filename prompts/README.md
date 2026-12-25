@@ -19,4 +19,5 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 | 11b | [Probar en el móvil](11b-probar-movil.md) | pendiente |
 | 12 | [Ampliar y reducir la hoja con dos dedos](12-zoom.md) | pendiente |
 | 13 | [Cambiar una celda de un XLSX sin alterar lo demás](13-xlsx-guardar-celda.md) | pendiente |
+| 13b | [Recalcular los totales al cambiar una celda](13b-xlsx-totales.md) | pendiente |
 | 14 | [Editar una celda de Excel en la app y guardar](14-xlsx-editar.md) | pendiente |

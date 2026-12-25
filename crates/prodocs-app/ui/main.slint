@@ -1,9 +1,25 @@
-import { IconButton, Icons, TopBar } from "widgets.slint";
+import { IconButton, Icons, PrimaryButton, TopBar } from "widgets.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Sheet, SheetData, Span } from "sheet.slint";
 
 export { Theme, SheetData, Span }
+
+/// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
+export global OpenedData {
+    in-out property <bool> open;
+    /// El archivo se ha elegido en el selector: Atrás vuelve al inicio y no a otra app.
+    in-out property <bool> picked;
+    /// Número del último archivo pedido. Lo que llegue de uno anterior ya no se muestra.
+    in-out property <int> request;
+    in property <string> title;
+    in property <string> detail;
+
+    public function close() {
+        self.request += 1;
+        self.open = false;
+    }
+}
 
 /// El mensaje de la pantalla vacía. Lo calcula `prodocs-core`.
 export struct EmptyMessage {
@@ -43,6 +59,9 @@ export component MainWindow inherits Window {
     title: "ProDOCS";
     background: Theme.background;
     default-font-size: 16px;
+    // Atrás tiene que llegar aunque aún no se haya tocado nada: tras elegir un archivo, Android
+    // puede haber cerrado el proceso y la app vuelve recién arrancada.
+    forward-focus: keys;
 
     // Márgenes de las barras del sistema y del teclado. Son propiedades aparte para que los
     // tests puedan simularlos.
@@ -53,12 +72,17 @@ export component MainWindow inherits Window {
 
     in property <string> version;
     pure callback empty-message(string) -> EmptyMessage;
+    /// Pide el selector de archivos del sistema.
+    callback open-file();
 
     property <string> query;
     property <bool> menu-open;
     property <bool> about-open;
     property <bool> sheet-open;
     property <string> sheet-query;
+    // Con poca altura (móvil tumbado o teclado abierto) el inicio prescinde del dibujo, para que
+    // el botón de abrir no quede cortado.
+    property <bool> low: self.height - self.inset-top - self.inset-bottom < 480px;
     // Pulsaciones de Atrás que la app ha usado y que aún no se han soltado.
     property <int> back-held;
 
@@ -92,6 +116,8 @@ export component MainWindow inherits Window {
                     root.sheet-query = "";
                 } else if (root.sheet-open) {
                     root.close-sheet();
+                } else if (OpenedData.open && OpenedData.picked) {
+                    OpenedData.close();
                 } else {
                     return reject;
                 }
@@ -108,6 +134,10 @@ export component MainWindow inherits Window {
         }
 
         VerticalLayout {
+            // Con posición propia, la ventana no toma su tamaño de este contenido y `low` puede
+            // depender de la altura sin formar un bucle.
+            x: 0px;
+            y: 0px;
             padding-top: root.inset-top;
             padding-bottom: root.inset-bottom;
             padding-left: root.inset-left;
@@ -137,7 +167,40 @@ export component MainWindow inherits Window {
                 }
             }
 
-            if !root.about-open && !root.sheet-open: VerticalLayout {
+            // Si el archivo ha llegado de otra app, Atrás no se usa aquí y se vuelve a ella.
+            if OpenedData.open: VerticalLayout {
+                TopBar {
+                    title: "Archivo";
+                    back: true;
+                    back-clicked => { OpenedData.close(); }
+                }
+
+                VerticalLayout {
+                    vertical-stretch: 1;
+                    alignment: center;
+                    padding: 32px;
+                    spacing: 12px;
+
+                    Text {
+                        text: OpenedData.title;
+                        color: Theme.text;
+                        font-size: 20px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: OpenedData.detail;
+                        color: Theme.muted;
+                        font-size: 15px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            if !root.about-open && !root.sheet-open && !OpenedData.open: VerticalLayout {
                 TopBar {
                     title: "ProDOCS";
                     IconButton {
@@ -167,10 +230,12 @@ export component MainWindow inherits Window {
 
                     VerticalLayout {
                         alignment: center;
-                        padding: 32px;
-                        spacing: 12px;
+                        padding: root.low ? 8px : 32px;
+                        padding-left: 32px;
+                        padding-right: 32px;
+                        spacing: root.low ? 8px : 12px;
 
-                        HorizontalLayout {
+                        if !root.low: HorizontalLayout {
                             alignment: center;
                             Rectangle {
                                 width: 88px;
@@ -205,6 +270,19 @@ export component MainWindow inherits Window {
                             font-size: 15px;
                             horizontal-alignment: center;
                             wrap: word-wrap;
+                        }
+
+                        HorizontalLayout {
+                            alignment: center;
+                            padding-top: root.low ? 0px : 8px;
+                            PrimaryButton {
+                                text: "Abrir archivo";
+                                clicked => {
+                                    keys.focus(); // cierra el teclado
+                                    root.back-held = 0;
+                                    root.open-file();
+                                }
+                            }
                         }
                     }
                 }

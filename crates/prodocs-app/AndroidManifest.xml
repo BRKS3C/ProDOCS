@@ -8,14 +8,15 @@
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37" />
 
     <!-- Sin permisos: ni siquiera Internet. -->
-    <!-- Sin código Java propio: hasCode="false". La librería se carga sin extraerla del APK. -->
+    <!-- Solo hay una clase Java propia (java/), para el selector de archivos. La librería se carga
+         sin extraerla del APK. -->
     <application
         android:label="ProDOCS"
-        android:hasCode="false"
+        android:hasCode="true"
         android:extractNativeLibs="false"
         android:allowBackup="false">
         <activity
-            android:name="android.app.NativeActivity"
+            android:name="app.prodocs.MainActivity"
             android:theme="@style/ProDOCS"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode|fontScale"
             android:windowSoftInputMode="adjustResize"
@@ -24,6 +25,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- «Abrir con»: cualquier tipo de archivo que otra app entregue como content://. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:mimeType="*/*" />
             </intent-filter>
         </activity>
     </application>

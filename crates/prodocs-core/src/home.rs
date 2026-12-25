@@ -20,7 +20,7 @@ pub fn empty_state(query: &str) -> EmptyState {
     } else {
         EmptyState {
             title: format!("No hay dónde buscar «{query}»"),
-            detail: "Esta versión todavía no abre archivos.".into(),
+            detail: "Esta versión todavía no abre archivos para buscar en ellos.".into(),
         }
     }
 }
@@ -49,5 +49,11 @@ mod tests {
             "No hay dónde buscar «Año señalado: canción, pingüino»"
         );
         assert!(state.detail.contains("todavía no abre archivos"));
+    }
+
+    #[test]
+    fn with_a_query_it_does_not_deny_that_files_can_be_opened() {
+        // La app ya abre archivos: lo que no hace todavía es buscar dentro de ellos.
+        assert!(empty_state("x").detail.contains("para buscar en ellos"));
     }
 }

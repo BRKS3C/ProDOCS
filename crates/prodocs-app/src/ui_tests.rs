@@ -6,12 +6,13 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery, mock_elapsed_time};
+use prodocs_core::document::Document;
 use prodocs_core::sample;
 use prodocs_core::table::Table;
 use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
 
-use super::{MainWindow, SheetData, Theme, new_window};
+use super::{MainWindow, SheetData, Theme, new_window, opened};
 
 /// Pantalla de un móvil (dp).
 const WIDTH: f32 = 400.0;
@@ -894,4 +895,150 @@ fn results_are_shown_above_the_keyboard() {
     let rows = shown_rows(&ui, &table, HEIGHT - 360.0);
     assert!(!rows.is_empty());
     assert_eq!(rows[..], expected[..rows.len()]);
+}
+
+/// Un documento como los que llegan de otra app.
+fn document(name: &str, length: usize) -> Document {
+    let bytes = vec![b'a'; length];
+    Document::read(name.into(), &bytes[..], &std::env::temp_dir()).expect("se lee")
+}
+
+#[test]
+fn while_a_file_is_being_read_the_screen_says_so() {
+    let ui = window();
+    opened::opening(&ui);
+    assert!(by_label(&ui, "Abriendo el archivo…").is_some());
+    assert!(by_label(&ui, "Ningún archivo abierto").is_none());
+}
+
+#[test]
+fn an_opened_file_shows_its_name_and_size_and_says_it_cannot_be_seen_yet() {
+    let ui = window();
+    opened::opening(&ui);
+    opened::show(&ui, Ok(document("Año señalado.txt", 1_234)));
+    assert!(by_label(&ui, "Año señalado.txt").is_some(), "el nombre");
+    assert!(by_label(&ui, "1,2 kB. Todavía no se puede ver el contenido.").is_some());
+    assert!(by_label(&ui, "Abriendo el archivo…").is_none());
+    assert!(by_label(&ui, "Ningún archivo abierto").is_none());
+    assert_no_technology_names(&ui);
+}
+
+#[test]
+fn a_file_that_cannot_be_read_says_why() {
+    let ui = window();
+    opened::opening(&ui);
+    opened::show(&ui, Err(std::io::ErrorKind::PermissionDenied.into()));
+    assert!(by_label(&ui, "No se ha podido abrir el archivo").is_some());
+    assert!(by_label(&ui, "No hay permiso para leerlo.").is_some());
+    assert!(by_label(&ui, "Abriendo el archivo…").is_none());
+}
+
+#[test]
+fn the_back_arrow_of_an_opened_file_goes_to_the_start_screen() {
+    let ui = window();
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    click(&by_label(&ui, "Volver").expect("flecha"));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(by_label(&ui, "notas.txt").is_none());
+}
+
+#[test]
+fn system_back_on_a_file_opened_from_another_app_returns_to_that_app() {
+    let ui = window();
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    // La app no usa la tecla: el sistema la cierra y se vuelve a quien la llamó.
+    assert!(!accepted(&ui, back_pressed()));
+    assert!(!accepted(&ui, back_released()));
+    assert!(
+        by_label(&ui, "notas.txt").is_some(),
+        "no salta antes al inicio"
+    );
+}
+
+#[test]
+fn the_start_screen_has_a_button_that_asks_for_a_file() {
+    let ui = window();
+    let asked = Rc::new(Cell::new(0));
+    let counter = asked.clone();
+    ui.on_open_file(move || counter.set(counter.get() + 1));
+    let button = by_label(&ui, "Abrir archivo").expect("botón para abrir un archivo");
+    assert!(button.size().height >= 48.0, "se toca con el dedo");
+    click(&button);
+    assert_eq!(asked.get(), 1);
+    assert!(
+        by_label(&ui, "Ningún archivo abierto").is_some(),
+        "hasta que se elige uno no cambia nada"
+    );
+}
+
+#[test]
+fn system_back_on_a_picked_file_returns_to_the_start_screen() {
+    let ui = window();
+    opened::opening_picked(&ui);
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    // La pulsación llega dos veces en el móvil y solo retrocede una.
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    assert!(accepted(&ui, back_released()));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(by_label(&ui, "notas.txt").is_none());
+    // Ya en el inicio, Atrás cierra la app.
+    assert!(!accepted(&ui, back_pressed()));
+}
+
+#[test]
+fn a_file_from_another_app_after_a_picked_one_still_returns_to_that_app() {
+    let ui = window();
+    opened::opening_picked(&ui);
+    opened::opening(&ui);
+    opened::show(&ui, Ok(document("notas.txt", 5)));
+    assert!(!accepted(&ui, back_pressed()));
+}
+
+#[test]
+fn a_file_still_being_read_does_not_come_back_after_leaving_its_screen() {
+    let ui = window();
+    let request = opened::opening_picked(&ui);
+    click(&by_label(&ui, "Volver").expect("flecha"));
+    opened::show_if_current(&ui, request, Ok(document("lento.txt", 5)));
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(by_label(&ui, "lento.txt").is_none());
+}
+
+#[test]
+fn only_the_last_requested_file_is_shown() {
+    let ui = window();
+    let first = opened::opening_picked(&ui);
+    let second = opened::opening_picked(&ui);
+    opened::show_if_current(&ui, second, Ok(document("segundo.txt", 5)));
+    opened::show_if_current(&ui, first, Ok(document("primero.txt", 5)));
+    assert!(by_label(&ui, "segundo.txt").is_some());
+    assert!(by_label(&ui, "primero.txt").is_none());
+}
+
+#[test]
+fn if_the_file_picker_cannot_be_shown_the_screen_says_so() {
+    let ui = window();
+    opened::picker_failed(&ui);
+    assert!(by_label(&ui, "No se ha podido abrir el selector de archivos").is_some());
+    assert!(accepted(&ui, back_pressed()), "se vuelve al inicio");
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}
+
+#[test]
+fn in_landscape_the_open_button_is_still_fully_on_screen() {
+    let ui = window();
+    // Un móvil pequeño tumbado.
+    let (width, height) = (720.0, 360.0);
+    ui.window().set_size(LogicalSize::new(width, height));
+    let button = by_label(&ui, "Abrir archivo").expect("botón para abrir un archivo");
+    let top = button.absolute_position().y;
+    let search = search_box(&ui);
+    let search_bottom = search.absolute_position().y + search.size().height;
+    assert!(top >= search_bottom, "no se mete bajo la búsqueda: {top}");
+    assert!(
+        top + button.size().height <= height,
+        "no queda cortado: {top}"
+    );
 }

@@ -244,6 +244,8 @@ Plantilla para cada receta nueva:
   - Es un móvil personal: no borrar su logcat, guardar solo las líneas de la app y capturar
     solo con la app en primer plano.
   - No apagar la pantalla desde una prueba: se bloquea y no se puede seguir.
+  - Una captura puede recoger una notificación que salga encima de la app: recortar y guardar
+    solo la parte que se quiere comprobar.
 - **Comprobado**: 2026-12-25.
 
 ### Medir arranque, memoria y fluidez
@@ -261,7 +263,9 @@ Plantilla para cada receta nueva:
 - **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
   `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,
   `jar --no-compress`, `zipalign -P 16` y `apksigner` (clave de depuración en
-  `~\.android\debug.keystore`, que crea si falta).
+  `~\.android\debug.keystore`, que crea si falta). Si la carpeta tiene `java\`, además compila
+  esas clases (`javac` y `d8`) y mete el `classes.dex`; el manifiesto necesita entonces
+  `android:hasCode="true"`.
 - **Por qué así** (2026-12-25): `cargo-apk` no publica desde 2023 y `xbuild`, desde 2022;
   `cargo-apk2` está activo pero es de un solo autor; Gradle obliga a escribir configuración en
   Kotlin o Groovy. `cargo-ndk` se mantiene y ya estaba instalado, y el resto son herramientas
@@ -287,6 +291,54 @@ Plantilla para cada receta nueva:
   - Un `panic` sale en logcat como `RustStdoutStderr` y en el *tombstone* (`Abort message`).
 - **Comprobado**: 2026-12-25. Inicio, giro, pantalla apagada, modo oscuro, toques, Atrás y
   actividad recreada; 0 ticks de CPU en reposo.
+
+### Recibir el resultado de otra pantalla (selector de archivos, permisos…)
+- **Cuándo**: hace falta `startActivityForResult` o `onNewIntent` en una `NativeActivity`.
+- **Lo que no se puede**: sin una clase Java no hay forma. El resultado solo llega sobrescribiendo
+  `onActivityResult` de `Activity` o de `Fragment`; en `android.jar` (API 37) la única interfaz
+  parecida, `PreferenceManager.OnActivityResultListener`, se registra con una API oculta.
+- **Probado con un prototipo** (2026-12-25, emulador API 37):
+  - Subclase de `NativeActivity` en el manifiesto, cuyo `onActivityResult` solo hace
+    `setIntent(data)`; Rust lee `getIntent()` en `Resume`. Funciona, **también si Android mata el
+    proceso con el selector abierto** (`adb shell am kill <paquete>`).
+  - `Fragment` cargado con `InMemoryDexClassLoader` (lo que hacen las librerías de selector):
+    funciona en el caso normal, pero al matar el proceso la app se cierra con
+    `ClassNotFoundException`.
+  - `robius-file-picker` 0.3.1 además toma la actividad de `ndk-context`, donde
+    `android-activity` 0.6 guarda la `Application`.
+- **Cómo quedó** (selector de archivos, con la subclase):
+  - `java/app/prodocs/MainActivity.java` hace `setIntent(data.setAction(ACTION_OPEN_DOCUMENT))`;
+    la acción distingue lo elegido de lo que llega con «Abrir con».
+  - Rust escucha `MainEvent::Resume` (`slint::android::init_with_event_listener`), lee el
+    *intent* y lo cambia por uno vacío para no abrirlo dos veces. `onActivityResult` llega
+    siempre antes: `android-activity` no deja seguir al hilo de Java hasta que la app procesa
+    cada cambio de estado.
+  - El selector se abre con `startActivityForResult` en el hilo de Java
+    (`run_on_java_main_thread`), limpiando la excepción si falla.
+  - Si Android mata el proceso, la app vuelve recién arrancada: la pantalla necesita el foco
+    desde el principio (`forward-focus`) o Atrás no llega y se cierra.
+  - Probarlo: `tests\android\pick-file.ps1 -Serial <serie> -Button x,y`.
+- **Ojo al probar el selector**:
+  - «Recientes» no lista lo que Android no reconoce (un `.bin`): se llega desde «Descargas».
+  - `am force-stop` de la app deja el selector abierto en su tarea, y el siguiente `am start` lo
+    trae delante: arrancar con `am start --activity-clear-task`.
+- **Comprobado**: 2026-12-25 (emulador API 37).
+
+### «Abrir con» desde Rust (JNI)
+- **Cómo**: `crates/prodocs-app/src/android.rs`. `intent-filter` de `VIEW` para `content://` y
+  `*/*`; `getIntent().getDataString()`, nombre con `ContentResolver.query`
+  (`_display_name`) y bytes con `openFileDescriptor(uri, "r").detachFd()` como `File`.
+- **Ojo**:
+  - Se usa la `jni` 0.22 (la de Slint). El puntero de la actividad de `android-activity` se
+    convierte con `env.as_cast_raw`; `run_on_java_main_thread` ejecuta en el hilo de Java.
+  - Una excepción de Java queda pendiente: hay que limpiarla (`exception_clear`) antes de seguir.
+  - `android_main` se llama una vez por actividad, también con dos vivas a la vez; Slint manda
+    los avisos de Java (teclado, barras) a la última creada: se cierra la anterior.
+  - Probarlo sin otra app: `tests\android\open-with.ps1 -Serial <serie>`.
+  - `am start`: `-f` **sustituye** los indicadores y borra `--grant-read-uri-permission`; y no
+    deja conceder permiso sobre una dirección que no existe.
+  - PowerShell 5.1 se come las comillas internas de un argumento para `adb shell`: escaparlas
+    como `\`"`. Un guion de prueba debe contar lo que ha comprobado y fallar si no es todo.
 
 ## Slint en Android
 
@@ -415,7 +467,7 @@ Plantilla para cada receta nueva:
   # todo en verde → fusionar con main
   git switch main && git merge --no-ff feat/<nombre> && git push
   ```
-- **Comprobado**: ⚠️ pendiente (aún no hay código).
+- **Comprobado**: 2026-12-25.
 
 ### Renombrar el repositorio
 - **Cómo**: `gh repo rename <nuevo> -R <dueño>/<viejo> --yes` y después

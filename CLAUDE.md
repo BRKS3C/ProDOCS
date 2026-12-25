@@ -171,7 +171,8 @@ reales**, el programa se adapta a ellos, y nunca al revés.
 ## Todo en Rust
 
 - Todo el código propio se escribe en Rust, **interfaz incluida**. No se escribe Kotlin ni
-  Java propios.
+  Java propios, salvo la única excepción aprobada: `MainActivity.java`, para recibir lo que
+  devuelve el selector de archivos (`PLANS.md`, "Integración con Android").
 - La integración con Android ("Abrir con", el selector de archivos, compartir, permisos) se
   hace desde Rust mediante JNI.
 - `AndroidManifest.xml` y los recursos (iconos) son configuración que Android exige y sí se

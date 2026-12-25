@@ -144,22 +144,30 @@ comparar antes con otros frameworks.
   5. Teclado de Android: aparece al tocar la caja y las tildes y la ñ funcionan.
   6. Tiempo de filtrado sobre 10.000 filas × 30 columnas, tomado de logcat.
 
+## Integración con Android
+
+- "Abrir con", el selector de archivos y (cuando llegue) compartir se hacen **desde Rust con
+  JNI** (crate `jni`). El `AndroidManifest.xml` es configuración y no código.
+- **Única clase Java propia** (decisión del usuario, 2026-12-25; excepción a "Todo en Rust"):
+  `crates/prodocs-app/java/app/prodocs/MainActivity.java`, una subclase de `NativeActivity` de
+  unas 10 líneas. Su único trabajo es recibir lo que devuelve el selector
+  (`onActivityResult`), que una `NativeActivity` sola no puede recibir. Todo lo demás, el
+  selector incluido, se pide desde Rust.
+- El selector es el del sistema (`ACTION_OPEN_DOCUMENT`): no pide permisos y llega a los
+  proveedores del móvil (tarjeta, Drive…).
+- Atrás sobre un archivo elegido vuelve al inicio; sobre uno llegado con "Abrir con", vuelve a
+  la app que lo envió.
+
 ## Decisiones abiertas
 
-1. **Integración con Android sin Kotlin propio**: "Abrir con", el selector de archivos (SAF)
-   y compartir se harán desde Rust mediante JNI (crate `jni`). Android sigue exigiendo un
-   `AndroidManifest.xml`, que es configuración y no código.
-   **Riesgo** (2026-12-25): una `NativeActivity` no recibe `onActivityResult`
-   (`ANativeActivityCallbacks` del NDK no lo tiene), así que el selector no puede devolver el
-   archivo sin algo de código Java o sin otra vía. Se investiga en `prompts/05-abrir-archivos.md`.
-2. **Versión mínima de Android (`minSdk`) y arquitecturas**: `arm64-v8a` para los móviles
+1. **Versión mínima de Android (`minSdk`) y arquitecturas**: `arm64-v8a` para los móviles
    reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos? Por ahora
    `minSdk` 26 (provisional): Slint carga su ayudante Java con `InMemoryDexClassLoader`, que
    existe desde esa versión.
-3. **Distribución**: APK propio en GitHub Releases, Google Play o F-Droid.
-4. **CI en GitHub Actions**: en repos privados los minutos gratuitos son limitados, así que
+2. **Distribución**: APK propio en GitHub Releases, Google Play o F-Droid.
+3. **CI en GitHub Actions**: en repos privados los minutos gratuitos son limitados, así que
    hay que decidir qué se ejecuta en cada push y qué solo antes de fusionar.
-5. **Identificador de la app** (`applicationId`): por ahora `app.prodocs` (provisional; se
+4. **Identificador de la app** (`applicationId`): por ahora `app.prodocs` (provisional; se
    puede cambiar mientras no se publique).
 
 ## Antes de publicar
@@ -184,6 +192,7 @@ comparar antes con otros frameworks.
 | 2026-12-18 | **Todo en Rust**, interfaz incluida; sin Kotlin ni Java propios | Petición del usuario: rendimiento |
 | 2026-12-18 | Antes de dar por buena una función de interfaz, Claude la prueba en el emulador | Petición del usuario: comprobar que no tiene fallos |
 | 2026-12-25 | La interfaz se hace con **Slint** y tiene aspecto moderno | Petición del usuario |
+| 2026-12-25 | El selector de archivos es el del sistema, con **una clase Java propia** (`MainActivity`), única excepción a "Todo en Rust" | Elegida por el usuario: sin Java no hay forma de recibir lo que devuelve el selector |
 | 2026-12-25 | El APK se empaqueta con `cargo-ndk` y las herramientas oficiales (`tools/build-apk.ps1`), sin Gradle | Sin Java ni Kotlin, y sin depender de un empaquetador parado (ver `SKILLS.md`) |
 
 ## Hoja de ruta (borrador)

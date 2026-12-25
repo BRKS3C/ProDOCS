@@ -15,7 +15,11 @@ slint = { version = "1.19.1", default-features = false, features = ["std", "comp
 slint-build = "1.19.1"
 i-slint-backend-testing = "=1.19.1"
 log = "0.4"
+# La misma que usan Slint y android-activity.
+jni = "0.22"
 unicode-normalization = "0.1"
+memmap2 = "0.9"
+tempfile = "3"
 android_logger = { version = "0.15", default-features = false }
 
 [profile.release]

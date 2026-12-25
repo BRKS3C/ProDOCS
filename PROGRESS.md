@@ -6,10 +6,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 2 terminada; sigue la 3 (núcleo). El framework de interfaz es **Slint**.
-- **Último hito**: la búsqueda con enfoque sobre la rejilla (10.000 × 30) está en `main`; en el
-  móvil filtra en 1,6 ms de media.
-- **Pendiente del usuario**: nada.
-- **Siguiente paso**: `prompts/05-abrir-archivos.md`. El índice completo está en
+- **Último hito**: la app abre archivos con «Abrir con» y con el selector de Android (botón
+  «Abrir archivo»), y muestra su nombre y tamaño. En `main`.
+- **Pendiente de probar en el móvil**: el selector (solo se ha probado en el emulador). Si
+  conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
+- **Siguiente paso**: `prompts/06-visor-texto-y-hex.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -42,6 +43,38 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 05 (parte 2): selector de archivos, y fusión con `main`
+
+- **Decisión del usuario**: opción A, una clase Java propia (`MainActivity`), única excepción a
+  "Todo en Rust".
+- **Hecho**:
+  - Botón «Abrir archivo» en el inicio, que abre el selector del sistema. Atrás sobre lo elegido
+    vuelve al inicio; una lectura que ya no se espera no se muestra.
+  - `tools/build-apk.ps1` compila las clases de `java/` (`javac` y `d8`).
+  - `tests/android/pick-file.ps1`, con cancelar, volver de Inicio y proceso cerrado a media
+    elección.
+- **Tests**: `fmt`, `clippy` (PC y Android) y 88 tests en verde. Emulador: `pick-file.ps1` 8 de 8
+  y `open-with.ps1` bien. El móvil no estaba conectado. Informe en
+  `tests/reports/2026-12-25-feat-abrir-archivos.md`.
+- **Siguiente paso**: `prompts/06-visor-texto-y-hex.md`.
+
+### 2026-12-25 — Prompt 05 (parte 1): «Abrir con»; selector pendiente de decisión
+
+- **Hecho** (rama `feat/abrir-archivos`):
+  - `prodocs-core`: documento abierto con su nombre y sus bytes; lo que pasa de 16 MiB va a
+    una copia privada mapeada (`document.rs`; dependencias nuevas, `memmap2` y `tempfile`).
+  - App: «Abrir con» para `content://` por JNI (`android.rs`), leyendo en otro hilo, y pantalla
+    con nombre y tamaño. Solo queda una actividad viva: al llegar otro archivo se cierra la
+    anterior (**al editar habrá que guardar antes los cambios**).
+  - `tests/android/open-with.ps1`.
+  - Selector: probado con un prototipo desechable que sin una clase Java no se recibe el
+    resultado (`SKILLS.md`, "Recibir el resultado de otra pantalla").
+- **Tests**: `fmt`, `clippy` (PC y Android) y 80 tests en verde. Móvil, en `release`: 5 archivos
+  (uno de 300 MB, leído en 175 ms) con su tamaño exacto; sumas de bytes iguales a las del PC en
+  una compilación de prueba; teclado y Atrás bien. Emulador: «Abrir con» desde la app de
+  archivos. Falta el informe en `tests/reports/`, que se escribe al fusionar.
+- **Siguiente paso**: la decisión del selector, hacerlo, informe, fusionar y borrar el prompt.
 
 ### 2026-12-25 — Prompt 04: búsqueda con enfoque sobre la rejilla
 

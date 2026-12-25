@@ -44,7 +44,8 @@ foreach ($name in 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME') {
 $Abi = @($Abi -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 # Para probar deprisa basta con la arquitectura del movil.
 if ($Fast -and -not $PSBoundParameters.ContainsKey('Abi')) { $Abi = @('arm64-v8a') }
-$profileArgs = if ($Fast) { @('--profile', 'dev-apk') } else { @('--release') }
+# El @() de fuera importa: sin el, "--release" solo seria un texto y "@" lo partiria en letras.
+$profileArgs = @(if ($Fast) { '--profile', 'dev-apk' } else { '--release' })
 
 $CrateDir = (Resolve-Path -LiteralPath $CrateDir -ErrorAction Stop).Path
 $manifest = Join-Path $CrateDir 'AndroidManifest.xml'

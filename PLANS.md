@@ -119,7 +119,11 @@ comparar antes con otros frameworks.
 - **Aspecto moderno**: tema claro y oscuro según el sistema, márgenes de las barras del sistema
   y zonas táctiles de al menos 48 dp.
 - La licencia "royalty-free" sirve para apps móviles con la condición de **mostrar una
-  atribución** dentro de la app.
+  atribución** dentro de la app. Está en «Acerca de» (widget `AboutSlint`), a la que se llega
+  desde el menú de la barra superior.
+- Se usa Slint 1.19 con el estilo `material`. En Android, Slint trae un pequeño ayudante en
+  Java (teclado, barras del sistema) que se compila al construir el APK. Es código de la
+  dependencia, no nuestro, así que no es una excepción a "Todo en Rust".
 - **Medidas de rendimiento** (R1 y R2), en Android, con 3 repeticiones:
   1. Tamaño del APK en release.
   2. Arranque en frío: `TotalTime` de `adb shell am start -W` (lo da `run-on-emulator.ps1`).
@@ -137,11 +141,21 @@ comparar antes con otros frameworks.
    (`ANativeActivityCallbacks` del NDK no lo tiene), así que el selector no puede devolver el
    archivo sin algo de código Java o sin otra vía. Se investiga en `prompts/05-abrir-archivos.md`.
 2. **Versión mínima de Android (`minSdk`) y arquitecturas**: `arm64-v8a` para los móviles
-   reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos?
+   reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos? Por ahora
+   `minSdk` 26 (provisional): Slint carga su ayudante Java con `InMemoryDexClassLoader`, que
+   existe desde esa versión.
 3. **Distribución**: APK propio en GitHub Releases, Google Play o F-Droid.
 4. **CI en GitHub Actions**: en repos privados los minutos gratuitos son limitados, así que
    hay que decidir qué se ejecuta en cada push y qué solo antes de fusionar.
-5. **Identificador de la app** (`applicationId`), por ejemplo `app.prodocs`.
+5. **Identificador de la app** (`applicationId`): por ahora `app.prodocs` (provisional; se
+   puede cambiar mientras no se publique).
+
+## Antes de publicar
+
+- Generar la lista completa de avisos de terceros para `THIRD_PARTY_NOTICES.md`: todas las
+  crates con su texto de licencia y las bibliotecas que Skia lleva dentro (FreeType, libpng,
+  zlib…).
+- Icono propio de la app (ahora sale el genérico de Android).
 
 ## Decisiones tomadas
 

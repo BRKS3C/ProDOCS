@@ -251,6 +251,8 @@ Plantilla para cada receta nueva:
     `edit-save.ps1`: `-Button 558,1688 -Tab 496,2347 -Search 558,356 -Line 300,548
     -Done 951,181 -Save 951,181 -Delete 198,1571 -Keys "335,2173 608,1872 223,2173"` (cada
     guion, solo las suyas). `open-with.ps1` no pide ninguna.
+    Para `edit-xlsx.ps1`: `-CellOne 962,812 -CellTwo 962,980 -Done 953,183 -Save 951,181
+    -Total 610,979`.
   - Pasan uno detrás de otro, nunca a la vez: todos usan la pantalla y la misma carpeta del
     móvil, y la borran al acabar.
 - **Comprobado**: 2026-12-25 (los cinco guiones).
@@ -495,6 +497,22 @@ Plantilla para cada receta nueva:
     `shell` esté en el grupo `input`). Sirve el `PinchZoom` de un guion de `monkey`, sin root:
     `tests\android\zoom.ps1 -Serial <serie>`.
 - **Comprobado**: 2026-12-25 (tests; el nubia, con `monkey`).
+
+### Tocar un punto de algo que además se pellizca
+- **Cuándo**: un toque abre algo de una rejilla que se desplaza y se amplía (`ui/book.slint`).
+- **Cómo**: un `TouchArea` dentro del `Flickable`; sus coordenadas son las del contenido, y con
+  `content-x`/`content-y` se sabe si el toque cae en lo inmovilizado. El toque se decide en
+  `pointer-event` (`kind` `up`), no en `clicked`.
+- **Ojo** (Slint 1.19.1, `input.rs`):
+  - Al apoyar el segundo dedo, Slint **finge que se suelta el primero** y salta `clicked`. Esa
+    suelta lleva el `touch-finger-id` del segundo: se compara con el del `down`.
+  - Tras un pellizco, si un dedo se levanta antes que el otro, **finge que el que queda se apoya**:
+    al levantarlo sería un toque. Se ignora el primer toque tras el gesto.
+  - La suelta fingida no anula el toque que el `Flickable` retrasa 100 ms (lleva otro número de
+    dedo): llega al `TouchArea` a mitad del pellizco y este pierde un paso. Por eso
+    `enabled: !gesture.active`.
+  - `mock_single_click` no ve nada de esto: los tests usan toques de verdad (ver arriba).
+- **Comprobado**: 2026-12-25 (tests; el nubia, con `zoom.ps1`).
 
 ### Buscar mientras se escribe
 - **Cuándo**: algo tiene que reaccionar al texto de una caja.

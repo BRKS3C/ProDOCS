@@ -239,12 +239,34 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`) y visible en la app (ver «
 - **No se lee**: formato condicional (los cuadrantes vistos no lo usan), bordes, cursiva, tamaño
   de letra ni altura de las filas.
 
-**Falta**: editar en la app (la lógica ya cambia celdas: ver «Editar celdas de Excel»).
-
 ## Editar celdas de Excel
 
-Lógica hecha el 2026-12-25 (`prodocs-core`, `Workbook::change`); todavía no está en la app. Lo
-decidido al implementarlo (se puede cambiar):
+Lógica (`prodocs-core`, `Workbook::change`) y edición en la app (`book/edit.rs`, `book.rs`)
+hechas el 2026-12-25. Lo decidido al implementarlo (se puede cambiar):
+
+**En la app**:
+
+- **Tocar una celda** abre el mismo editor que una línea de texto, con su nombre («Celda B3») y
+  lo que hay en ella. «Listo» o Intro aceptan (si la celda ya tiene varias líneas, Intro añade
+  otra); la ✕ o Atrás la dejan como estaba. Para vaciarla se borra todo y se acepta.
+- **Solo cuenta un toque de un dedo** que se levanta donde se apoyó: ampliar con dos dedos,
+  desplazar o dejar el dedo quieto y llevárselo no abren nada.
+- **Si no se puede cambiar** (fórmula, matriz, tabla o archivo sin permiso para escribir), sale un
+  aviso «No se puede cambiar» con el motivo.
+- **Guardar** funciona como en el texto, y la línea de estado dice «Editable», «Sin guardar»,
+  «Guardado» o «Solo lectura».
+- **Buscando**, tras un cambio se vuelve a buscar lo mismo en lo que hay ahora, sin mover la
+  vista: un bloque que deja de coincidir sale de ella.
+- **Avisos** en rojo bajo la línea de estado: las fórmulas sin recalcular se acumulan hasta
+  volver a abrir el archivo (guardar no las quita), y la de una hora guardada como texto dentro
+  de una suma se va al arreglar su celda. Se nombran hasta tres celdas, con su hoja si hay
+  varias, y se cuentan las demás.
+- **Medido** en el nubia: en un libro de 10.000 × 30, un cambio tarda 0,4 s (se hace en el hilo
+  de la interfaz) y guardar, 16 ms; en un cuadrante, 14 ms.
+- **Falta** (no pedido todavía): deshacer, y escribir más allá de lo que la hoja ya tiene (una
+  hoja vacía no se puede empezar).
+
+**En el archivo**:
 
 - **Lo que se toca del archivo**: en el XML de la hoja, solo la celda, que conserva su formato
   (una celda nueva toma el de su fila o su columna, como en Excel), y el resultado de las
@@ -319,7 +341,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
   - Lo que hay entre los dedos se queda bajo ellos, salvo que la hoja no tenga más que enseñar
     por ese lado (no queda hueco) o que lo inmovilizado, al crecer, lo tape.
   - No se enseña el porcentaje ni hay botón para volver al 100 %: se pellizca.
-- **Solo lectura**, y la pantalla lo dice.
+- **Se edita** tocando una celda, si quien entrega el archivo deja escribir (ver «Editar celdas de
+  Excel»); si no, es de solo lectura y la pantalla lo dice.
 - **Búsqueda con enfoque** (R2, ver arriba): la misma caja que en el visor de texto.
 
 ## Integración con Android
@@ -389,4 +412,5 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el
-      orden que marque el usuario.
+      orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/15` a `19`):
+      CSV (ver y editar), PDF, DOCX y Markdown.

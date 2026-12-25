@@ -2,10 +2,12 @@
 //! cada columna y cada bloque combinado. Las medidas son las de Excel: un píxel suyo, un punto de
 //! pantalla (dp).
 
+mod edit;
 mod focus;
 
 use std::ops::Range;
 
+pub use edit::Target;
 pub use focus::{Found, SheetIndex};
 
 use crate::document::size_text;
@@ -21,6 +23,8 @@ pub struct Book {
     workbook: Workbook,
     /// Las hojas con pestaña, por su número en el libro.
     tabs: Vec<usize>,
+    /// Lo que hace falta para cambiarlo; sin ello solo se puede ver.
+    source: Option<edit::Source>,
 }
 
 /// Lo que se enseña de una celda.
@@ -84,6 +88,7 @@ impl Book {
             size,
             workbook,
             tabs,
+            source: None,
         }
     }
 
@@ -93,7 +98,11 @@ impl Book {
 
     /// Qué se está viendo, en una línea.
     pub fn description(&self) -> String {
-        format!("Excel · {} · Solo lectura", size_text(self.size))
+        format!(
+            "Excel · {} · {}",
+            size_text(self.current_size()),
+            self.state()
+        )
     }
 
     /// Los nombres de las pestañas.
@@ -252,6 +261,14 @@ impl Grid {
 
     pub fn column(&self, column: usize) -> Option<Column> {
         self.columns.get(column).copied()
+    }
+
+    /// La columna a la vista que ocupa el punto `x`, medido desde el borde de la hoja.
+    pub fn column_at(&self, x: f32) -> Option<usize> {
+        let column = self
+            .columns
+            .partition_point(|column| column.left + column.width <= x);
+        (x >= 0.0 && column < self.columns.len()).then_some(column)
     }
 
     /// Las letras de una columna a la vista.

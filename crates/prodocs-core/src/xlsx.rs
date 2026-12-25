@@ -141,7 +141,7 @@ impl Workbook {
 }
 
 /// Una celda por su posición, contando desde 0: «B3» es la fila 2 y la columna 1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct CellRef {
     pub row: usize,
     pub column: usize,

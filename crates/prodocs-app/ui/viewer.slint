@@ -38,17 +38,22 @@ export global ViewerData {
     in-out property <bool> unsaved;
     in-out property <bool> saving;
 
-    /// El editor de una línea está abierto.
+    /// El editor está abierto: de una línea de texto o de una celda.
     in-out property <bool> editing;
     in property <string> editor-title;
     in-out property <string> editor-text;
+    /// Cómo se llama lo que se escribe, para quien no ve la pantalla.
+    in property <string> editor-label;
+    /// Admite varias líneas; si no, Intro acepta.
+    in property <bool> editor-multiline: true;
     /// Es la línea entera, que también se puede borrar.
     in property <bool> editor-whole;
     in property <string> editor-error;
 
     /// Qué aviso está puesto: "discard" (hay cambios sin guardar), "failed" (no se ha podido
-    /// guardar) o ninguno.
+    /// guardar), "locked" (lo que se ha tocado no se puede cambiar) o ninguno.
     in-out property <string> dialog;
+    /// Por qué no se ha podido.
     in property <string> failure;
 
     /// Busca en el archivo.

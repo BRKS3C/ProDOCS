@@ -20,6 +20,8 @@ pub enum EditError {
     /// El encabezado o los totales de una tabla de Excel.
     Table,
     TooLong,
+    /// Quien ha entregado el archivo no deja escribir en él.
+    ReadOnly,
     /// El libro no se puede reescribir.
     Book(Error),
 }
@@ -40,6 +42,9 @@ impl fmt::Display for EditError {
             EditError::TooLong => {
                 f.write_str("En una celda de Excel caben 32.767 caracteres como mucho.")
             }
+            EditError::ReadOnly => f.write_str(
+                "Este archivo no se puede cambiar: quien lo entrega no deja escribir en él.",
+            ),
             EditError::Book(error) => error.fmt(f),
         }
     }

@@ -109,6 +109,7 @@ export component MainWindow inherits Window {
     // Al descartar los cambios hay que salir de la app, no solo del archivo.
     property <bool> leaving-app;
     property <bool> editing: ViewerData.editing;
+    property <string> dialog: ViewerData.dialog;
 
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
@@ -125,6 +126,12 @@ export component MainWindow inherits Window {
     changed editing => {
         if (!self.editing) {
             keys.focus(); // cierra el teclado
+        }
+    }
+    // Un aviso puede salir con el teclado de la búsqueda puesto: se quita para leerlo.
+    changed dialog => {
+        if (self.dialog != "") {
+            keys.focus();
         }
     }
 
@@ -490,6 +497,20 @@ export component MainWindow inherits Window {
             width: root.width;
             height: root.height;
             title: "No se ha podido guardar";
+            detail: ViewerData.failure;
+
+            PrimaryButton {
+                text: "Entendido";
+                clicked => { ViewerData.dialog = ""; }
+            }
+        }
+
+        if ViewerData.dialog == "locked": Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            title: "No se puede cambiar";
             detail: ViewerData.failure;
 
             PrimaryButton {

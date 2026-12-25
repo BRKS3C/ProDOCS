@@ -76,6 +76,9 @@ export global BookData {
     /// Los bloques combinados de esas filas (primera y cuántas) y columnas.
     pure callback merges(int, int, int, int, int) -> [BookMerge];
     callback select(int);
+    /// Se ha tocado la fila `int` de las que se ven, a esta distancia del borde izquierdo de la
+    /// hoja (al 100 %).
+    callback edit(int, length);
     /// Deja de cada hoja lo que coincide o, si no se busca nada, la devuelve como estaba.
     callback search(string);
     /// Los dedos han dejado la hoja con otra ampliación.
@@ -362,6 +365,8 @@ export component BookView inherits Rectangle {
     property <length> start-y;
     property <length> held-x;
     property <length> held-y;
+    // Acaba de terminar un gesto con dos dedos: el que quede puesto no está tocando una celda.
+    property <bool> just-pinched;
     // Al cambiar de hoja o salir de una búsqueda se vuelve a un sitio guardado, que puede caer
     // fuera si entretanto se ha reducido.
     property <int> revision: BookData.revision;
@@ -392,6 +397,14 @@ export component BookView inherits Rectangle {
 
     changed revision => { root.keep-inside(); }
 
+    // El toque en un punto de la rejilla, medido desde la esquina de la vista. Lo inmovilizado
+    // no se ha movido con la hoja.
+    function tap(x: length, y: length) {
+        BookData.edit(
+            floor((y < root.fixed-height ? y : y - body.content-y) / root.row-height),
+            (x < root.fixed-width ? x : x - body.content-x) / root.zoom);
+    }
+
     clip: true;
 
     // Recibe los gestos; las celdas van fuera, colocadas respecto a la vista.
@@ -404,6 +417,42 @@ export component BookView inherits Rectangle {
         content-height: root.total-height;
         content-x <=> BookData.offset-x;
         content-y <=> BookData.offset-y;
+
+        // No vale `clicked`: al apoyar un segundo dedo se suelta el primero sin que se haya
+        // levantado, y al acabar un pellizco el que queda cuenta como un toque nuevo. Además, el
+        // toque retrasado del primero puede llegar a mitad del gesto y comerse un paso: con dos
+        // dedos en marcha, no se atiende.
+        TouchArea {
+            property <int> finger;
+            property <bool> may-tap;
+
+            enabled: !gesture.active;
+            x: 0px;
+            y: 0px;
+            width: root.total-width;
+            height: root.total-height;
+            pointer-event(event) => {
+                if (event.kind == PointerEventKind.down) {
+                    self.finger = event.touch-finger-id;
+                    self.may-tap = !root.just-pinched;
+                    root.just-pinched = false;
+                } else if (event.kind == PointerEventKind.up && self.may-tap
+                        && event.button == PointerEventButton.left
+                        && event.touch-finger-id == self.finger
+                        // Un dedo que se ha quedado quieto y luego se va no toca.
+                        && abs((self.mouse-x - self.pressed-x) / 1px) < 16
+                        && abs((self.mouse-y - self.pressed-y) / 1px) < 16) {
+                    root.tap(self.mouse-x + body.content-x, self.mouse-y + body.content-y);
+                }
+            }
+        }
+    }
+
+    // El dedo que queda tras un pellizco llega enseguida: después ya es un toque de verdad.
+    Timer {
+        interval: 300ms;
+        running: root.just-pinched;
+        triggered => { root.just-pinched = false; }
     }
 
     // Lo que se mueve en los dos sentidos.
@@ -538,7 +587,7 @@ export component BookView inherits Rectangle {
     }
 
     // Encima de la rejilla: los toques con un dedo pasan de largo hasta ella.
-    ScaleRotateGestureHandler {
+    gesture := ScaleRotateGestureHandler {
         x: 0px;
         y: 0px;
         width: root.width;
@@ -573,8 +622,14 @@ export component BookView inherits Rectangle {
                 body.height, root.total-height);
         }
 
-        ended => { BookData.zoomed(); }
-        cancelled => { BookData.zoomed(); }
+        ended => {
+            root.just-pinched = true;
+            BookData.zoomed();
+        }
+        cancelled => {
+            root.just-pinched = true;
+            BookData.zoomed();
+        }
     }
 
     if !BookData.focused && (BookData.rows == 0 || BookData.columns == 0): Text {

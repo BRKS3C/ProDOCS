@@ -212,7 +212,7 @@ impl Book {
             },
             (_, all) => format!("Coincidencias en {sheets} de {all} hojas"),
         };
-        format!("{found} · Solo lectura")
+        format!("{found} · {}", self.state())
     }
 }
 

@@ -190,11 +190,16 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
                         started.elapsed().as_millis()
                     );
                 }
-                Content::Book(book) => log::info!(
-                    "libro preparado: {} hojas en {} ms",
-                    book.tabs().count(),
-                    started.elapsed().as_millis()
-                ),
+                Content::Book(book) => {
+                    if writable {
+                        book.allow_saving();
+                    }
+                    log::info!(
+                        "libro preparado: {} hojas en {} ms",
+                        book.tabs().count(),
+                        started.elapsed().as_millis()
+                    );
+                }
             }
             content
         });

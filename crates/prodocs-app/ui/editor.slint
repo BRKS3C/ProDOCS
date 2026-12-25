@@ -2,12 +2,24 @@ import { Icons, PrimaryButton, TextButton, TopBar } from "widgets.slint";
 import { Theme } from "theme.slint";
 import { Mono, ViewerData } from "viewer.slint";
 
-/// El editor de una línea, a pantalla completa. Lo de detrás no se puede tocar.
+/// El editor de una línea de texto o de una celda, a pantalla completa. Lo de detrás no se puede
+/// tocar.
 export component LineEditor inherits Rectangle {
     in property <length> inset-top;
     in property <length> inset-bottom;
     in property <length> inset-left;
     in property <length> inset-right;
+
+    function accept() {
+        // Por precaución: lo que un teclado tenga en composición no está en `text` hasta que se
+        // suelta el foco.
+        input.clear-focus();
+        ViewerData.apply();
+        // No se ha podido: se sigue escribiendo.
+        if (ViewerData.editing) {
+            input.focus();
+        }
+    }
 
     background: Theme.background;
 
@@ -29,16 +41,7 @@ export component LineEditor inherits Rectangle {
 
             PrimaryButton {
                 text: "Listo";
-                clicked => {
-                    // Por precaución: lo que un teclado tenga en composición no está en `text`
-                    // hasta que se suelta el foco.
-                    input.clear-focus();
-                    ViewerData.apply();
-                    // No se ha podido: se sigue escribiendo.
-                    if (ViewerData.editing) {
-                        input.focus();
-                    }
-                }
+                clicked => { root.accept(); }
             }
         }
 
@@ -75,8 +78,9 @@ export component LineEditor inherits Rectangle {
                         width: view.width - self.text-cursor-width;
                         height: max(self.preferred-height, view.height);
                         text <=> ViewerData.editor-text;
-                        single-line: false;
+                        single-line: !ViewerData.editor-multiline;
                         wrap: word-wrap;
+                        accepted => { root.accept(); }
                         color: Theme.text;
                         font-family: Mono.family;
                         font-size: 15px;
@@ -89,7 +93,7 @@ export component LineEditor inherits Rectangle {
                             auto-complete: false,
                         };
                         accessible-role: text-input;
-                        accessible-label: "Texto de la línea";
+                        accessible-label: ViewerData.editor-label;
                         accessible-value: self.text;
                         accessible-action-set-value(value) => { self.text = value; }
                         // El cursor, siempre a la vista.

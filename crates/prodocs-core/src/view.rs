@@ -36,7 +36,7 @@ pub struct View {
 #[derive(Debug, Clone)]
 pub struct Snapshot {
     pub bytes: Bytes,
-    changes: u64,
+    pub(crate) changes: u64,
 }
 
 enum Layout {

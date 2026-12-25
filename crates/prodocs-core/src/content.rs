@@ -24,7 +24,8 @@ pub fn prepare(document: Document, width: usize) -> Content {
     let why = match workbook(&document.bytes) {
         Found::Book(workbook) => {
             let size = document.bytes.len() as u64;
-            return Content::Book(Book::new(document.name, size, workbook));
+            let book = Book::new(document.name.clone(), size, workbook);
+            return Content::Book(book.with_document(document));
         }
         Found::Broken(why) => Some(why),
         Found::Nothing => None,

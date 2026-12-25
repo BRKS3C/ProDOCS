@@ -5,18 +5,21 @@
 //! `cargo run -p prodocs-tests --example xlsx_fixtures`
 //!
 //! Con `-- medir` no escribe nada: mide lo que tarda leer una hoja de 10.000 × 30 (con
-//! `--release`). Con `-- grande <archivo>` la escribe ahí, para medir en Android.
+//! `--release`). Con `-- grande <archivo>` la escribe ahí, para medir en Android. Con
+//! `-- cambiar <origen> <destino> B3=9:30 …` cambia celdas de la primera hoja con la lógica de la
+//! app: es lo que las pruebas en Android esperan encontrar guardado. Con
+//! `-- comprobar <origen> <esperado> <guardado>` mira que lo guardado en el móvil lo sea.
 //!
 //! Los tests describen lo que hay en estos archivos: si cambia el contenido, cambian los tests.
 
 use std::collections::BTreeMap;
-use std::io::{Cursor, Write};
+use std::io::{Cursor, Read, Write};
 use std::path::Path;
 use std::time::Instant;
 
 use prodocs_core::xlsx;
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 // Índices en `cellXfs` de `styles.xml`.
 const PLAIN: u32 = 0;
@@ -869,9 +872,97 @@ fn measure() {
     }
 }
 
+/// Cambia celdas de la primera hoja, una detrás de otra, como lo hace la app.
+fn change_cells(source: &str, target: &str, changes: impl Iterator<Item = String>) {
+    let mut bytes = std::fs::read(source).expect("leer el origen");
+    for change in changes {
+        let (cell, typed) = change.split_once('=').expect("CELDA=texto");
+        let at = xlsx::CellRef::parse(cell).expect("una celda");
+        bytes = xlsx::read(&bytes)
+            .expect("es un XLSX")
+            .edit(&bytes, 0, at, typed)
+            .expect("se puede cambiar")
+            .expect("cambia");
+    }
+    std::fs::write(target, &bytes).expect("escribir el destino");
+}
+
+/// Una entrada de un ZIP: su nombre, su contenido y sus bytes comprimidos.
+struct Entry {
+    name: String,
+    content: Vec<u8>,
+    compressed: Vec<u8>,
+}
+
+fn entries(path: &str) -> Vec<Entry> {
+    let bytes = std::fs::read(path).unwrap_or_else(|error| panic!("{path}: {error}"));
+    let mut zip = ZipArchive::new(Cursor::new(bytes)).expect("es un ZIP");
+    (0..zip.len())
+        .map(|index| {
+            let mut compressed = Vec::new();
+            let mut raw = zip.by_index_raw(index).expect("entrada");
+            raw.read_to_end(&mut compressed).expect("leer");
+            drop(raw);
+            let mut content = Vec::new();
+            let mut file = zip.by_index(index).expect("entrada");
+            let name = file.name().expect("nombre").into_owned();
+            file.read_to_end(&mut content).expect("descomprimir");
+            Entry {
+                name,
+                content,
+                compressed,
+            }
+        })
+        .collect()
+}
+
+/// Si `saved` es lo que da la lógica: las mismas entradas y en el mismo orden que `expected`, con
+/// el mismo contenido, y las que no cambian, con los bytes comprimidos de `original`. Lo que se
+/// vuelve a comprimir puede salir distinto según el procesador.
+fn check(original: &str, expected: &str, saved: &str) -> Result<usize, String> {
+    let (original, expected, saved) = (entries(original), entries(expected), entries(saved));
+    let names = |all: &[Entry]| all.iter().map(|e| e.name.clone()).collect::<Vec<_>>();
+    if names(&saved) != names(&expected) || names(&saved) != names(&original) {
+        return Err("no tiene las mismas partes".into());
+    }
+    let mut untouched = 0;
+    for ((before, wanted), found) in original.iter().zip(&expected).zip(&saved) {
+        if found.content != wanted.content {
+            return Err(format!("{} no dice lo que debe", found.name));
+        }
+        if wanted.content == before.content {
+            if found.compressed != before.compressed {
+                return Err(format!("{} no se ha copiado tal cual", found.name));
+            }
+            untouched += 1;
+        }
+    }
+    Ok(untouched)
+}
+
 fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("medir") => return measure(),
+        Some("cambiar") => {
+            let mut args = std::env::args().skip(2);
+            let source = args.next().expect("de dónde");
+            let target = args.next().expect("a dónde");
+            return change_cells(&source, &target, args);
+        }
+        Some("comprobar") => {
+            let paths: Vec<String> = std::env::args().skip(2).collect();
+            let [original, expected, saved] = paths.as_slice() else {
+                panic!("el origen, lo esperado y lo guardado");
+            };
+            match check(original, expected, saved) {
+                Ok(untouched) => println!("{untouched} partes copiadas tal cual"),
+                Err(why) => {
+                    println!("{why}");
+                    std::process::exit(1);
+                }
+            }
+            return;
+        }
         Some("grande") => {
             let path = std::env::args().nth(2).expect("dónde escribirla");
             let bytes = workbook(&[large(false)], true, styles_xml(), None);

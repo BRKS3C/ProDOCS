@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-guardar-celda`
-- **Commit**: `4407e06`
+- **Commit**: `46bca63`
 - **Qué cambia**: `prodocs-core` cambia el valor de una celda de un XLSX y da los bytes del
   archivo nuevo, en el que solo cambia lo imprescindible. Todavía sin interfaz.
 

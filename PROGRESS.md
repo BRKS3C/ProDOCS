@@ -6,11 +6,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 3 (núcleo) terminada. Sigue la 4: XLSX y búsqueda con enfoque.
-- **Último hito**: los archivos de texto se editan línea a línea y se guardan sin alterar lo que
-  no se toca. En `main`.
+- **Último hito**: `prodocs-core` lee XLSX (hojas, valores, fórmulas y combinadas). En `main`;
+  la app todavía no los enseña.
 - **Pendiente de probar en el móvil**: el selector, el visor y la edición (solo en el emulador).
   Si conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/08-xlsx-lectura.md`. El índice completo está en
+- **Siguiente paso**: `prompts/09-xlsx-formatos.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -43,6 +43,21 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 08: leer XLSX (hojas, celdas y combinadas)
+
+- **Hecho**:
+  - `prodocs-core`, módulo `xlsx`: `xlsx::read(&bytes)` da un `Workbook` con sus hojas; cada
+    `Sheet` tiene `cell(fila, columna)`, `cells()` y `merges()` (posiciones desde 0), y cada celda
+    su valor, su fórmula y `style` (índice en `cellXfs`). `styles.xml` **aún no se lee**.
+    Decisiones en `PLANS.md`, «Leer XLSX».
+  - Dos cuadrantes sintéticos con su generador (`tests/examples/xlsx_fixtures.rs`) y los
+    primeros tests de `tests/integration/`.
+  - Comprobado contra los cuadrantes reales (solo recuentos): 0 diferencias.
+- **Tests**: `fmt`, `clippy` (PC y Android) y 215 tests en verde. Leer 10.000 × 30 celdas tarda
+  137 ms en el PC. Sin cambios de interfaz. Informe en
+  `tests/reports/2026-12-25-feat-xlsx-lectura.md`.
+- **Siguiente paso**: `prompts/09-xlsx-formatos.md`.
 
 ### 2026-12-25 — Prompt 07: editar texto y guardar sin alterar lo que no se toca
 

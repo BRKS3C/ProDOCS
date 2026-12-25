@@ -644,6 +644,11 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   - Este PC no tiene Excel. Para comprobar con un lector independiente que un XLSX generado es
     válido: `openpyxl` en un entorno temporal (`python -m venv <scratchpad>/oracle` y
     `pip install openpyxl`).
+  - Para reescribir sin alterar lo demás: `ZipWriter::raw_copy_file` copia una entrada con sus
+    mismos bytes comprimidos, y con `quick-xml` una etiqueta empieza en el último `<` antes de
+    `buffer_position()` (así se cambia solo un trozo del XML, `xlsx/write.rs`).
+  - Con `openpyxl`, lo guardado se comprueba comparando con el original el `value` y el
+    `style_id` de cada celda: solo deben diferir las cambiadas.
 - **Comprobado**: 2026-12-25.
 
 ### Comprobar la lógica contra documentos reales sin exponer sus datos

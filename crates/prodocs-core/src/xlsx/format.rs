@@ -95,6 +95,24 @@ struct Section {
     kind: Kind,
 }
 
+/// Qué se espera que se escriba en una celda con este formato.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Entry {
+    /// `@`: todo es texto.
+    Text,
+    /// Solo horas; con `hours`, enseña las horas y un número suelto son horas.
+    Time {
+        hours: bool,
+    },
+    /// Fechas; con `time`, enseña también la hora.
+    Date {
+        time: bool,
+    },
+    Percent,
+    /// «General» y los demás números.
+    Other,
+}
+
 /// Un `formatCode` ya entendido.
 #[derive(Debug, Clone, Default)]
 pub(super) struct NumberFormat {
@@ -229,6 +247,32 @@ impl NumberFormat {
         NumberFormat {
             sections,
             conditional,
+        }
+    }
+
+    /// Qué se escribe en una celda así, según lo que enseña de un número positivo.
+    pub fn entry(&self) -> Entry {
+        let Some(section) = self.sections.first() else {
+            return Entry::Other;
+        };
+        let has = |wanted: fn(Part) -> bool| {
+            section
+                .tokens
+                .iter()
+                .any(|token| matches!(*token, Token::Date(part) if wanted(part)))
+        };
+        let hours = || has(|part| matches!(part, Part::Hour(_) | Part::Elapsed(Unit::Hour, _)));
+        match section.kind {
+            Kind::Text => Entry::Text,
+            Kind::Date => {
+                if has(|part| matches!(part, Part::Year(_) | Part::Month(_) | Part::Day(_))) {
+                    Entry::Date { time: hours() }
+                } else {
+                    Entry::Time { hours: hours() }
+                }
+            }
+            _ if section.tokens.contains(&Token::Percent) => Entry::Percent,
+            _ => Entry::Other,
         }
     }
 

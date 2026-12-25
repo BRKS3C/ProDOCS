@@ -106,6 +106,11 @@ impl View {
         self.can_save && matches!(self.layout, Layout::Text { .. })
     }
 
+    /// Es texto y solo le falta permiso para escribir en él: se puede editar en una copia.
+    pub fn lacks_permission(&self) -> bool {
+        !self.can_save && matches!(self.layout, Layout::Text { .. })
+    }
+
     pub fn has_changes(&self) -> bool {
         self.changes != self.saved
     }

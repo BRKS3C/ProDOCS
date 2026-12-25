@@ -100,13 +100,25 @@ fn connect_picker(ui: &MainWindow, app: slint::android::AndroidApp) {
     });
 }
 
-/// Guardar escribe en el archivo de donde salió, sin parar la interfaz.
+/// Guardar escribe en el archivo de donde salió, sin parar la interfaz. «Guardar una copia» pide
+/// antes dónde: lo elegido llega como un archivo entregado (ver [`write_copy`]).
 #[cfg(target_os = "android")]
 fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
     use slint::ComponentHandle;
 
     let leave_app = app.clone();
     ui.on_leave(move || android::finish(&leave_app));
+    let (copy_app, weak) = (app.clone(), ui.as_weak());
+    ui.on_save_copy(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let name = ui.global::<OpenedData>().get_title().to_string();
+        let weak = weak.clone();
+        android::create_document(&copy_app, name, move || {
+            if let Err(error) = weak.upgrade_in_event_loop(|ui| viewer::copy_picker_failed(&ui)) {
+                log::warn!("la ventana ya no está: {error}");
+            }
+        });
+    });
     let weak = ui.as_weak();
     ui.on_save_file(move || {
         let Some(ui) = weak.upgrade() else { return };
@@ -140,10 +152,10 @@ fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
     let Some(incoming) = android::take_incoming(app) else {
         return;
     };
-    let request = if incoming.picked {
-        opened::opening_picked(ui)
-    } else {
-        opened::opening(ui)
+    let request = match incoming.kind {
+        android::Kind::Copy => return write_copy(ui, app.clone(), incoming.uri),
+        android::Kind::Picked => opened::opening_picked(ui),
+        android::Kind::Shared => opened::opening(ui),
     };
     {
         use slint::ComponentHandle;
@@ -151,6 +163,42 @@ fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
             .set_source(incoming.uri.as_str().into());
     }
     read_in_background(ui, app.clone(), incoming.uri, request);
+}
+
+/// Escribe en `uri`, recién creado en el selector, lo que hay en pantalla y sigue en él.
+#[cfg(target_os = "android")]
+fn write_copy(ui: &MainWindow, app: slint::android::AndroidApp, uri: String) {
+    use slint::ComponentHandle;
+
+    let Some(job) = viewer::copy_job(ui) else {
+        // Android cerró la app mientras se elegía dónde: ya no hay nada que copiar.
+        log::warn!("no hay nada que copiar");
+        if !ui.global::<OpenedData>().get_open() {
+            opened::copy_lost(ui);
+        }
+        return;
+    };
+    let weak = ui.as_weak();
+    std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        let written = android::write_document(&app, &uri, &job.snapshot.bytes);
+        match &written {
+            Ok(()) => log::info!(
+                "copia guardada: {} bytes en {} ms",
+                job.snapshot.bytes.len(),
+                started.elapsed().as_millis()
+            ),
+            Err(error) => log::warn!("no se puede guardar la copia: {:?}", error.kind()),
+        }
+        let result = written.map(|()| viewer::Copied {
+            name: android::name_of(&app, &uri),
+            source: uri,
+        });
+        let told = weak.upgrade_in_event_loop(move |ui| viewer::copied(&ui, job, result));
+        if let Err(error) = told {
+            log::warn!("la ventana ya no está: {error}");
+        }
+    });
 }
 
 /// Lee el archivo sin parar la interfaz y lo muestra cuando está.

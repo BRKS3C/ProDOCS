@@ -191,14 +191,25 @@ Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede 
 - **Fidelidad**: solo se codifica lo que cambia; lo demás conserva sus bytes (marca de orden,
   finales de línea y bytes que no forman ninguna letra). Una letra que la codificación del
   archivo no tiene (un emoji en Windows-1252) se rechaza y se dice: no se convierte el archivo.
-- **Permiso**: solo se edita si quien entrega el archivo deja escribir: el selector del sistema
-  sí; «Abrir con», según la app que lo envía. Si no, pone «Solo lectura».
+- **Permiso**: solo se edita si quien entrega el archivo deja escribir («Abrir con», según la
+  app que lo envía). El selector del sistema concede el permiso aunque el proveedor no deje
+  escribir (Proton Drive solo deja leer), así que además se mira lo que declara el documento
+  (`Document.FLAG_SUPPORTS_WRITE`) y, si dice que no, se comprueba abriéndolo para escribir sin
+  tocarlo (Android 17 deja escribir en sus «Documentos» sin declararlo). Si no, pone «Solo
+  lectura».
+- **Guardar una copia** (hecho el 2026-12-25; se puede cambiar): tocar una línea o una celda de
+  un archivo de solo lectura dice por qué no se cambia y ofrece guardar una copia con el
+  selector (`ACTION_CREATE_DOCUMENT`). El aviso de un guardado que falla también. La copia tiene
+  exactamente lo que se ve (sin cambios, los mismos bytes), y desde entonces se sigue en ella,
+  sin volver a abrir ni perder el sitio; el original no se toca. Las fórmulas, matrices y
+  tablas no lo ofrecen: en la copia tampoco se podrían cambiar. Si Android cierra la app con el
+  selector abierto, no hay nada que copiar y se dice (queda un archivo vacío donde se eligió).
 - **Si la escritura falla**, se intenta dejar lo que había, se dice por qué y los cambios siguen
   en pantalla.
-- **Falta** (no pedido todavía): deshacer; «Guardar una copia» para lo que llega de solo lectura;
-  conservar los cambios sin guardar si llega otro archivo por «Abrir con» o Android cierra la
-  app (hoy se pierden; ver «autoguardado» en el catálogo); avisar antes de guardar si otra app
-  ha cambiado el archivo desde que se abrió (hoy se sobrescribe); editar binarios.
+- **Falta** (no pedido todavía): deshacer; conservar los cambios sin guardar si llega otro
+  archivo por «Abrir con» o Android cierra la app (hoy se pierden; ver «autoguardado» en el
+  catálogo); avisar antes de guardar si otra app ha cambiado el archivo desde que se abrió (hoy
+  se sobrescribe); editar binarios.
 
 ## Leer XLSX
 
@@ -252,7 +263,8 @@ hechas el 2026-12-25. Lo decidido al implementarlo (se puede cambiar):
 - **Solo cuenta un toque de un dedo** que se levanta donde se apoyó: ampliar con dos dedos,
   desplazar o dejar el dedo quieto y llevárselo no abren nada.
 - **Si no se puede cambiar** (fórmula, matriz, tabla o archivo sin permiso para escribir), sale un
-  aviso «No se puede cambiar» con el motivo.
+  aviso «No se puede cambiar» con el motivo; con un archivo de solo lectura, además ofrece
+  «Guardar una copia» (ver «Editar texto y guardar»).
 - **Guardar** funciona como en el texto, y la línea de estado dice «Editable», «Sin guardar»,
   «Guardado» o «Solo lectura».
 - **Buscando**, tras un cambio se vuelve a buscar lo mismo en lo que hay ahora, sin mover la
@@ -352,7 +364,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - **Única clase Java propia** (decisión del usuario, 2026-12-25; excepción a "Todo en Rust"):
   `crates/prodocs-app/java/app/prodocs/MainActivity.java`, una subclase de `NativeActivity` de
   unas 10 líneas. Su único trabajo es recibir lo que devuelve el selector
-  (`onActivityResult`), que una `NativeActivity` sola no puede recibir. Todo lo demás, el
+  (`onActivityResult`: un archivo para abrir o uno nuevo para una copia), que una
+  `NativeActivity` sola no puede recibir. Todo lo demás, el
   selector incluido, se pide desde Rust.
 - El selector es el del sistema (`ACTION_OPEN_DOCUMENT`): no pide permisos y llega a los
   proveedores del móvil (tarjeta, Drive…).
@@ -396,6 +409,7 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 | 2026-12-25 | El selector de archivos es el del sistema, con **una clase Java propia** (`MainActivity`), única excepción a "Todo en Rust" | Elegida por el usuario: sin Java no hay forma de recibir lo que devuelve el selector |
 | 2026-12-25 | El APK se empaqueta con `cargo-ndk` y las herramientas oficiales (`tools/build-apk.ps1`), sin Gradle | Sin Java ni Kotlin, y sin depender de un empaquetador parado (ver `SKILLS.md`) |
 | 2026-12-25 | El XLSX se lee con un lector propio sobre `zip` y `quick-xml` (ver «Leer XLSX») | Rust puro; hace falta el formato de cada celda y, al editar, no alterar lo demás |
+| 2026-12-25 | Lo de solo lectura se edita en una **copia** («Guardar una copia»); no se sube ni se escribe en Proton Drive de otra forma | El usuario no podía editar sus documentos: Proton Drive solo deja leer a otras apps y no permite crear archivos (comprobado en su código público) |
 
 ## Hoja de ruta (borrador)
 

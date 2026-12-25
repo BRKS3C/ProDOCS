@@ -8,11 +8,15 @@ import android.content.Intent;
  * selector de archivos solo llega sobrescribiendo onActivityResult. Todo lo demás está en Rust.
  */
 public final class MainActivity extends NativeActivity {
-    /** Deja el archivo elegido en el intent; Rust lo recoge al volver a primer plano. */
+    /**
+     * Deja el archivo elegido en el intent, con la acción que dice si es para abrirlo (1) o para
+     * guardar una copia (2); Rust lo recoge al volver a primer plano.
+     */
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         if (result == RESULT_OK && data != null) {
-            setIntent(data.setAction(Intent.ACTION_OPEN_DOCUMENT));
+            setIntent(data.setAction(
+                    request == 2 ? Intent.ACTION_CREATE_DOCUMENT : Intent.ACTION_OPEN_DOCUMENT));
         }
     }
 }

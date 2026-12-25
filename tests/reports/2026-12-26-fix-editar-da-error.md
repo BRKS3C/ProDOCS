@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `fix/editar-da-error`
-- **Commit**: `91cb974`
+- **Commit**: `a1ec2e0`
 - **Qué cambia**: lo que no se puede escribir (Proton Drive, «Abrir con» de solo lectura, un
   guardado que falla) se puede guardar en una copia y seguir editando en ella.
 

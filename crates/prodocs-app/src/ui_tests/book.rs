@@ -13,6 +13,8 @@ use zip::write::SimpleFileOptions;
 use super::*;
 use crate::BookData;
 
+mod zoom;
+
 const ROSTER: &[u8] =
     include_bytes!("../../../../tests/fixtures/data/xlsx/cuadrante-sintetico.xlsx");
 const TEXT_HOURS: &[u8] =

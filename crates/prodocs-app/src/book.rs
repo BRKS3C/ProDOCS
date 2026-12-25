@@ -125,6 +125,14 @@ pub fn connect(ui: &MainWindow) {
     });
 
     let weak = ui.as_weak();
+    data.on_zoomed(move || {
+        if let Some(ui) = weak.upgrade() {
+            let zoom = ui.global::<BookData>().get_zoom();
+            log::info!("hoja al {:.0} %", zoom * 100.0);
+        }
+    });
+
+    let weak = ui.as_weak();
     data.on_search(move |query| {
         if let Some(ui) = weak.upgrade() {
             search(&ui, &query);
@@ -145,6 +153,7 @@ pub fn show(ui: &MainWindow, book: Book) {
         found: None,
     });
     data.set_tabs(ModelRc::new(Tabs { names, open }));
+    data.set_zoom(1.0);
     present(ui);
     data.set_open(true);
 }
@@ -171,10 +180,16 @@ fn current_grid(open: &Open) -> Grid {
     }
 }
 
+/// Dónde está la vista, en medidas al 100 %: así se puede volver con otra ampliación.
+fn place(data: &BookData) -> (f32, f32) {
+    let zoom = data.get_zoom();
+    (data.get_offset_x() / zoom, data.get_offset_y() / zoom)
+}
+
 /// Cambia de hoja, dejando cada una donde estaba.
 fn select(ui: &MainWindow, tab: usize) {
     let data = ui.global::<BookData>();
-    let place = (data.get_offset_x(), data.get_offset_y());
+    let place = place(&data);
     let changed = shown(&data, |tabs| {
         let mut open = tabs.open.borrow_mut();
         if tab == open.tab || tab >= open.places.len() {
@@ -198,7 +213,7 @@ fn select(ui: &MainWindow, tab: usize) {
 /// búsqueda, se vuelve adonde se estaba.
 fn search(ui: &MainWindow, query: &str) {
     let data = ui.global::<BookData>();
-    let place = (data.get_offset_x(), data.get_offset_y());
+    let place = place(&data);
     let changed = shown(&data, |tabs| {
         let mut open = tabs.open.borrow_mut();
         if open.index.is_empty() {
@@ -299,8 +314,9 @@ fn present(ui: &MainWindow) {
     data.set_number_width(numbers);
     // Con las medidas ya puestas, se vuelve a preguntar todo.
     data.set_revision(data.get_revision().wrapping_add(1));
-    data.set_offset_x(place.0);
-    data.set_offset_y(place.1);
+    let zoom = data.get_zoom();
+    data.set_offset_x(place.0 * zoom);
+    data.set_offset_y(place.1 * zoom);
 }
 
 /// Lee el libro que hay abierto, si hay alguno.

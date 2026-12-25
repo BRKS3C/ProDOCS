@@ -36,7 +36,7 @@ export struct FoundSheet {
 }
 
 /// El libro abierto. Lo rellena la lógica en Rust. Filas y columnas son las que se ven, contando
-/// desde 0.
+/// desde 0. Las medidas son al 100 %: la vista las multiplica por `zoom`.
 export global BookData {
     in-out property <bool> open;
     in-out property <[string]> tabs;
@@ -59,8 +59,12 @@ export global BookData {
     in property <length> frozen-width;
     /// Lo que ocupa la columna de los números de fila.
     in property <length> number-width;
+    /// Dónde está la vista, ya ampliada.
     in-out property <length> offset-x;
     in-out property <length> offset-y;
+    /// Cuánto se amplía la hoja: se cambia con dos dedos y vale para todo el libro.
+    in-out property <float> zoom: 1;
+    /// El alto de una fila al 100 %.
     out property <length> row-height: 28px;
 
     /// Las columnas que hay que dibujar: revisión, desplazamiento, ancho de la vista y entre qué
@@ -74,6 +78,8 @@ export global BookData {
     callback select(int);
     /// Deja de cada hoja lo que coincide o, si no se busca nada, la devuelve como estaba.
     callback search(string);
+    /// Los dedos han dejado la hoja con otra ampliación.
+    callback zoomed();
 
     /// La fila o columna que le toca al hueco `slot` de un tramo: solo cambia cuando sale.
     public pure function index-of(slot: int, span: Span) -> int {
@@ -94,6 +100,7 @@ export global BookData {
 
 component BookCell inherits Rectangle {
     in property <BookCellData> cell;
+    property <float> zoom: BookData.zoom;
 
     clip: true;
     background: root.cell.fill.alpha > 0 ? root.cell.fill : Theme.background;
@@ -101,15 +108,15 @@ component BookCell inherits Rectangle {
     accessible-label: root.cell.text;
 
     Text {
-        x: 4px;
-        width: parent.width - 8px;
+        x: 4px * root.zoom;
+        width: parent.width - 8px * root.zoom;
         height: parent.height;
         text: root.cell.text;
         // Sobre el fondo oscuro, los colores del archivo se aclaran para que se lean.
         color: root.cell.ink.alpha == 0 ? Theme.text
             : Theme.dark && root.cell.fill.alpha == 0 ? root.cell.ink.mix(white, 0.5)
             : root.cell.ink;
-        font-size: 14px;
+        font-size: 14px * root.zoom;
         font-weight: root.cell.bold ? 700 : 400;
         horizontal-alignment: root.cell.align == 2 ? right
             : root.cell.align == 1 ? center
@@ -144,7 +151,7 @@ component BookColumnHeader inherits Rectangle {
         height: parent.height;
         text: root.text;
         color: Theme.text;
-        font-size: 13px;
+        font-size: 13px * BookData.zoom;
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
@@ -171,7 +178,7 @@ component BookRowNumber inherits Rectangle {
         height: parent.height;
         text: root.text;
         color: Theme.muted;
-        font-size: 12px;
+        font-size: 12px * BookData.zoom;
         horizontal-alignment: center;
         vertical-alignment: center;
         accessible-role: none;
@@ -194,13 +201,14 @@ component Pane inherits Rectangle {
     in property <length> scroll-x;
     in property <length> scroll-y;
 
-    property <length> row-height: BookData.row-height;
+    property <float> zoom: BookData.zoom;
+    property <length> row-height: BookData.row-height * root.zoom;
     // Lo que ocupan las columnas que quedan a la izquierda de este trozo.
-    property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width;
+    property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width * root.zoom;
     property <Span> shown-rows:
         SheetData.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
-    property <Span> shown-columns: BookData.column-span(
-        BookData.revision, -root.scroll-x, root.width, root.first-column, root.end-column);
+    property <Span> shown-columns: BookData.column-span(BookData.revision,
+        -root.scroll-x / root.zoom, root.width / root.zoom, root.first-column, root.end-column);
     // Dónde cae la primera fila dibujada: así las filas no se separan por lejos que estén.
     property <length> first-y: root.shown-rows.first * root.row-height + root.scroll-y;
 
@@ -213,18 +221,18 @@ component Pane inherits Rectangle {
             BookData.index-of(Math.mod(slot, root.shown-columns.count), root.shown-columns);
         property <BookColumn> place: BookData.column(BookData.revision, self.at-column);
 
-        x: self.place.x - root.origin + root.scroll-x;
+        x: self.place.x * root.zoom - root.origin + root.scroll-x;
         y: (self.at-row - root.first-row - root.shown-rows.first) * root.row-height + root.first-y;
-        width: self.place.width;
+        width: self.place.width * root.zoom;
         height: root.row-height;
         cell: BookData.cell(BookData.revision, self.at-row, self.at-column);
     }
 
     for merge in BookData.merges(BookData.revision, root.first-row + root.shown-rows.first,
             root.shown-rows.count, root.shown-columns.first, root.shown-columns.count): BookCell {
-        x: merge.x - root.origin + root.scroll-x;
+        x: merge.x * root.zoom - root.origin + root.scroll-x;
         y: (merge.row - root.first-row - root.shown-rows.first) * root.row-height + root.first-y;
-        width: merge.width;
+        width: merge.width * root.zoom;
         height: merge.rows * root.row-height;
         cell: merge.cell;
     }
@@ -236,9 +244,10 @@ component ColumnStrip inherits Rectangle {
     in property <int> end-column;
     in property <length> scroll-x;
 
-    property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width;
-    property <Span> shown: BookData.column-span(
-        BookData.revision, -root.scroll-x, root.width, root.first-column, root.end-column);
+    property <float> zoom: BookData.zoom;
+    property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width * root.zoom;
+    property <Span> shown: BookData.column-span(BookData.revision,
+        -root.scroll-x / root.zoom, root.width / root.zoom, root.first-column, root.end-column);
 
     clip: true;
 
@@ -246,9 +255,9 @@ component ColumnStrip inherits Rectangle {
         property <BookColumn> place:
             BookData.column(BookData.revision, BookData.index-of(slot, root.shown));
 
-        x: self.place.x - root.origin + root.scroll-x;
+        x: self.place.x * root.zoom - root.origin + root.scroll-x;
         y: 0px;
-        width: self.place.width;
+        width: self.place.width * root.zoom;
         height: root.height;
         text: self.place.label;
     }
@@ -260,7 +269,7 @@ component RowStrip inherits Rectangle {
     in property <int> end-row;
     in property <length> scroll-y;
 
-    property <length> row-height: BookData.row-height;
+    property <length> row-height: BookData.row-height * BookData.zoom;
     property <Span> shown:
         SheetData.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
     property <length> first-y: root.shown.first * root.row-height + root.scroll-y;
@@ -324,21 +333,64 @@ component BookTab inherits Rectangle {
 }
 
 /// La hoja de un libro, con las letras de las columnas, los números de las filas y las pestañas.
+/// Con dos dedos se amplía y se reduce entera, menos las pestañas.
 export component BookView inherits Rectangle {
-    property <length> header-height: 28px;
+    property <float> zoom: BookData.zoom;
+    property <length> header-height: 28px * root.zoom;
     property <length> tabs-height: 48px;
-    property <length> row-height: BookData.row-height;
-    property <length> number-width: BookData.number-width;
+    property <length> row-height: BookData.row-height * root.zoom;
+    property <length> number-width: BookData.number-width * root.zoom;
+    property <length> frozen-width: BookData.frozen-width * root.zoom;
+    property <length> total-width: BookData.total-width * root.zoom;
+    property <length> total-height: BookData.rows * root.row-height;
     property <length> grid-width: max(0px, root.width - root.number-width);
     property <length> grid-height: max(0px, root.height - root.header-height - root.tabs-height);
 
     // Lo inmovilizado no se mueve, salvo que ocupe tanto que no deje ver lo demás.
     property <int> pinned-columns:
-        BookData.frozen-width + 80px <= root.grid-width ? BookData.frozen-columns : 0;
+        root.frozen-width + 80px <= root.grid-width ? BookData.frozen-columns : 0;
     property <int> pinned-rows:
         (BookData.frozen-rows + 3) * root.row-height <= root.grid-height ? BookData.frozen-rows : 0;
-    property <length> fixed-width: root.pinned-columns > 0 ? BookData.frozen-width : 0px;
+    property <length> fixed-width: root.pinned-columns > 0 ? root.frozen-width : 0px;
     property <length> fixed-height: root.pinned-rows * root.row-height;
+
+    // El gesto: dónde estaba la hoja al empezar y qué tenía entre los dedos, en medidas al 100 %.
+    property <float> start-zoom;
+    property <float> spread;
+    property <float> last-scale;
+    property <length> start-x;
+    property <length> start-y;
+    property <length> held-x;
+    property <length> held-y;
+    // Al cambiar de hoja o salir de una búsqueda se vuelve a un sitio guardado, que puede caer
+    // fuera si entretanto se ha reducido.
+    property <int> revision: BookData.revision;
+
+    // Qué punto de la hoja hay en `at`, sabiendo dónde empieza la rejilla y lo que no se mueve.
+    pure function held(at: length, origin: length, offset: length, fixed: length) -> length {
+        return at - origin < fixed
+            ? max(0px, (at - origin) / root.zoom)
+            : (at - origin - offset) / root.zoom;
+    }
+
+    // Dónde queda la vista para que el punto `held` siga en `at`. Lo inmovilizado no depende de
+    // ella: con los dedos encima, lo demás se queda como estaba (`start`).
+    pure function follow(held: length, at: length, origin: length, frozen: length, start: length)
+        -> length {
+        return held < frozen ? start * root.zoom : at - origin - held * root.zoom;
+    }
+
+    // La vista no se sale de la hoja.
+    pure function within(offset: length, view: length, total: length) -> length {
+        return clamp(offset, min(0px, view - total), 0px);
+    }
+
+    function keep-inside() {
+        BookData.offset-x = root.within(BookData.offset-x, body.width, root.total-width);
+        BookData.offset-y = root.within(BookData.offset-y, body.height, root.total-height);
+    }
+
+    changed revision => { root.keep-inside(); }
 
     clip: true;
 
@@ -348,8 +400,8 @@ export component BookView inherits Rectangle {
         y: root.header-height;
         width: root.grid-width;
         height: root.grid-height;
-        content-width: BookData.total-width;
-        content-height: BookData.rows * root.row-height;
+        content-width: root.total-width;
+        content-height: root.total-height;
         content-x <=> BookData.offset-x;
         content-y <=> BookData.offset-y;
     }
@@ -483,6 +535,46 @@ export component BookView inherits Rectangle {
         width: 2px;
         height: body.y + body.height;
         background: Theme.muted;
+    }
+
+    // Encima de la rejilla: los toques con un dedo pasan de largo hasta ella.
+    ScaleRotateGestureHandler {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: max(0px, root.height - root.tabs-height);
+        enabled: BookData.rows > 0 && BookData.columns > 0;
+
+        started => {
+            // Que no siga moviéndose sola por el dedo que la había lanzado.
+            body.scroll-to({ x: -body.content-x, y: -body.content-y }, ScrollBehavior.instant);
+            root.start-zoom = root.zoom;
+            root.spread = 1;
+            root.last-scale = 1;
+            root.start-x = BookData.offset-x / root.zoom;
+            root.start-y = BookData.offset-y / root.zoom;
+            root.held-x = root.held(self.center.x, body.x, BookData.offset-x, root.fixed-width);
+            root.held-y = root.held(self.center.y, body.y, BookData.offset-y, root.fixed-height);
+        }
+
+        updated => {
+            // `scale` multiplica en cada paso lo que los dedos se han abierto sumando: de él se
+            // saca cuánto se han abierto de verdad desde que empezó el gesto.
+            root.spread += self.scale / root.last-scale - 1;
+            root.last-scale = self.scale;
+            BookData.zoom = clamp(root.start-zoom * root.spread, 0.5, 2.0);
+            BookData.offset-x = root.within(
+                root.follow(root.held-x, self.center.x, body.x,
+                    root.pinned-columns > 0 ? BookData.frozen-width : 0px, root.start-x),
+                body.width, root.total-width);
+            BookData.offset-y = root.within(
+                root.follow(root.held-y, self.center.y, body.y,
+                    root.pinned-rows * BookData.row-height, root.start-y),
+                body.height, root.total-height);
+        }
+
+        ended => { BookData.zoomed(); }
+        cancelled => { BookData.zoomed(); }
     }
 
     if !BookData.focused && (BookData.rows == 0 || BookData.columns == 0): Text {

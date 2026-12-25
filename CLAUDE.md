@@ -172,7 +172,8 @@ reales**, el programa se adapta a ellos, y nunca al revés.
 
 - Todo el código propio se escribe en Rust, **interfaz incluida**. No se escribe Kotlin ni
   Java propios, salvo la única excepción aprobada: `MainActivity.java`, para recibir lo que
-  devuelve el selector de archivos (`PLANS.md`, "Integración con Android").
+  devuelve el selector de archivos (`PLANS.md`, "Integración con Android") y, solo si no hay
+  forma de hacerlo en Rust, lo mínimo para instalar una actualización (aprobado el 2026-12-26).
 - La integración con Android ("Abrir con", el selector de archivos, compartir, permisos) se
   hace desde Rust mediante JNI.
 - `AndroidManifest.xml` y los recursos (iconos) son configuración que Android exige y sí se
@@ -268,7 +269,9 @@ La interfaz se hace con Slint (`PLANS.md`, "Interfaz: Slint").
 
 - Windows 11 Pro. Shells disponibles: PowerShell y Git Bash. En Git Bash, los argumentos tipo
   `/c` se convierten en rutas: para `cmd /c …` usar PowerShell o `MSYS_NO_PATHCONV=1`.
-- GitHub: repositorio **privado** `BRKS3C/ProDOCS`, rama principal `main`.
+- GitHub: repositorio **público** `BRKS3C/ProDOCS` (desde el 2026-12-26), rama principal `main`.
+  Todo lo que se sube lo puede leer cualquiera: nada personal en el código, la documentación ni
+  los commits.
 - La carpeta local conserva un nombre provisional. Se puede renombrar a `ProDOCS` con Claude
   Code cerrado; Git no se ve afectado.
 - Toolchain (Rust, Android SDK/NDK, JDK, emulador): rutas y estado en `PROGRESS.md`, en

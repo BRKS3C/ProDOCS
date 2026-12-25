@@ -372,15 +372,28 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - Atrás sobre un archivo elegido vuelve al inicio; sobre uno llegado con "Abrir con", vuelve a
   la app que lo envió.
 
+## Actualizaciones
+
+Pedido el 2026-12-26, sin hacer (prompts 14d a 14f): la app se actualiza sola.
+
+- **De dónde**: de las *releases* del repositorio `BRKS3C/ProDOCS`, que el usuario ha puesto
+  público. No hace falta cuenta ni clave, y a GitHub no se le envía nada más que la petición.
+- **Cómo**: cada versión, un APK firmado siempre con la misma clave (fuera del repositorio) y con
+  un número mayor. La app pregunta al abrirse, descarga e instala.
+- **Límites**: la primera vez Android pide permiso para instalar. Nunca se instala con cambios
+  sin guardar.
+- **Java**: aprobado ampliar `MainActivity.java` lo mínimo si la instalación no se puede recibir
+  desde Rust.
+
 ## Decisiones abiertas
 
 1. **Versión mínima de Android (`minSdk`) y arquitecturas**: `arm64-v8a` para los móviles
    reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos? Por ahora
    `minSdk` 26 (provisional): Slint carga su ayudante Java con `InMemoryDexClassLoader`, que
    existe desde esa versión.
-2. **Distribución**: APK propio en GitHub Releases, Google Play o F-Droid.
-3. **CI en GitHub Actions**: en repos privados los minutos gratuitos son limitados, así que
-   hay que decidir qué se ejecuta en cada push y qué solo antes de fusionar.
+2. **CI en GitHub Actions**: decidir qué se ejecuta en cada push y qué solo antes de fusionar.
+3. **Licencia del proyecto**: con el repositorio público y sin licencia, nadie más puede
+   reutilizar el código.
 4. **Identificador de la app** (`applicationId`): por ahora `app.prodocs` (provisional; se
    puede cambiar mientras no se publique).
 
@@ -410,6 +423,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 | 2026-12-25 | El APK se empaqueta con `cargo-ndk` y las herramientas oficiales (`tools/build-apk.ps1`), sin Gradle | Sin Java ni Kotlin, y sin depender de un empaquetador parado (ver `SKILLS.md`) |
 | 2026-12-25 | El XLSX se lee con un lector propio sobre `zip` y `quick-xml` (ver «Leer XLSX») | Rust puro; hace falta el formato de cada celda y, al editar, no alterar lo demás |
 | 2026-12-25 | Lo de solo lectura se edita en una **copia** («Guardar una copia»); no se sube ni se escribe en Proton Drive de otra forma | El usuario no podía editar sus documentos: Proton Drive solo deja leer a otras apps y no permite crear archivos (comprobado en su código público) |
+| 2026-12-26 | El repositorio pasa a ser **público** | Lo ha puesto así el usuario |
+| 2026-12-26 | La app **se actualiza sola** desde las *releases* del repositorio (APK propio; ni Google Play ni F-Droid por ahora) | Petición del usuario |
 
 ## Hoja de ruta (borrador)
 

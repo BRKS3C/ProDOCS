@@ -74,8 +74,13 @@ se borra.
 - Sus documentos reales (cuadrantes de trabajo con nombres de personas) **nunca se suben ni se
   copian**; en los tests se usan fixtures sintéticos. (2026-12-18)
 
+- **La app se actualiza sola** cuando haya una versión nueva, desde las *releases* del
+  repositorio; para instalarla se puede ampliar `MainActivity.java` lo mínimo. (2026-12-26)
+
 ## Datos fijos
 
-- GitHub: cuenta `BRKS3C`, repositorio **privado** `BRKS3C/ProDOCS`, rama `main`. Los commits
+- **El repositorio es público** (lo puso el usuario): no escribir en él rutas con su nombre de
+  usuario, datos de su PC o de su móvil ni datos de nadie. (2026-12-26)
+- GitHub: cuenta `BRKS3C`, repositorio `BRKS3C/ProDOCS`, rama `main`. Los commits
   usan el email *noreply* de GitHub, configurado solo en este repositorio.
 - Carpeta local: `%USERPROFILE%\Desktop\A\VM\ProDOCS`.

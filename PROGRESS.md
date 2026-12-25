@@ -29,6 +29,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   365 de 383 al arrastrar); alejada no se ha medido. Está en el prompt 14c.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
+- **Repositorio público** desde el 2026-12-26. Comprobado: no hay en él ni en su historial
+  nombres de tus documentos, claves ni correos. Sí se leen notas sobre el PC en `MEMORY.md`,
+  `PROGRESS.md`, `CLAUDE.md` y `SKILLS.md`: **pendiente de que digas** si se quitan.
 - **Siguiente paso**: `prompts/14c-fps-al-alejar.md`. El índice está en
   `prompts/README.md`.
 
@@ -62,6 +65,12 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompts para que la app se actualice sola
+
+- **Hecho**: escritos `14d` (avisos de licencias y quitar rutas del PC), `14e` (firma, versión y
+  publicar) y `14f` (la app se actualiza sola). Van después del 14c. Sin cambios en el código.
+- **Siguiente**: `prompts/14c-fps-al-alejar.md`.
 
 ### 2026-12-26 — Prompt 14b: editar un XLSX daba error
 

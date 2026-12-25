@@ -8,12 +8,15 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Fase**: 4 (XLSX y búsqueda con enfoque) terminada.
 - **Último hito**: al buscar en un XLSX, cada hoja deja las cabeceras y el bloque de la persona;
   las pestañas dicen dónde hay coincidencias. En `main`.
-- **Pendiente de probar en el móvil**: el selector, el visor, la edición, la vista de Excel y la
-  búsqueda en ella (solo en el emulador); para Excel, `tests/android/view-xlsx.ps1` (sus
-  coordenadas `-Button`, `-Tab` y `-Search` hay que sacarlas en el móvil). Si conserva
-  `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/11b-probar-movil.md`; después, del 12 al 14 (zoom y editar
-  XLSX). El índice está en `prompts/README.md`.
+- **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
+  ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
+- **Pendiente de tu permiso**: `tests/android/view-files.ps1` falla en el móvil («se esperaban
+  500 filas y hay 700») aunque la app está bien: cuenta filas de pantalla y da por hecho dos por
+  línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
+  archivo que deja la búsqueda (5 por MB), que no depende del ancho; para eso la app tendría que
+  escribir también ese número en el registro. No se ha cambiado nada.
+- **Siguiente paso**: `prompts/12-zoom.md`; después, del 13 al 14 (editar XLSX). El índice está
+  en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -45,6 +48,22 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 11b: probado en el móvil
+
+- **Hecho**:
+  - En el nubia: `view-xlsx.ps1` 9 de 9, `pick-file.ps1` 8 de 8, `open-with.ps1` 5 de 5,
+    `edit-save.ps1` 9 de 9 y `view-files.ps1` 12 de 13 (la que falla, arriba). Atrás con la
+    búsqueda puesta, comprobado a mano en un texto. No ha hecho falta cambiar la app.
+  - Los guiones solo tocan la pantalla con ProDOCS o el selector delante
+    (`tests/android/input.ps1`), ya en `main`. Coordenadas del nubia en `SKILLS.md`.
+  - En el móvil no queda `Download/prodocs-pruebas` (solo tenía archivos inventados). Las
+    etiquetas de registro de la app estaban en `VERBOSE` al acabar y se han vaciado.
+- **Visto de paso** (no es un fallo): un archivo grande que llega de otra app se parte en filas
+  dos veces, primero a 48 columnas y luego al ancho real de la pantalla.
+- **Tests**: 317 en verde, `fmt` y `clippy`. Informe en
+  `tests/reports/2026-12-25-fix-pruebas-en-movil.md`.
+- **Siguiente**: `prompts/12-zoom.md`.
 
 ### 2026-12-25 — Prompt 11: búsqueda con enfoque en XLSX (R2 completo)
 

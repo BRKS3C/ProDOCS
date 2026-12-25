@@ -11,7 +11,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | # | Requisito | Prioridad | Estado |
 | --- | --- | --- | --- |
 | R1 | **Todo en Rust**, interfaz incluida, para que sea muy rápida y consuma pocos recursos (nativa, sin WebView ni JavaScript) | P0 | Decidido (2026-12-18) |
-| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en la hoja de ejemplo y en el visor de texto y hexadecimal (2026-12-25); bloques combinados y XLSX, en la fase 4 |
+| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en la hoja de ejemplo y en el visor de texto y hexadecimal (2026-12-25) |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 
@@ -77,6 +77,19 @@ aparece se ocultan o se marcan como "sin coincidencias".
   encuentra "Muñoz" (concretado al implementarlo, 2026-12-25; se puede cambiar). Los espacios
   de los lados no cuentan y una coincidencia no pasa de una celda a otra. Las cabeceras de
   columna no se buscan: son contexto. Por decidir: búsqueda de varios términos a la vez.
+- **Libros XLSX** (concretado al implementarlo, 2026-12-25; se puede cambiar):
+  - La **cabecera** son las filas anteriores al primer bloque de registro, aunque solo esté
+    inmovilizada la primera (así son los cuadrantes reales). Sin bloques en las primeras 10 filas,
+    las inmovilizadas o, si no hay, la primera fila. Se queda fija al desplazar los resultados.
+  - La **columna de etiquetas** es, entre las tres primeras, la que más combinadas verticales
+    tiene. Lo que queda fuera de los bloques va por filas.
+  - Se busca **lo que se ve**: ni filas, columnas u hojas ocultas ni lo que tapa una combinada.
+  - Una coincidencia solo en la cabecera deja la cabecera. Si no hay ninguna, la hoja queda
+    vacía, sin cabecera.
+  - Las pestañas dicen cuántas unidades coinciden en cada hoja (las de 0, atenuadas) y la línea
+    bajo la caja, en cuántas hojas. No se cambia de hoja solo: desde una sin coincidencias hay un
+    botón por cada hoja que las tiene.
+  - Al salir se sigue en la hoja que se estaba mirando, donde estaba antes de buscar.
 - **Texto** (concretado al implementarlo, 2026-12-25; se puede cambiar): cada línea que coincide
   se ve con **2 líneas** antes y después, y una raya separa los bloques. De una línea que ocupa
   más de 12 filas de pantalla solo se ven las filas de lo encontrado, con 2 alrededor.
@@ -225,8 +238,7 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`) y visible en la app (ver «
 - **No se lee**: formato condicional (los cuadrantes vistos no lo usan), bordes, cursiva, tamaño
   de letra ni altura de las filas.
 
-**Falta** (lo que sigue de la fase 4 y lo no pedido todavía): buscar con enfoque en el libro y
-editar.
+**Falta** (lo no pedido todavía): editar.
 
 ## Ver XLSX
 
@@ -245,7 +257,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - **Colores**: los del archivo. Sin color propio, los de la app; en el tema oscuro, la letra de
   color sobre celdas sin relleno se aclara para que se lea.
 - **Pestañas** abajo, como en Excel; cada hoja conserva dónde se dejó.
-- **Solo lectura**, y la pantalla lo dice. Sin búsqueda hasta que llegue la de enfoque.
+- **Solo lectura**, y la pantalla lo dice.
+- **Búsqueda con enfoque** (R2, ver arriba): la misma caja que en el visor de texto.
 
 ## Integración con Android
 

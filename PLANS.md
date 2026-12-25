@@ -119,8 +119,9 @@ comparar antes con otros frameworks.
 - **Aspecto moderno**: tema claro y oscuro según el sistema, márgenes de las barras del sistema
   y zonas táctiles de al menos 48 dp.
 - La licencia "royalty-free" sirve para apps móviles con la condición de **mostrar una
-  atribución** dentro de la app. Está en «Acerca de» (widget `AboutSlint`), a la que se llega
-  desde el menú de la barra superior.
+  atribución**: el widget `AboutSlint` dentro de la app **o** la insignia en la página web
+  pública de descarga. Decisión del usuario (2026-12-25): **la app no dice con qué está
+  hecha**, así que irá en la página de descarga cuando se publique (ver "Antes de publicar").
 - Se usa Slint 1.19 con el estilo `material`. En Android, Slint trae un pequeño ayudante en
   Java (teclado, barras del sistema) que se compila al construir el APK. Es código de la
   dependencia, no nuestro, así que no es una excepción a "Todo en Rust".
@@ -152,9 +153,13 @@ comparar antes con otros frameworks.
 
 ## Antes de publicar
 
+- **Licencia de Slint**: poner su insignia en la página pública de descarga (como la app no
+  la muestra, es la condición que queda para usar la licencia gratuita), o cambiar de licencia.
 - Generar la lista completa de avisos de terceros para `THIRD_PARTY_NOTICES.md`: todas las
   crates con su texto de licencia y las bibliotecas que Skia lleva dentro (FreeType, libpng,
-  zlib…).
+  zlib…), y publicarla junto a la descarga.
+- Quitar las rutas del PC (llevan el nombre de usuario de Windows) que quedan dentro de la
+  librería compilada (`--remap-path-prefix`).
 - Icono propio de la app (ahora sale el genérico de Android).
 
 ## Decisiones tomadas

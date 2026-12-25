@@ -12,8 +12,9 @@ Se usa con la licencia **Slint Royalty-free Desktop, Mobile, and Web Application
 (`LicenseRef-Slint-Royalty-free-2.0`):
 <https://github.com/slint-ui/slint/blob/v1.19.1/LICENSES/LicenseRef-Slint-Royalty-free-2.0.md>
 
-La atribución que exige es el widget `AboutSlint` en una pantalla «Acerca de» accesible desde el
-menú principal. En ProDOCS: menú de la barra superior → «Acerca de ProDOCS».
+La atribución que exige puede ir dentro de la app o en la página web pública de descarga. Por
+decisión del usuario (2026-12-25) la app no la muestra: **antes de publicar** hay que ponerla en
+la página de descarga (`PLANS.md`, "Antes de publicar").
 
 ## Skia (motor de dibujo que usa Slint en Android)
 

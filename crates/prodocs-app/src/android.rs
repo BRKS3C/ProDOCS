@@ -1,5 +1,5 @@
 //! Lo que se pide a Android por JNI: el selector de archivos y los archivos que entrega, igual que
-//! los de «Abrir con».
+//! los de «Abrir con», y escribir en ellos al guardar.
 //!
 //! `NativeActivity` no avisa de un *intent* nuevo (`onNewIntent`), así que la app usa el modo de
 //! lanzamiento normal: cada archivo de «Abrir con» llega en una actividad nueva, con su
@@ -10,8 +10,8 @@
 //! elegido en el *intent* de la actividad para que se recoja al volver a primer plano.
 
 use std::fs::File;
-use std::io;
-use std::os::fd::FromRawFd;
+use std::io::{self, Write};
+use std::os::fd::{BorrowedFd, FromRawFd};
 use std::sync::Mutex;
 
 use jni::objects::{JObject, JString, JValue};
@@ -22,6 +22,8 @@ use prodocs_core::document::{Document, display_name};
 use slint::android::android_activity::AndroidApp;
 
 const OPEN_DOCUMENT: &str = "android.intent.action.OPEN_DOCUMENT";
+/// `Intent.FLAG_GRANT_WRITE_URI_PERMISSION`.
+const WRITE_PERMISSION: i32 = 2;
 
 /// La actividad que está en uso.
 static CURRENT: Mutex<Option<Global<JObject<'static>>>> = Mutex::new(None);
@@ -209,26 +211,133 @@ pub fn read_document(app: &AndroidApp, uri: &str) -> io::Result<Document> {
     Document::read(name, file, &spill_dir)
 }
 
+/// Quien ha entregado `uri` deja escribir en él. El selector lo permite; «Abrir con», según la
+/// app que lo envía.
+pub fn can_write(app: &AndroidApp, uri: &str) -> bool {
+    let granted = with_activity(app, |env, activity| {
+        let uri = parse(env, uri)?;
+        env.call_method(
+            activity,
+            jni_str!("checkCallingOrSelfUriPermission"),
+            jni_sig!("(Landroid/net/Uri;I)I"),
+            &[JValue::Object(&uri), JValue::Int(WRITE_PERMISSION)],
+        )?
+        .i()
+    });
+    // 0 es `PackageManager.PERMISSION_GRANTED`.
+    granted.is_ok_and(|result| result == 0)
+}
+
+/// Sustituye todo el contenido del archivo de `uri`. Puede tardar: no se llama en el hilo de la
+/// interfaz.
+pub fn write_document(app: &AndroidApp, uri: &str, content: &[u8]) -> io::Result<()> {
+    let written = with_activity(app, |env, activity| {
+        let resolver = resolver(env, activity)?;
+        let uri = parse(env, uri)?;
+        // «wt»: vaciándolo antes.
+        let descriptor = match descriptor(env, &resolver, &uri, "wt") {
+            Ok(descriptor) => descriptor,
+            Err(error) => return Ok(Err(error)),
+        };
+        // El descriptor sigue siendo del `ParcelFileDescriptor`: se escribe por una copia y al
+        // cerrarlo después desde Java, quien da el archivo sabe que ha terminado.
+        let fd = env
+            .call_method(&descriptor, jni_str!("getFd"), jni_sig!("()I"), &[])?
+            .i()?;
+        // SAFETY: el descriptor está abierto hasta el `close` de más abajo.
+        let written = unsafe { BorrowedFd::borrow_raw(fd) }
+            .try_clone_to_owned()
+            .and_then(|copy| write_all(File::from(copy), content));
+        let closed = env.call_method(&descriptor, jni_str!("close"), jni_sig!("()V"), &[]);
+        Ok(match closed {
+            Ok(_) => written,
+            Err(error) => written.and(Err(java_error(env, error))),
+        })
+    });
+    written.map_err(io::Error::other)?
+}
+
+fn write_all(mut file: File, content: &[u8]) -> io::Result<()> {
+    file.write_all(content)?;
+    // Por si no lo ha vaciado al abrirlo. Una tubería no se puede recortar.
+    if file.metadata().is_ok_and(|data| data.is_file()) {
+        file.set_len(content.len() as u64)?;
+    }
+    // Que un disco lleno se sepa ahora. Una tubería no tiene nada que sincronizar.
+    match file.sync_data() {
+        Err(error) if error.kind() != io::ErrorKind::InvalidInput => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Cierra la actividad: se vuelve a la app de la que se venía.
+pub fn finish(app: &AndroidApp) {
+    let activity_app = app.clone();
+    app.run_on_java_main_thread(Box::new(move || {
+        let finished = with_activity(&activity_app, |env, activity| {
+            env.call_method(activity, jni_str!("finish"), jni_sig!("()V"), &[])
+                .map(drop)
+        });
+        if let Err(error) = finished {
+            log::warn!("no se puede cerrar la actividad: {error}");
+        }
+    }));
+}
+
+fn resolver<'local>(
+    env: &mut Env<'local>,
+    activity: &JObject,
+) -> jni::errors::Result<JObject<'local>> {
+    env.call_method(
+        activity,
+        jni_str!("getContentResolver"),
+        jni_sig!("()Landroid/content/ContentResolver;"),
+        &[],
+    )?
+    .l()
+}
+
+fn parse<'local>(env: &mut Env<'local>, uri: &str) -> jni::errors::Result<JObject<'local>> {
+    let text = env.new_string(uri)?;
+    env.call_static_method(
+        jni_str!("android/net/Uri"),
+        jni_str!("parse"),
+        jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
+        &[JValue::Object(&text)],
+    )?
+    .l()
+}
+
+/// El `ParcelFileDescriptor` de `uri`, abierto en `mode`.
+fn descriptor<'local>(
+    env: &mut Env<'local>,
+    resolver: &JObject,
+    uri: &JObject,
+    mode: &str,
+) -> io::Result<JObject<'local>> {
+    let mode = env
+        .new_string(mode)
+        .map_err(|error| java_error(env, error))?;
+    let descriptor = env
+        .call_method(
+            resolver,
+            jni_str!("openFileDescriptor"),
+            jni_sig!("(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;"),
+            &[JValue::Object(uri), JValue::Object(&mode)],
+        )
+        .and_then(|descriptor| descriptor.l())
+        .map_err(|error| java_error(env, error))?;
+    if descriptor.is_null() {
+        return Err(io::ErrorKind::NotFound.into());
+    }
+    Ok(descriptor)
+}
+
 /// Pide al dueño de `uri` el nombre del archivo y un descriptor para leerlo.
 fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
     let opened = with_activity(app, |env, activity| {
-        let resolver = env
-            .call_method(
-                activity,
-                jni_str!("getContentResolver"),
-                jni_sig!("()Landroid/content/ContentResolver;"),
-                &[],
-            )?
-            .l()?;
-        let text = env.new_string(uri)?;
-        let uri = env
-            .call_static_method(
-                jni_str!("android/net/Uri"),
-                jni_str!("parse"),
-                jni_sig!("(Ljava/lang/String;)Landroid/net/Uri;"),
-                &[JValue::Object(&text)],
-            )?
-            .l()?;
+        let resolver = resolver(env, activity)?;
+        let uri = parse(env, uri)?;
 
         // Sin nombre no se deja de abrir: hay proveedores que no lo dan.
         let given = given_name(env, &resolver, &uri).unwrap_or_else(|error| {
@@ -247,20 +356,10 @@ fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
         let last = string(env, last)?;
         let name = display_name(given.as_deref(), last.as_deref());
 
-        let mode = env.new_string("r")?;
-        let descriptor = env.call_method(
-            &resolver,
-            jni_str!("openFileDescriptor"),
-            jni_sig!("(Landroid/net/Uri;Ljava/lang/String;)Landroid/os/ParcelFileDescriptor;"),
-            &[JValue::Object(&uri), JValue::Object(&mode)],
-        );
-        let descriptor = match descriptor {
-            Ok(descriptor) => descriptor.l()?,
-            Err(error) => return Ok(Err(java_error(env, error))),
+        let descriptor = match descriptor(env, &resolver, &uri, "r") {
+            Ok(descriptor) => descriptor,
+            Err(error) => return Ok(Err(error)),
         };
-        if descriptor.is_null() {
-            return Ok(Err(io::ErrorKind::NotFound.into()));
-        }
         let fd = env
             .call_method(&descriptor, jni_str!("detachFd"), jni_sig!("()I"), &[])?
             .i()?;

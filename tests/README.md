@@ -33,9 +33,9 @@ Detalle en `CLAUDE.md`, "Se adapta el programa a los tests, no los tests al prog
 Los **tests unitarios** no van aquí. En Rust viven junto al código que prueban, en un módulo
 `#[cfg(test)] mod tests` dentro del mismo archivo.
 
-Cuando exista el workspace de Cargo, `integration/` y `roundtrip/` se compilarán como un crate
-miembro del workspace (por ejemplo `prodocs-tests`), para que `cargo test --workspace` los
-ejecute junto a todo lo demás.
+`roundtrip/` es un destino del crate `prodocs-tests` (`Cargo.toml` de esta carpeta), miembro del
+workspace: `cargo test --workspace` lo ejecuta junto a todo lo demás. Una carpeta nueva (como
+`integration/`) se añade allí como otro `[[test]]`.
 
 ## Convenciones
 

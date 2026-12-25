@@ -1,7 +1,7 @@
 //! Tests de la interfaz sin pantalla (`i-slint-backend-testing`). Describen lo que pide cada
 //! pantalla: se escribieron antes que la interfaz.
 
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -9,10 +9,11 @@ use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery, mock_
 use prodocs_core::document::Document;
 use prodocs_core::sample;
 use prodocs_core::table::Table;
+use prodocs_core::view::View;
 use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
 use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, SharedString};
 
-use super::{MainWindow, SheetData, Theme, ViewerData, new_window, opened};
+use super::{MainWindow, SheetData, Theme, ViewerData, new_window, opened, viewer};
 
 /// Pantalla de un móvil (dp).
 const WIDTH: f32 = 400.0;
@@ -1351,4 +1352,329 @@ fn leaving_a_file_releases_it() {
     open_file(&ui, &numbered(500));
     opened::opening(&ui);
     assert_eq!(ui.global::<ViewerData>().get_rows().row_count(), 0);
+}
+
+// ---- Editar y guardar ----
+
+/// Lo que se va escribiendo en el archivo cada vez que se guarda.
+type Written = Rc<RefCell<Vec<Vec<u8>>>>;
+
+/// Hace de Android al guardar: apunta lo que se escribe y contesta con `result`.
+fn save_with(ui: &MainWindow, result: fn() -> std::io::Result<()>) -> Written {
+    let written = Written::default();
+    let (weak, log) = (ui.as_weak(), written.clone());
+    ui.on_save_file(move || {
+        let ui = weak.upgrade().expect("la ventana sigue");
+        let job = viewer::save_job(&ui).expect("hay algo que guardar");
+        let outcome = job.write(|content| {
+            log.borrow_mut().push(content.to_vec());
+            result()
+        });
+        viewer::saved(&ui, job, outcome);
+    });
+    written
+}
+
+/// Muestra un archivo en el que se puede escribir.
+fn show_writable(ui: &MainWindow, request: i32, bytes: &[u8]) {
+    let mut view = View::new(document_with("notas.txt", bytes), viewer::width(ui));
+    view.allow_saving();
+    opened::show_view_if_current(ui, request, Ok(view));
+    settle();
+}
+
+/// Un archivo elegido en el selector, en el que se puede escribir.
+fn open_writable(ui: &MainWindow, bytes: &[u8]) -> Written {
+    let written = save_with(ui, || Ok(()));
+    let request = opened::opening_picked(ui);
+    show_writable(ui, request, bytes);
+    written
+}
+
+/// Toca la línea que dice `text`.
+fn tap_line(ui: &MainWindow, text: &str) {
+    let line = of_type(ui, "ViewerLine")
+        .into_iter()
+        .find(|line| line.accessible_label().as_deref() == Some(text))
+        .unwrap_or_else(|| panic!("no se ve la línea «{text}»"));
+    click(&line);
+    settle();
+}
+
+fn editor(ui: &MainWindow) -> Option<ElementHandle> {
+    by_label(ui, "Texto de la línea")
+}
+
+fn editor_text(ui: &MainWindow) -> String {
+    let editor = editor(ui).expect("el editor está abierto");
+    editor.accessible_value().expect("tiene texto").to_string()
+}
+
+fn tap_button(ui: &MainWindow, label: &str) {
+    click(&by_label(ui, label).unwrap_or_else(|| panic!("no hay botón «{label}»")));
+    settle();
+}
+
+/// Abre la línea que dice `old`, la cambia por `new` y acepta.
+fn change_line(ui: &MainWindow, old: &str, new: &str) {
+    tap_line(ui, old);
+    editor(ui).expect("editor").set_accessible_value(new);
+    tap_button(ui, "Listo");
+}
+
+fn description(ui: &MainWindow) -> String {
+    ui.global::<ViewerData>().get_description().to_string()
+}
+
+fn file_texts(ui: &MainWindow) -> Vec<String> {
+    ui.global::<ViewerData>()
+        .get_rows()
+        .iter()
+        .map(|row| row.text.to_string())
+        .collect()
+}
+
+#[test]
+fn tapping_a_line_edits_it_and_saving_writes_only_that_change() {
+    let ui = window();
+    let written = open_writable(&ui, "Año\r\nseñal\r\nfin\r\n".as_bytes());
+    assert!(
+        description(&ui).ends_with("Editable"),
+        "{}",
+        description(&ui)
+    );
+    assert!(
+        by_label(&ui, "Guardar").is_none(),
+        "nada que guardar todavía"
+    );
+
+    tap_line(&ui, "señal");
+    assert!(by_label(&ui, "Línea 2").is_some());
+    assert_eq!(editor_text(&ui), "señal");
+    editor(&ui).expect("editor").set_accessible_value("señales");
+    tap_button(&ui, "Listo");
+    assert!(editor(&ui).is_none());
+    assert_eq!(file_texts(&ui), ["Año", "señales", "fin"]);
+    assert!(description(&ui).ends_with("Sin guardar"));
+    assert!(written.borrow().is_empty(), "solo se guarda al pedirlo");
+
+    tap_button(&ui, "Guardar");
+    assert_eq!(*written.borrow(), ["Año\r\nseñales\r\nfin\r\n".as_bytes()]);
+    assert!(
+        description(&ui).ends_with("Guardado"),
+        "{}",
+        description(&ui)
+    );
+    assert!(by_label(&ui, "Guardar").is_none());
+    assert_no_technology_names(&ui);
+}
+
+#[test]
+fn the_editor_opens_ready_to_write_at_the_end_of_the_line() {
+    let ui = window();
+    open_writable(&ui, b"uno dos\ncuatro\n");
+    tap_line(&ui, "uno dos");
+    type_text(&ui, " tres");
+    assert_eq!(editor_text(&ui), "uno dos tres");
+    // Intro parte la línea en dos.
+    press(&ui, Key::Return);
+    type_text(&ui, "más");
+    tap_button(&ui, "Listo");
+    assert_eq!(file_texts(&ui), ["uno dos tres", "más", "cuatro"]);
+}
+
+#[test]
+fn a_file_that_cannot_be_saved_is_not_edited() {
+    let ui = window();
+    open_file(&ui, b"uno\ndos\n");
+    tap_line(&ui, "uno");
+    assert!(editor(&ui).is_none());
+    assert!(description(&ui).ends_with("Solo lectura"));
+}
+
+#[test]
+fn cancelling_or_going_back_leaves_the_line_as_it_was() {
+    let ui = window();
+    open_writable(&ui, b"uno\ndos\n");
+    for go_back in [false, true] {
+        tap_line(&ui, "dos");
+        editor(&ui)
+            .expect("editor")
+            .set_accessible_value("otra cosa");
+        if go_back {
+            press(&ui, Key::Back);
+            settle();
+        } else {
+            tap_button(&ui, "Cancelar el cambio");
+        }
+        assert!(editor(&ui).is_none(), "{go_back}");
+        assert_eq!(file_texts(&ui), ["uno", "dos"]);
+        assert!(description(&ui).ends_with("Editable"));
+    }
+    // Y Atrás sigue llegando: del archivo, sin cambios, al inicio.
+    press(&ui, Key::Back);
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}
+
+#[test]
+fn a_line_can_be_deleted() {
+    let ui = window();
+    let written = open_writable(&ui, b"uno\ndos\ntres\n");
+    tap_line(&ui, "dos");
+    tap_button(&ui, "Borrar línea");
+    assert!(editor(&ui).is_none());
+    assert_eq!(file_texts(&ui), ["uno", "tres"]);
+    tap_button(&ui, "Guardar");
+    assert_eq!(*written.borrow(), [b"uno\ntres\n"]);
+}
+
+#[test]
+fn an_empty_file_can_be_written_by_tapping_it() {
+    let ui = window();
+    let written = open_writable(&ui, b"");
+    tap_button(&ui, "El archivo está vacío. Toca para escribir.");
+    assert_eq!(editor_text(&ui), "");
+    type_text(&ui, "hola");
+    tap_button(&ui, "Listo");
+    tap_button(&ui, "Guardar");
+    assert_eq!(*written.borrow(), [b"hola"]);
+}
+
+#[test]
+fn a_letter_the_encoding_does_not_have_is_explained_without_losing_the_text() {
+    let ui = window();
+    open_writable(&ui, b"A\xF1o \x96 fin\n");
+    change_line(&ui, "Año – fin", "Año 🎵");
+    assert_eq!(editor_text(&ui), "Año 🎵", "el editor sigue con lo escrito");
+    assert!(
+        by_label(
+            &ui,
+            "Este archivo está en Windows-1252, que no tiene la letra «🎵»."
+        )
+        .is_some()
+    );
+    assert!(description(&ui).ends_with("Editable"));
+}
+
+#[test]
+fn leaving_with_unsaved_changes_asks_first() {
+    let ui = window();
+    let written = open_writable(&ui, b"uno\n");
+    change_line(&ui, "uno", "dos");
+
+    press(&ui, Key::Back);
+    settle();
+    assert!(by_label(&ui, "Hay cambios sin guardar").is_some());
+    press(&ui, Key::Back);
+    settle();
+    assert!(by_label(&ui, "Hay cambios sin guardar").is_none());
+    assert_eq!(file_texts(&ui), ["dos"]);
+
+    tap_button(&ui, "Volver");
+    tap_button(&ui, "Seguir editando");
+    assert_eq!(file_texts(&ui), ["dos"]);
+
+    tap_button(&ui, "Volver");
+    tap_button(&ui, "Descartar");
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+    assert!(written.borrow().is_empty());
+}
+
+#[test]
+fn discarding_changes_to_a_file_of_another_app_goes_back_to_it() {
+    let ui = window();
+    let left = Rc::new(Cell::new(false));
+    let flag = left.clone();
+    ui.on_leave(move || flag.set(true));
+    let request = opened::opening(&ui);
+    show_writable(&ui, request, b"uno\n");
+    change_line(&ui, "uno", "dos");
+
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert!(!left.get(), "antes pregunta");
+    tap_button(&ui, "Descartar");
+    assert!(left.get());
+}
+
+#[test]
+fn a_save_that_fails_says_why_and_keeps_the_changes() {
+    let ui = window();
+    let written = save_with(&ui, || Err(std::io::ErrorKind::PermissionDenied.into()));
+    let request = opened::opening_picked(&ui);
+    show_writable(&ui, request, b"uno\n");
+    change_line(&ui, "uno", "dos");
+    tap_button(&ui, "Guardar");
+    assert!(by_label(&ui, "No se ha podido guardar").is_some());
+    assert!(
+        by_label(
+            &ui,
+            "No hay permiso para cambiarlo. Tus cambios siguen aquí."
+        )
+        .is_some()
+    );
+    // Se intentó lo nuevo y después dejar lo que había.
+    assert_eq!(*written.borrow(), [b"dos\n", b"uno\n"]);
+    tap_button(&ui, "Entendido");
+    assert!(description(&ui).ends_with("Sin guardar"));
+    tap_button(&ui, "Guardar");
+    assert_eq!(written.borrow().len(), 4, "se puede volver a intentar");
+}
+
+#[test]
+fn while_saving_the_file_stays_open() {
+    let ui = window();
+    let pending = Rc::new(RefCell::new(Vec::new()));
+    let (weak, jobs) = (ui.as_weak(), pending.clone());
+    ui.on_save_file(move || {
+        let ui = weak.upgrade().expect("la ventana sigue");
+        jobs.borrow_mut().extend(viewer::save_job(&ui));
+    });
+    let request = opened::opening_picked(&ui);
+    show_writable(&ui, request, b"uno\n");
+    change_line(&ui, "uno", "dos");
+    tap_button(&ui, "Guardar");
+    assert!(by_label(&ui, "Guardando…").is_some());
+    tap_button(&ui, "Guardando…");
+    assert_eq!(pending.borrow().len(), 1, "no se guarda dos veces a la vez");
+    press(&ui, Key::Back);
+    tap_button(&ui, "Volver");
+    assert_eq!(file_texts(&ui), ["dos"]);
+
+    let job = pending.borrow_mut().pop().expect("el guardado");
+    viewer::saved(&ui, job, Ok(()));
+    settle();
+    assert!(description(&ui).ends_with("Guardado"));
+    press(&ui, Key::Back);
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}
+
+#[test]
+fn a_line_found_by_a_search_can_be_edited() {
+    let ui = window();
+    let text: String = (1..=30).map(|n| format!("línea {n}\n")).collect();
+    let written = open_writable(&ui, text.as_bytes());
+    search_box(&ui).set_accessible_value("línea 25");
+    settle();
+    change_line(&ui, "línea 25", "línea 25, cambiada");
+    assert!(file_texts(&ui).contains(&"línea 25, cambiada".to_owned()));
+    assert!(
+        !file_texts(&ui).contains(&"línea 1".to_owned()),
+        "sigue enfocada"
+    );
+    tap_button(&ui, "Guardar");
+    let expected = text.replace("línea 25\n", "línea 25, cambiada\n");
+    assert_eq!(*written.borrow(), [expected.into_bytes()]);
+}
+
+#[test]
+fn a_file_that_arrives_while_editing_closes_the_editor() {
+    let ui = window();
+    open_writable(&ui, b"uno\n");
+    tap_line(&ui, "uno");
+    opened::opening(&ui);
+    settle();
+    assert!(editor(&ui).is_none());
+    assert!(by_label(&ui, "Abriendo el archivo…").is_some());
 }

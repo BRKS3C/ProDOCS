@@ -1,14 +1,19 @@
-//! Une la vista del archivo abierto con la de `prodocs-core`: las filas, la búsqueda y el ancho.
+//! Une la vista del archivo abierto con la de `prodocs-core`: las filas, la búsqueda, el ancho
+//! y la edición.
 
 use std::any::Any;
 use std::cell::RefCell;
+use std::io;
 use std::rc::Rc;
 use std::time::Instant;
 
-use prodocs_core::view::View;
+use prodocs_core::document::{Bytes, save_failure_text};
+use prodocs_core::edit::{EditError, Fragment};
+use prodocs_core::save::replace_content;
+use prodocs_core::view::{Snapshot, View};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker};
 
-use crate::{MainWindow, ViewerData, ViewerRow};
+use crate::{MainWindow, OpenedData, ViewerData, ViewerRow};
 
 /// Menos caracteres de ancho que esto es que la ventana todavía no sabe lo que mide.
 const NARROWEST: i32 = 20;
@@ -86,6 +91,8 @@ pub fn show(ui: &MainWindow, mut view: View) {
     data.set_description(view.description().into());
     data.set_focused(false);
     data.set_offset_y(0.0);
+    data.invoke_close();
+    data.set_editable(view.is_editable());
     data.set_rows(ModelRc::new(Rows {
         view: Rc::new(RefCell::new(view)),
         matching: None,
@@ -96,10 +103,62 @@ pub fn show(ui: &MainWindow, mut view: View) {
 
 /// Suelta el archivo que hubiera.
 pub fn release(ui: &MainWindow) {
-    ui.global::<ViewerData>().set_rows(ModelRc::default());
+    ui.global::<ViewerData>().invoke_close();
+}
+
+/// Lo que hay que escribir para guardar el archivo abierto. Puede ir a otro hilo.
+pub struct SaveJob {
+    pub snapshot: Snapshot,
+    /// Lo que hay en el archivo, por si hay que dejarlo como estaba.
+    old: Bytes,
+    request: i32,
+}
+
+impl SaveJob {
+    /// Escribe con `write`, que sustituye todo el contenido del archivo. Si falla, intenta
+    /// dejarlo como estaba.
+    pub fn write(&self, write: impl FnMut(&[u8]) -> io::Result<()>) -> io::Result<()> {
+        replace_content(write, &self.snapshot.bytes, &self.old)
+    }
+}
+
+pub fn save_job(ui: &MainWindow) -> Option<SaveJob> {
+    let shown = shown(&ui.global::<ViewerData>())?;
+    let view = shown.view.borrow();
+    Some(SaveJob {
+        snapshot: view.snapshot(),
+        old: view.saved_bytes(),
+        request: ui.global::<OpenedData>().get_request(),
+    })
+}
+
+/// Cómo ha ido la escritura de `job`. Si ya se ha salido de ese archivo, no hay nada que decir.
+pub fn saved(ui: &MainWindow, job: SaveJob, result: io::Result<()>) {
+    if ui.global::<OpenedData>().get_request() != job.request {
+        return;
+    }
+    let data = ui.global::<ViewerData>();
+    data.set_saving(false);
+    let Some(shown) = shown(&data) else { return };
+    match result {
+        Ok(()) => shown.view.borrow_mut().mark_saved(&job.snapshot),
+        Err(error) => {
+            let failure = format!("{} Tus cambios siguen aquí.", save_failure_text(&error));
+            data.set_failure(failure.into());
+            data.set_dialog("failed".into());
+        }
+    }
+    show_state(&data, &shown.view.borrow());
+}
+
+/// Lo que dice la pantalla sobre el archivo.
+fn show_state(data: &ViewerData, view: &View) {
+    data.set_description(view.description().into());
+    data.set_unsaved(view.has_changes());
 }
 
 pub fn connect(ui: &MainWindow) {
+    connect_editor(ui);
     let data = ui.global::<ViewerData>();
     let weak = ui.as_weak();
     data.on_filter(move |query| {
@@ -118,6 +177,119 @@ pub fn connect(ui: &MainWindow) {
             );
         }
     });
+}
+
+fn connect_editor(ui: &MainWindow) {
+    let data = ui.global::<ViewerData>();
+    // El trozo que está en el editor.
+    let open = Rc::new(RefCell::new(None::<Fragment>));
+
+    let (weak, fragment) = (ui.as_weak(), open.clone());
+    data.on_edit(move |index| {
+        if let Some(ui) = weak.upgrade() {
+            let data = ui.global::<ViewerData>();
+            if let Some(found) = fragment_at(&data, usize::try_from(index).unwrap_or(0)) {
+                open_editor(&data, &found);
+                fragment.replace(Some(found));
+            }
+        }
+    });
+    let (weak, fragment) = (ui.as_weak(), open.clone());
+    data.on_apply(move || {
+        if let Some(ui) = weak.upgrade()
+            && let Some(fragment) = fragment.borrow().as_ref()
+        {
+            let data = ui.global::<ViewerData>();
+            let text = data.get_editor_text();
+            change(&data, fragment, |view| view.replace(fragment, &text));
+        }
+    });
+    let (weak, fragment) = (ui.as_weak(), open);
+    data.on_delete_line(move || {
+        if let Some(ui) = weak.upgrade()
+            && let Some(fragment) = fragment.borrow().as_ref()
+        {
+            let data = ui.global::<ViewerData>();
+            change(&data, fragment, |view| view.delete_line(fragment));
+        }
+    });
+    let weak = ui.as_weak();
+    data.on_save(move || {
+        if let Some(ui) = weak.upgrade() {
+            let data = ui.global::<ViewerData>();
+            if !data.get_saving() {
+                data.set_saving(true);
+                ui.invoke_save_file();
+            }
+        }
+    });
+}
+
+/// Lo que se edita al tocar la fila que hace `index` de las que se ven. Debajo de la última, esa.
+fn fragment_at(data: &ViewerData, index: usize) -> Option<Fragment> {
+    let shown = shown(data)?;
+    let view = shown.view.borrow();
+    let row = match &shown.matching {
+        None => index.min(view.rows().saturating_sub(1)),
+        Some(rows) => *rows.get(index).or_else(|| rows.last())?,
+    };
+    view.fragment(row)
+}
+
+fn open_editor(data: &ViewerData, fragment: &Fragment) {
+    let part = if fragment.whole { "" } else { " (un trozo)" };
+    data.set_editor_title(format!("Línea {}{part}", fragment.line).into());
+    data.set_editor_text(fragment.text.as_str().into());
+    data.set_editor_whole(fragment.whole);
+    data.set_editor_error("".into());
+    data.set_editing(true);
+}
+
+/// Hace un cambio y lo enseña; si no se puede, el editor se queda y dice por qué.
+fn change(
+    data: &ViewerData,
+    fragment: &Fragment,
+    edit: impl FnOnce(&mut View) -> Result<(), EditError>,
+) {
+    let Some(old) = shown(data) else { return };
+    let started = Instant::now();
+    let (before, result) = {
+        let mut view = old.view.borrow_mut();
+        let size = view.snapshot().bytes.len();
+        let result = edit(&mut view);
+        // El sitio al que se vuelve al dejar de buscar se mueve con lo que cambia delante.
+        let now = view.snapshot().bytes.len();
+        let before = old.before.map(|mut place| {
+            if place.byte > fragment.start() {
+                place.byte = (place.byte + now).saturating_sub(size);
+            }
+            place
+        });
+        (before, result)
+    };
+    if let Err(error) = result {
+        log::warn!("no se puede hacer el cambio");
+        data.set_editor_error(error.to_string().into());
+        return;
+    }
+    data.set_editing(false);
+    let matching = old
+        .matching
+        .is_some()
+        .then(|| old.view.borrow_mut().matching_rows(&old.query))
+        .flatten();
+    data.set_margin(int(old.view.borrow().label_width()));
+    show_state(data, &old.view.borrow());
+    data.set_rows(ModelRc::new(Rows {
+        view: old.view,
+        matching,
+        query: old.query,
+        before,
+    }));
+    log::info!(
+        "cambio en el archivo en {:.2} ms",
+        started.elapsed().as_secs_f64() * 1_000.0
+    );
 }
 
 /// Lo que hay ahora en pantalla.

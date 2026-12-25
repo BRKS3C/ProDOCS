@@ -30,10 +30,46 @@ export global ViewerData {
     in-out property <length> offset-y;
     out property <length> row-height: 20px;
 
+    /// Es texto y se puede escribir en el archivo.
+    in-out property <bool> editable;
+    /// Hay cambios que el archivo aún no tiene.
+    in-out property <bool> unsaved;
+    in-out property <bool> saving;
+
+    /// El editor de una línea está abierto.
+    in-out property <bool> editing;
+    in property <string> editor-title;
+    in-out property <string> editor-text;
+    /// Es la línea entera, que también se puede borrar.
+    in property <bool> editor-whole;
+    in property <string> editor-error;
+
+    /// Qué aviso está puesto: "discard" (hay cambios sin guardar), "failed" (no se ha podido
+    /// guardar) o ninguno.
+    in-out property <string> dialog;
+    in property <string> failure;
+
     /// Busca en el archivo.
     callback filter(string);
     /// La pantalla es de otro ancho, en caracteres.
     callback resize(int);
+    /// Se ha tocado la fila que hace `int` de las que están a la vista.
+    callback edit(int);
+    /// Poner en el archivo lo escrito en el editor.
+    callback apply();
+    callback delete-line();
+    callback save();
+
+    /// Suelta el archivo.
+    public function close() {
+        self.rows = [];
+        self.editable = false;
+        self.unsaved = false;
+        self.saving = false;
+        self.editing = false;
+        self.editor-text = "";
+        self.dialog = "";
+    }
 }
 
 component ViewerLine inherits Rectangle {
@@ -104,8 +140,13 @@ export component FileView inherits Rectangle {
 
     // Recibe los gestos; las filas van fuera, colocadas respecto a la vista.
     body := Flickable {
-        content-height: root.count * root.row-height;
+        // Como poco, el alto de la vista: debajo de la última línea también se puede tocar.
+        content-height: max(root.count * root.row-height, root.height);
         content-y <=> ViewerData.offset-y;
+
+        if ViewerData.editable: TouchArea {
+            clicked => { ViewerData.edit(floor(self.mouse-y / root.row-height)); }
+        }
     }
 
     for slot in root.shown.count: ViewerLine {
@@ -122,9 +163,12 @@ export component FileView inherits Rectangle {
     if root.count == 0: Text {
         width: root.width;
         height: root.height;
-        text: ViewerData.focused ? "Sin coincidencias" : "El archivo está vacío";
+        text: ViewerData.focused ? "Sin coincidencias"
+            : ViewerData.editable ? "El archivo está vacío. Toca para escribir."
+            : "El archivo está vacío";
         color: Theme.muted;
         horizontal-alignment: center;
         vertical-alignment: center;
+        wrap: word-wrap;
     }
 }

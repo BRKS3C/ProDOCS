@@ -8,7 +8,7 @@ pub mod opened;
 mod sheet;
 #[cfg(test)]
 mod ui_tests;
-mod viewer;
+pub mod viewer;
 
 /// La ventana principal, lista para mostrarse.
 pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
@@ -75,7 +75,8 @@ fn android_main(app: slint::android::AndroidApp) {
     log::info!("ProDOCS {} iniciada", env!("CARGO_PKG_VERSION"));
     // Solo falla si ya tuviera una ventana, y es la primera.
     let _ = window.set(ui.as_weak());
-    connect_picker(&ui, app);
+    connect_picker(&ui, app.clone());
+    connect_saving(&ui, app);
     if let Err(error) = ui.run() {
         log::error!("la interfaz ha fallado: {error}");
     }
@@ -97,6 +98,40 @@ fn connect_picker(ui: &MainWindow, app: slint::android::AndroidApp) {
     });
 }
 
+/// Guardar escribe en el archivo de donde salió, sin parar la interfaz.
+#[cfg(target_os = "android")]
+fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
+    use slint::ComponentHandle;
+
+    let leave_app = app.clone();
+    ui.on_leave(move || android::finish(&leave_app));
+    let weak = ui.as_weak();
+    ui.on_save_file(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let Some(job) = viewer::save_job(&ui) else {
+            return;
+        };
+        let uri = ui.global::<OpenedData>().get_source().to_string();
+        let (app, weak) = (app.clone(), weak.clone());
+        std::thread::spawn(move || {
+            let started = std::time::Instant::now();
+            let result = job.write(|content| android::write_document(&app, &uri, content));
+            match &result {
+                Ok(()) => log::info!(
+                    "archivo guardado: {} bytes en {} ms",
+                    job.snapshot.bytes.len(),
+                    started.elapsed().as_millis()
+                ),
+                Err(error) => log::warn!("no se puede guardar el archivo: {:?}", error.kind()),
+            }
+            let told = weak.upgrade_in_event_loop(move |ui| viewer::saved(&ui, job, result));
+            if let Err(error) = told {
+                log::warn!("la ventana ya no está: {error}");
+            }
+        });
+    });
+}
+
 /// Abre lo que le hayan entregado a la actividad, si le han entregado algo.
 #[cfg(target_os = "android")]
 fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
@@ -108,6 +143,11 @@ fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
     } else {
         opened::opening(ui)
     };
+    {
+        use slint::ComponentHandle;
+        ui.global::<OpenedData>()
+            .set_source(incoming.uri.as_str().into());
+    }
     read_in_background(ui, app.clone(), incoming.uri, request);
 }
 
@@ -121,6 +161,7 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
         let result = android::read_document(&app, &uri);
+        let writable = android::can_write(&app, &uri);
         // Ni el nombre ni la dirección van al registro: pueden ser de una persona.
         match &result {
             Ok(document) => log::info!(
@@ -133,7 +174,10 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
         // Mirar qué es y partirlo en filas también va fuera de la interfaz.
         let result = result.map(|document| {
             let started = std::time::Instant::now();
-            let view = prodocs_core::view::View::new(document, width);
+            let mut view = prodocs_core::view::View::new(document, width);
+            if writable {
+                view.allow_saving();
+            }
             log::info!(
                 "vista preparada: {} filas en {} ms",
                 view.rows(),

@@ -340,6 +340,21 @@ Plantilla para cada receta nueva:
   - PowerShell 5.1 se come las comillas internas de un argumento para `adb shell`: escaparlas
     como `\`"`. Un guion de prueba debe contar lo que ha comprobado y fallar si no es todo.
 
+### Guardar en el archivo que entrega otra app
+- **Cómo**: `crates/prodocs-app/src/android.rs`. Saber si deja:
+  `checkCallingOrSelfUriPermission(uri, 2 /* FLAG_GRANT_WRITE_URI_PERMISSION */) == 0`. Escribir:
+  `openFileDescriptor(uri, "wt")`, `getFd()` (no `detachFd`), copiar el descriptor, escribir,
+  `set_len`, `sync_data` y `close()` desde Java, que es como quien da el archivo se entera de que
+  se ha terminado. Si falla, se reescribe lo que había (`prodocs_core::save`).
+- **Ojo**:
+  - El selector (`ACTION_OPEN_DOCUMENT`) da permiso de escritura; «Abrir con», según quien envía
+    (con `am start`: añadir `--grant-write-uri-permission`).
+  - Probarlo: `tests\android\edit-save.ps1`; en `ProDOCS_API37`:
+    `-Button 540,1610 -Line 300,525 -Done 940,205 -Save 910,205 -Delete 173,1442
+    -Keys "325,2025 593,1715 218,2025"`.
+  - `adb shell cat` en Windows convierte cada `\n` en `\r\n`: para comparar bytes, `adb pull`.
+- **Comprobado**: 2026-12-25 (emulador API 37, sobre MediaStore).
+
 ## Slint en Android
 
 ### La app: compilar, comprobar y empaquetar
@@ -433,6 +448,18 @@ Plantilla para cada receta nueva:
 - **Cómo**: pedir los márgenes otra vez en `MainEvent::GainedFocus`
   (`getWindow().getDecorView().requestApplyInsets()`, `android::refresh_insets`).
 - **Comprobado**: 2026-12-25 (emulador; lo vigila `view-files.ps1`).
+
+### Leer un `TextInput` al tocar un botón
+- **Cuándo**: un botón usa lo que se acaba de teclear con el teclado de Android.
+- **Cómo**: llamar antes a `input.clear-focus()` (ver `ui/editor.slint`). En Android, Slint
+  guarda la composición del teclado aparte (`preedit`) y solo la mete en `text` al perder el
+  foco (`items/text.rs`, 1.19.1).
+- **Ojo**:
+  - Es precaución: en `ProDOCS_API37` (Gboard) **no se ha reproducido** que falte nada sin esa
+    línea.
+  - `adb shell input text` manda teclas sueltas y no pasa por el teclado: para eso hay que
+    tocar las teclas en pantalla (`x` 325,2025, `y` 593,1715, `z` 218,2025).
+- **Comprobado**: 2026-12-25 (lo de Slint, leyendo su código; las teclas, en el emulador).
 
 ### Buscar mientras se escribe
 - **Cuándo**: algo tiene que reaccionar al texto de una caja.

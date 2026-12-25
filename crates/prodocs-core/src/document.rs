@@ -1,18 +1,21 @@
 //! Un archivo abierto: su nombre y sus bytes, tal como son.
 
+use std::fs::File;
 use std::io::{self, Read, Write};
-use std::ops::Deref;
-use std::path::Path;
+use std::ops::{Deref, Range};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// Hasta este tamaño, el archivo se guarda en memoria.
 pub const MEMORY_LIMIT: usize = 16 * 1024 * 1024;
 
-/// Los bytes de un archivo abierto.
-#[derive(Debug)]
+/// Los bytes de un archivo abierto. Copiarlos no copia el contenido: se comparte hasta que se
+/// edita.
+#[derive(Debug, Clone)]
 pub enum Bytes {
-    InMemory(Vec<u8>),
+    InMemory(Arc<Vec<u8>>),
     /// Copia privada en disco, mapeada: un archivo grande no ocupa la memoria de la app.
-    Mapped(memmap2::Mmap),
+    Mapped(Arc<memmap2::Mmap>),
 }
 
 impl Deref for Bytes {
@@ -30,6 +33,9 @@ impl Deref for Bytes {
 pub struct Document {
     pub name: String,
     pub bytes: Bytes,
+    /// Dónde dejar lo que no quepa en memoria, y a partir de cuánto.
+    spill_dir: PathBuf,
+    limit: usize,
 }
 
 impl Document {
@@ -51,25 +57,53 @@ impl Document {
             .by_ref()
             .take(limit as u64 + 1)
             .read_to_end(&mut start)?;
-        if start.len() <= limit {
+        let bytes = if start.len() <= limit {
             start.shrink_to_fit();
-            return Ok(Document {
-                name,
-                bytes: Bytes::InMemory(start),
-            });
-        }
-        let mut copy = tempfile::tempfile_in(spill_dir)?;
-        copy.write_all(&start)?;
-        drop(start);
-        io::copy(&mut source, &mut copy)?;
-        // SAFETY: la copia no tiene nombre y solo la tiene este proceso, así que nadie puede
-        // cambiarla ni recortarla mientras está mapeada.
-        let map = unsafe { memmap2::Mmap::map(&copy)? };
+            Bytes::InMemory(Arc::new(start))
+        } else {
+            let mut copy = tempfile::tempfile_in(spill_dir)?;
+            copy.write_all(&start)?;
+            drop(start);
+            io::copy(&mut source, &mut copy)?;
+            map(&copy)?
+        };
         Ok(Document {
             name,
-            bytes: Bytes::Mapped(map),
+            bytes,
+            spill_dir: spill_dir.to_owned(),
+            limit,
         })
     }
+
+    /// Cambia los bytes de `range` por `with`. Si falla, se quedan como estaban.
+    pub fn replace(&mut self, range: Range<usize>, with: &[u8]) -> io::Result<()> {
+        let length = self.bytes.len() - range.len() + with.len();
+        if length > self.limit {
+            let mut copy = tempfile::tempfile_in(&self.spill_dir)?;
+            for part in [&self.bytes[..range.start], with, &self.bytes[range.end..]] {
+                copy.write_all(part)?;
+            }
+            self.bytes = map(&copy)?;
+            return Ok(());
+        }
+        match &mut self.bytes {
+            Bytes::InMemory(bytes) => {
+                Arc::make_mut(bytes).splice(range, with.iter().copied());
+            }
+            Bytes::Mapped(old) => {
+                let bytes = [&old[..range.start], with, &old[range.end..]].concat();
+                self.bytes = Bytes::InMemory(Arc::new(bytes));
+            }
+        }
+        Ok(())
+    }
+}
+
+fn map(copy: &File) -> io::Result<Bytes> {
+    // SAFETY: la copia no tiene nombre y solo la tiene este proceso, así que nadie puede
+    // cambiarla ni recortarla mientras está mapeada. Al editar se hace otra copia.
+    let map = unsafe { memmap2::Mmap::map(copy)? };
+    Ok(Bytes::Mapped(Arc::new(map)))
 }
 
 /// Por qué no se ha abierto un archivo, sin palabras técnicas.
@@ -79,6 +113,16 @@ pub fn failure_text(error: &io::Error) -> &'static str {
         io::ErrorKind::NotFound => "El archivo ya no está.",
         io::ErrorKind::StorageFull => "No queda espacio en el móvil para abrirlo.",
         _ => "No se ha podido leer.",
+    }
+}
+
+/// Por qué no se ha guardado, sin palabras técnicas.
+pub fn save_failure_text(error: &io::Error) -> &'static str {
+    match error.kind() {
+        io::ErrorKind::PermissionDenied => "No hay permiso para cambiarlo.",
+        io::ErrorKind::NotFound => "El archivo ya no está.",
+        io::ErrorKind::StorageFull => "No queda espacio en el móvil.",
+        _ => "No se ha podido escribir.",
     }
 }
 
@@ -168,6 +212,34 @@ mod tests {
             Document::read_with_limit("justo".into(), &bytes[..], spill.path(), 100).unwrap();
         assert!(matches!(document.bytes, Bytes::InMemory(_)));
         assert_eq!(&*document.bytes, &bytes[..]);
+    }
+
+    #[test]
+    fn replacing_bytes_works_in_memory_and_on_disk_and_across_the_limit() {
+        let spill = tempfile::tempdir().unwrap();
+        let start = awkward_bytes(90);
+        let mut document =
+            Document::read_with_limit("x".into(), &start[..], spill.path(), 100).unwrap();
+        let mut expected = start.clone();
+        // Crece hasta pasar el límite, se cambia en disco y vuelve a caber.
+        for (range, with) in [
+            (10..20, &b"corto"[..]),
+            (0..0, &[9; 40]),
+            (50..60, b"otra cosa"),
+            (0..80, b""),
+        ] {
+            let before = document.bytes.clone();
+            let old = before.to_vec();
+            expected.splice(range.clone(), with.iter().copied());
+            document.replace(range, with).unwrap();
+            assert_eq!(&*document.bytes, &expected[..]);
+            assert_eq!(
+                matches!(document.bytes, Bytes::Mapped(_)),
+                expected.len() > 100
+            );
+            assert_eq!(&*before, &old[..], "la copia de antes no cambia");
+        }
+        assert_eq!(files_in(spill.path()), 0);
     }
 
     /// Como una tubería de otra app: entrega poco cada vez y a veces hay que reintentar.
@@ -261,6 +333,24 @@ mod tests {
         ] {
             assert_eq!(
                 failure_text(&io::Error::new(kind, "EIO (os error 5)")),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn a_failure_to_save_is_explained_without_technical_words() {
+        for (kind, text) in [
+            (
+                io::ErrorKind::PermissionDenied,
+                "No hay permiso para cambiarlo.",
+            ),
+            (io::ErrorKind::NotFound, "El archivo ya no está."),
+            (io::ErrorKind::StorageFull, "No queda espacio en el móvil."),
+            (io::ErrorKind::Other, "No se ha podido escribir."),
+        ] {
+            assert_eq!(
+                save_failure_text(&io::Error::new(kind, "EIO (os error 5)")),
                 text
             );
         }

@@ -78,22 +78,101 @@ export component PrimaryButton inherits Rectangle {
     }
 }
 
+/// Botón secundario: solo el texto.
+export component TextButton inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+
+    height: 48px;
+    min-width: label.preferred-width + 24px;
+    horizontal-stretch: 0;
+    border-radius: 24px;
+    background: touch.pressed ? Theme.pressed : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Theme.accent;
+        font-size: 16px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+/// Un aviso sobre la pantalla, con sus botones. Lo de detrás no se puede tocar.
+export component Dialog inherits Rectangle {
+    in property <string> title;
+    in property <string> detail;
+
+    background: #00000099;
+
+    TouchArea { }
+
+    Rectangle {
+        width: min(root.width - 48px, 360px);
+        height: card.preferred-height;
+        background: Theme.surface;
+        border-radius: 16px;
+
+        card := VerticalLayout {
+            padding: 20px;
+            padding-bottom: 12px;
+            spacing: 12px;
+
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 20px;
+                font-weight: 600;
+                wrap: word-wrap;
+            }
+
+            Text {
+                text: root.detail;
+                color: Theme.muted;
+                font-size: 15px;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                @children
+            }
+        }
+    }
+}
+
 /// Barra superior. Lo que se le añada va a la derecha.
 export component TopBar inherits HorizontalLayout {
     in property <string> title;
     in property <bool> back;
+    in property <string> back-label: "Volver";
+    in property <string> back-icon: Icons.back;
     callback back-clicked;
+
+    in property <length> end-gap: 4px;
 
     height: 56px;
     padding-left: root.back ? 4px : 20px;
-    padding-right: 4px;
+    padding-right: root.end-gap;
     padding-top: 4px;
     padding-bottom: 4px;
     spacing: 4px;
 
     if root.back: IconButton {
-        label: "Volver";
-        icon: Icons.back;
+        label: root.back-label;
+        icon: root.back-icon;
         clicked => { root.back-clicked(); }
     }
 

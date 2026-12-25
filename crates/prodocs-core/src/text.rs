@@ -7,6 +7,7 @@ use std::borrow::Cow;
 use std::ops::Range;
 
 use crate::detect::Encoding;
+use crate::edit::Fragment;
 use crate::search::{SearchIndex, fold_into, needle};
 
 /// Líneas que se ven antes y después de cada línea que coincide con la búsqueda.
@@ -14,6 +15,19 @@ const CONTEXT: usize = 2;
 /// Una línea que ocupa más filas que estas no se muestra entera al buscar: solo las filas de
 /// alrededor de lo encontrado.
 const LONG_LINE: usize = 12;
+/// Una línea de más bytes que estos no se edita entera: solo las filas de alrededor.
+const EDIT_LIMIT: usize = 4 * 1024;
+/// Filas que se editan antes y después de la tocada en una línea así.
+const EDIT_ROWS: usize = 6;
+
+/// Dónde está lo que se va a editar.
+pub(crate) struct Place {
+    pub fragment: Fragment,
+    /// Con qué se parten las líneas nuevas: como la que se edita.
+    pub line_end: &'static str,
+    /// La línea entera, con su fin.
+    pub full_line: Range<usize>,
+}
 
 pub struct TextLayout {
     encoding: Encoding,
@@ -55,6 +69,10 @@ impl TextLayout {
 
     pub fn rows(&self) -> usize {
         self.rows.len()
+    }
+
+    pub fn encoding(&self) -> Encoding {
+        self.encoding
     }
 
     pub fn lines(&self) -> usize {
@@ -121,6 +139,134 @@ impl TextLayout {
             next_line = next_line.max(to);
         }
         Some(shown)
+    }
+
+    /// Lo que se edita al tocar la fila `row`. Un archivo vacío tiene una línea vacía.
+    pub(crate) fn place(&self, bytes: &[u8], row: usize) -> Option<Place> {
+        if self.rows.is_empty() {
+            let start = bytes.len();
+            return (row == 0).then(|| Place {
+                fragment: Fragment {
+                    text: String::new(),
+                    line: 1,
+                    whole: true,
+                    range: start..start,
+                },
+                line_end: "\n",
+                full_line: start..start,
+            });
+        }
+        if row >= self.rows.len() {
+            return None;
+        }
+        let line = self.lines.partition_point(|&first| first <= row) - 1;
+        let rows = self.line_rows(line);
+        let full_line = self.line_bytes(bytes, line);
+        let (content_end, mut line_end) = self.content_end(bytes, full_line.clone());
+        // La última línea no tiene fin: las nuevas van como la anterior.
+        if line_end.is_none() && line > 0 {
+            line_end = self.content_end(bytes, self.line_bytes(bytes, line - 1)).1;
+        }
+
+        let whole = content_end - full_line.start <= EDIT_LIMIT;
+        let range = if whole {
+            full_line.start..content_end
+        } else {
+            let first = row.saturating_sub(EDIT_ROWS).max(rows.start);
+            let last = (row + EDIT_ROWS + 1).min(rows.end);
+            let end = if last < rows.end {
+                self.rows[last]
+            } else {
+                content_end
+            };
+            self.rows[first].min(content_end)..end.min(content_end)
+        };
+        let mut text = String::new();
+        let mut at = range.start;
+        while at < range.end {
+            let (c, length) = decode(&bytes[..range.end], at, self.encoding);
+            text.push(c);
+            at += length;
+        }
+        Some(Place {
+            fragment: Fragment {
+                text,
+                line: line + 1,
+                whole,
+                range,
+            },
+            line_end: line_end.unwrap_or("\n"),
+            full_line,
+        })
+    }
+
+    /// Los bytes de una línea, con su fin.
+    fn line_bytes(&self, bytes: &[u8], line: usize) -> Range<usize> {
+        let end = self
+            .lines
+            .get(line + 1)
+            .map_or(bytes.len(), |&row| self.rows[row]);
+        self.rows[self.lines[line]]..end
+    }
+
+    /// Dónde acaba lo escrito en una línea y con qué fin, si lo tiene.
+    fn content_end(&self, bytes: &[u8], line: Range<usize>) -> (usize, Option<&'static str>) {
+        let mut at = line.start;
+        while at < line.end {
+            let (c, length) = decode(bytes, at, self.encoding);
+            match c {
+                '\n' => return (at, Some("\n")),
+                '\r' => {
+                    let next = at + length;
+                    let crlf = next < line.end && decode(bytes, next, self.encoding).0 == '\n';
+                    return (at, Some(if crlf { "\r\n" } else { "\r" }));
+                }
+                _ => at += length,
+            }
+        }
+        (line.end, None)
+    }
+
+    /// Vuelve a partir lo que ha cambiado: `changed` eran los bytes de antes y ahora en su sitio
+    /// hay `length`. `bytes` es el archivo ya cambiado.
+    pub fn splice(&mut self, bytes: &[u8], changed: Range<usize>, length: usize, columns: usize) {
+        // Desde la línea anterior a la tocada: su «\r» puede juntarse ahora con un «\n».
+        let first = self
+            .lines
+            .partition_point(|&row| self.rows[row] <= changed.start)
+            .saturating_sub(2);
+        let first_row = self.lines.get(first).copied().unwrap_or(0);
+        let mut at = self.rows.get(first_row).copied().unwrap_or(self.start);
+        let mut rows = Vec::new();
+        let mut lines = Vec::new();
+        // La primera línea de antes que sigue igual, desde la que ya no hace falta partir.
+        let mut same = None;
+        while at < bytes.len() {
+            if at >= changed.start + length {
+                let before = at - length + changed.len();
+                let found = self
+                    .lines
+                    .binary_search_by_key(&before, |&row| self.rows[row]);
+                if let Ok(line) = found {
+                    same = Some(line);
+                    break;
+                }
+            }
+            lines.push(first_row + rows.len());
+            rows.push(at);
+            at = wrap_line(bytes, self.encoding, at, columns.max(1), &mut rows);
+        }
+        let tail_line = same.unwrap_or(self.lines.len());
+        let tail_row = same.map_or(self.rows.len(), |line| self.lines[line]);
+        for offset in &mut self.rows[tail_row..] {
+            *offset = *offset - changed.len() + length;
+        }
+        for row in &mut self.lines[tail_line..] {
+            *row = *row - tail_row + first_row + rows.len();
+        }
+        self.rows.splice(first_row..tail_row, rows);
+        self.lines.splice(first..tail_line, lines);
+        self.index = None;
     }
 
     /// Las letras de una fila, sin el fin de línea.
@@ -335,8 +481,34 @@ fn line_text(line: &[u8], encoding: Encoding) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
+/// Escribe `letter` en `out`. `false` si la codificación no la tiene.
+pub(crate) fn encode(letter: char, encoding: Encoding, out: &mut Vec<u8>) -> bool {
+    match encoding {
+        Encoding::Utf8 => out.extend_from_slice(letter.encode_utf8(&mut [0; 4]).as_bytes()),
+        Encoding::Utf16Le | Encoding::Utf16Be => {
+            for &unit in letter.encode_utf16(&mut [0; 2]).iter() {
+                out.extend(if encoding == Encoding::Utf16Be {
+                    unit.to_be_bytes()
+                } else {
+                    unit.to_le_bytes()
+                });
+            }
+        }
+        Encoding::Windows1252 => {
+            let byte = (letter != '\u{FFFD}')
+                .then(|| (0..=u8::MAX).find(|&byte| windows_1252(byte) == letter))
+                .flatten();
+            match byte {
+                Some(byte) => out.push(byte),
+                None => return false,
+            }
+        }
+    }
+    true
+}
+
 /// La letra que empieza en `bytes[at]` y cuántos bytes ocupa. Lo que no se entiende es «�».
-fn decode(bytes: &[u8], at: usize, encoding: Encoding) -> (char, usize) {
+pub(crate) fn decode(bytes: &[u8], at: usize, encoding: Encoding) -> (char, usize) {
     const UNKNOWN: char = '\u{FFFD}';
     let first = bytes[at];
     match encoding {
@@ -497,6 +669,20 @@ mod tests {
     fn tabs_become_spaces_and_controls_become_dots() {
         assert_eq!(rows_of("a\tb\tcccc\td", 40), ["a   b   cccc    d"]);
         assert_eq!(rows_of("x\x1by\x07", 40), ["x·y·"]);
+    }
+
+    #[test]
+    fn every_letter_of_windows_1252_is_written_back_to_its_byte() {
+        for byte in 0..=u8::MAX {
+            let letter = windows_1252(byte);
+            let mut out = Vec::new();
+            if letter == '\u{FFFD}' {
+                assert!(!encode(letter, Encoding::Windows1252, &mut out));
+            } else {
+                assert!(encode(letter, Encoding::Windows1252, &mut out), "{byte:#x}");
+                assert_eq!(out, [byte]);
+            }
+        }
     }
 
     #[test]

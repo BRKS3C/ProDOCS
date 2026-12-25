@@ -1,0 +1,20 @@
+[package]
+name = "prodocs-tests"
+description = "Tests que combinan varios módulos de ProDOCS (ver README.md)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+autotests = false
+
+[lib]
+path = "lib.rs"
+test = false
+doctest = false
+
+[[test]]
+name = "roundtrip"
+path = "roundtrip/main.rs"
+
+[dev-dependencies]
+prodocs-core.workspace = true

@@ -10,6 +10,18 @@ pub enum Encoding {
     Windows1252,
 }
 
+impl Encoding {
+    /// Cómo se le llama en pantalla.
+    pub fn name(self) -> &'static str {
+        match self {
+            Encoding::Utf8 => "UTF-8",
+            Encoding::Utf16Le => "UTF-16",
+            Encoding::Utf16Be => "UTF-16 (big-endian)",
+            Encoding::Windows1252 => "Windows-1252",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     /// `bom` dice si empieza por la marca de orden de bytes: al guardar habrá que conservarla.

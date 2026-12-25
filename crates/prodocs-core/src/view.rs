@@ -1,9 +1,13 @@
-//! Un documento abierto, listo para verse fila a fila: como texto o en hexadecimal.
+//! Un documento abierto, listo para verse fila a fila (como texto o en hexadecimal) y, si es
+//! texto y se puede guardar, para editarse.
+
+use std::ops::Range;
 
 use crate::detect::{Encoding, Kind, detect};
-use crate::document::{Document, size_text};
+use crate::document::{Bytes, Document, size_text};
+use crate::edit::{EditError, Fragment, encode_change};
 use crate::hex;
-use crate::text::TextLayout;
+use crate::text::{Place, TextLayout};
 
 /// Una fila de la vista: lo que va al margen (número de línea o posición) y su contenido.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -18,6 +22,19 @@ pub struct View {
     /// Caracteres que caben a lo ancho de la pantalla.
     width: usize,
     layout: Layout,
+    can_save: bool,
+    /// Cuántos cambios lleva y con cuántos se guardó la última vez.
+    changes: u64,
+    saved: u64,
+    /// Lo que hay en el archivo.
+    on_disk: Bytes,
+}
+
+/// El contenido en un momento dado, para guardarlo mientras se sigue usando.
+#[derive(Debug, Clone)]
+pub struct Snapshot {
+    pub bytes: Bytes,
+    changes: u64,
 }
 
 enum Layout {
@@ -26,6 +43,8 @@ enum Layout {
         /// Caracteres reservados para el número de línea.
         margin: usize,
         columns: usize,
+        /// Bytes de fin de línea que hay, para no contarlos todos en cada cambio.
+        breaks: usize,
     },
     Hex {
         per_row: usize,
@@ -41,45 +60,160 @@ impl View {
                 per_row: hex::bytes_per_row(width),
             },
             Kind::Text { encoding, .. } => {
-                let margin = margin_for(&document.bytes);
+                let breaks = breaks_in(&document.bytes);
+                let margin = margin_for(breaks);
                 let columns = columns_for(width, margin);
                 let layout = TextLayout::new(&document.bytes, encoding, kind.bom_length(), columns);
                 Layout::Text {
                     layout,
                     margin,
                     columns,
+                    breaks,
                 }
             }
         };
+        let on_disk = document.bytes.clone();
         View {
             document,
             kind,
             width,
             layout,
+            can_save: false,
+            changes: 0,
+            saved: 0,
+            on_disk,
         }
+    }
+
+    /// Se puede escribir en el archivo: si es texto, se puede editar.
+    pub fn allow_saving(&mut self) {
+        self.can_save = true;
+    }
+
+    pub fn is_editable(&self) -> bool {
+        self.can_save && matches!(self.layout, Layout::Text { .. })
+    }
+
+    pub fn has_changes(&self) -> bool {
+        self.changes != self.saved
+    }
+
+    /// Lo que hay que escribir para guardar.
+    pub fn snapshot(&self) -> Snapshot {
+        Snapshot {
+            bytes: self.document.bytes.clone(),
+            changes: self.changes,
+        }
+    }
+
+    /// Lo que hay ahora mismo en el archivo.
+    pub fn saved_bytes(&self) -> Bytes {
+        self.on_disk.clone()
+    }
+
+    /// Se ha escrito `snapshot` en el archivo.
+    pub fn mark_saved(&mut self, snapshot: &Snapshot) {
+        self.saved = snapshot.changes;
+        self.on_disk = snapshot.bytes.clone();
+    }
+
+    /// Lo que se edita al tocar la fila `row`.
+    pub fn fragment(&self, row: usize) -> Option<Fragment> {
+        self.place(row).map(|place| place.fragment)
+    }
+
+    fn place(&self, row: usize) -> Option<Place> {
+        match &self.layout {
+            Layout::Text { layout, .. } if self.can_save => layout.place(&self.document.bytes, row),
+            _ => None,
+        }
+    }
+
+    /// Dónde sigue estando un trozo que se sacó de este archivo.
+    fn place_of(&self, fragment: &Fragment) -> Option<Place> {
+        let row = self.row_at(fragment.range.start);
+        self.place(row)
+    }
+
+    /// Cambia un trozo para que diga `text`.
+    pub fn replace(&mut self, fragment: &Fragment, text: &str) -> Result<(), EditError> {
+        let Kind::Text { encoding, .. } = self.kind else {
+            return Ok(()); // de un binario no sale ningún trozo
+        };
+        let Some(place) = self.place_of(fragment) else {
+            return Ok(());
+        };
+        let old = &self.document.bytes[fragment.range.clone()];
+        let new = encode_change(old, text, encoding, place.line_end)?;
+        if new == old {
+            return Ok(());
+        }
+        self.splice(fragment.range.clone(), &new)
+    }
+
+    /// Quita la línea de un trozo, con su fin.
+    pub fn delete_line(&mut self, fragment: &Fragment) -> Result<(), EditError> {
+        match self.place_of(fragment) {
+            Some(place) if !place.full_line.is_empty() => self.splice(place.full_line, &[]),
+            _ => Ok(()),
+        }
+    }
+
+    fn splice(&mut self, range: Range<usize>, with: &[u8]) -> Result<(), EditError> {
+        let gone = breaks_in(&self.document.bytes[range.clone()]);
+        self.document.replace(range.clone(), with)?;
+        self.changes += 1;
+        let bytes = &self.document.bytes;
+        if let Layout::Text {
+            layout,
+            margin,
+            columns,
+            breaks,
+        } = &mut self.layout
+        {
+            *breaks = *breaks - gone + breaks_in(with);
+            *margin = margin_for(*breaks);
+            let new = columns_for(self.width, *margin);
+            if new == *columns {
+                layout.splice(bytes, range, with.len(), new);
+            } else {
+                // Cambian las cifras del número de línea: se parte todo otra vez.
+                *columns = new;
+                *layout = TextLayout::new(bytes, layout.encoding(), self.kind.bom_length(), new);
+            }
+        }
+        Ok(())
     }
 
     pub fn name(&self) -> &str {
         &self.document.name
     }
 
-    /// Qué se está viendo, en una línea: tipo, codificación, tamaño y que no se puede editar.
+    /// Qué se está viendo, en una línea: tipo, codificación, tamaño y si se puede editar o falta
+    /// guardar.
     pub fn description(&self) -> String {
         let kind = match self.kind {
             Kind::Binary => "Binario en hexadecimal".to_owned(),
             Kind::Text { encoding, bom } => {
-                let encoding = match encoding {
-                    Encoding::Utf8 if bom => "UTF-8 con BOM",
-                    Encoding::Utf8 => "UTF-8",
-                    Encoding::Utf16Le => "UTF-16",
-                    Encoding::Utf16Be => "UTF-16 (big-endian)",
-                    Encoding::Windows1252 => "Windows-1252",
+                let mark = if bom && encoding == Encoding::Utf8 {
+                    " con BOM"
+                } else {
+                    ""
                 };
-                format!("Texto · {encoding}")
+                format!("Texto · {}{mark}", encoding.name())
             }
         };
         let size = size_text(self.document.bytes.len() as u64);
-        format!("{kind} · {size} · Solo lectura")
+        let state = if !self.is_editable() {
+            "Solo lectura"
+        } else if self.has_changes() {
+            "Sin guardar"
+        } else if self.saved > 0 {
+            "Guardado"
+        } else {
+            "Editable"
+        };
+        format!("{kind} · {size} · {state}")
     }
 
     /// Cuántos caracteres necesita el margen.
@@ -101,6 +235,7 @@ impl View {
                 layout,
                 margin,
                 columns,
+                ..
             } => {
                 let new = columns_for(width, *margin);
                 if new == *columns {
@@ -172,15 +307,17 @@ impl View {
     }
 }
 
-/// Cifras para el número de línea más alto, contando por lo alto: hay como mucho una línea por
-/// cada byte de fin de línea, y una más.
-fn margin_for(bytes: &[u8]) -> usize {
-    let lines = bytes
+fn breaks_in(bytes: &[u8]) -> usize {
+    bytes
         .iter()
         .filter(|&&byte| byte == b'\n' || byte == b'\r')
         .count()
-        + 1;
-    lines.to_string().len().max(2)
+}
+
+/// Cifras para el número de línea más alto, contando por lo alto: hay como mucho una línea por
+/// cada byte de fin de línea, y una más.
+fn margin_for(breaks: usize) -> usize {
+    (breaks + 1).to_string().len().max(2)
 }
 
 /// Lo que queda para el texto tras el margen y su separación.
@@ -285,6 +422,20 @@ mod tests {
         assert!(view.set_width(110));
         assert_eq!(view.rows(), 4);
         assert_eq!(view.row_at(view.row_start(2)), 2);
+    }
+
+    #[test]
+    fn an_editable_document_says_whether_it_is_saved() {
+        let mut view = view("x", b"uno\n", 49);
+        view.allow_saving();
+        let state = |view: &View| view.description();
+        assert_eq!(state(&view), "Texto · UTF-8 · 4 bytes · Editable");
+        let line = view.fragment(0).unwrap();
+        view.replace(&line, "dos y tres").unwrap();
+        assert_eq!(state(&view), "Texto · UTF-8 · 11 bytes · Sin guardar");
+        let snapshot = view.snapshot();
+        view.mark_saved(&snapshot);
+        assert_eq!(state(&view), "Texto · UTF-8 · 11 bytes · Guardado");
     }
 
     #[test]

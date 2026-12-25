@@ -29,6 +29,11 @@ se borra.
 - **Todo se sube a GitHub, cada cambio**: commit y push en cuanto se hace, también en las
   ramas de trabajo; nada se queda solo en local. Aquí y en ReWALL. Regla en `CLAUDE.md`.
   (2026-12-18)
+- **Que Claude no se quede esperando sin avanzar** (2026-12-25; pasó al aguardar el fin de un
+  guion que dejaba el emulador abierto). El fin de un comando en segundo plano avisa solo: no
+  se monta otra espera sobre él. Si algo deja un proceso vivo (emulador, servidor), se
+  comprueba su resultado con un tope de tiempo, no su final. Y si hay que esperar, se dice a
+  qué y cuánto.
 - **Los comandos de shell van siempre a segundo plano**, sin que tenga que pulsar Ctrl+B:
   Claude los lanza con `run_in_background` y, además, `~/.claude/settings.json` pasa solo a
   segundo plano los que duren más de 2 s (receta en `SKILLS.md`). (2026-12-25)

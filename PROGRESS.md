@@ -6,10 +6,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 2 (toolchain y esqueleto). El framework de interfaz es **Slint**.
-- **Último hito**: una app Android escrita solo en Rust se compila, se empaqueta y funciona en
-  el emulador y en el móvil del usuario. Hay guiones para empaquetar y probar.
+- **Último hito**: la app ProDOCS (pantalla de inicio con Slint: barra, menú «Acerca de»,
+  caja de búsqueda y estado vacío, tema claro y oscuro) está en `main`, probada en el móvil y
+  en el emulador.
 - **Pendiente del usuario**: nada.
-- **Siguiente paso**: `prompts/02-app-slint.md`. El índice completo está en
+- **Siguiente paso**: `prompts/03-rejilla.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -42,6 +43,23 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 02: la app con Slint en el móvil
+
+- **Hecho**:
+  - Workspace de Cargo: `crates/prodocs-core` (lógica) y `crates/prodocs-app` (Slint 1.19).
+  - Pantalla de inicio: barra superior con menú, «Acerca de», caja de búsqueda y estado
+    vacío; tema claro y oscuro; `THIRD_PARTY_NOTICES.md`.
+  - Guiones: recursos de Android y `ANDROID_JAR` en `build-apk.ps1`; compilación rápida
+    `-Fast` (4 s tras un cambio, frente a ~40 s por arquitectura en *release*);
+    `run-on-emulator.ps1` ya no se queda sin terminar con el emulador abierto.
+  - Decisiones del usuario: sin pruebas de seguridad en ProDOCS; la app no dice con qué está
+    hecha (la atribución de Slint irá en la página de descarga); un hook cierra Helium.
+  - Fallo arreglado: en el móvil un Atrás por tecla llega dos veces y cerraba la app.
+- **Tests**: `fmt`, `clippy` (PC y Android) y 19 tests en verde; APK *release* probado en el
+  móvil (arranque en frío 152 ms) y en el emulador. Informe en
+  `tests/reports/2026-12-25-feat-esqueleto-slint.md`.
+- **Siguiente paso**: `prompts/03-rejilla.md`.
 
 ### 2026-12-25 — Prompt 01: emulador, primera app en Rust, móvil y decisión de usar Slint
 

@@ -246,6 +246,10 @@ Se mantienen salvo que el usuario diga lo contrario.
 ProDOCS/
 ├── CLAUDE.md  MEMORY.md  PROGRESS.md  PLANS.md  SKILLS.md
 ├── .gitignore  .gitattributes
+├── Cargo.toml             Workspace de Cargo
+├── crates/
+│   ├── prodocs-core/      La lógica, sin nada de Android (se testea en el PC)
+│   └── prodocs-app/       La app: interfaz (ui/), manifiesto, recursos y tests de interfaz
 ├── prompts/               Prompts por partes para sesiones futuras (ver prompts/README.md)
 ├── tools/                 Guiones de compilación y empaquetado (APK)
 └── tests/                 Tests y material de pruebas (ver tests/README.md)
@@ -257,8 +261,7 @@ ProDOCS/
     └── reports/           Informe de cada ejecución de tests antes de fusionar
 ```
 
-La interfaz se hace con Slint (`PLANS.md`, "Interfaz: Slint"). El workspace de Cargo se crea en
-`prompts/02-app-slint.md`.
+La interfaz se hace con Slint (`PLANS.md`, "Interfaz: Slint").
 
 ## Entorno
 

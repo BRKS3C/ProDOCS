@@ -180,9 +180,9 @@ comparar antes con otros frameworks.
 - [x] **Fase 0. Preparación**: documentación, estructura de tests y repositorio privado.
 - [~] **Fase 1. Requisitos y arquitectura**: requisitos R1–R4 recogidos y framework elegido
       (Slint); quedan las decisiones abiertas.
-- [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado y una
-      `NativeActivity` en Rust probados en Android. Pendiente: workspace de
-      Cargo y esqueleto de la app con Slint (`prompts/02` a `04`).
+- [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
+      y esqueleto de la app con Slint, probados en Android. Pendiente: rejilla y búsqueda
+      sobre ella (`prompts/03` y `04`).
 - [ ] **Fase 3. Núcleo**: detección del tipo de archivo, apertura desde "Abrir con" y el
       selector del sistema, visor de texto y hexadecimal ("nada deja de abrirse") y guardado
       fiel con tests de ida y vuelta.

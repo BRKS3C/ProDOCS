@@ -223,6 +223,9 @@ Plantilla para cada receta nueva:
   A mano: `emulator -avd ProDOCS_API37 -no-snapshot-save`, `adb wait-for-device`,
   `adb shell getprop sys.boot_completed`, `adb install -r`, `adb shell am start -W -n …`.
 - **Ojo**:
+  - Un programa que se deja abierto (el emulador) y que hereda las tuberías del guion hace que
+    el comando no termine nunca para quien lo llamó, aunque el guion ya haya acabado. Por eso
+    el guion lo arranca dentro de `cmd` y sin `-RedirectStandard*` en `Start-Process`.
   - En PowerShell 5.1, `adb exec-out screencap -p > x.png` corrompe el PNG: usar
     `screencap -p /sdcard/x.png` y `adb pull`. En Git Bash la redirección sí funciona.
   - Instalar encima con la app en primer plano hace que el siguiente `am start` no sea en frío

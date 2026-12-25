@@ -1,0 +1,110 @@
+<#
+Compila una libreria Rust para Android y la empaqueta en un APK firmado con la clave de
+depuracion, sin Gradle: cargo-ndk, aapt2, jar, zipalign y apksigner.
+
+La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml. El nombre
+de la libreria sale del meta-data android.app.lib_name, y el API minimo, de uses-sdk.
+
+Uso:
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -CrateDir <carpeta>
+  Opcional: -Abi x86_64,arm64-v8a  -Out <ruta.apk>
+
+Deja el APK en <carpeta>\target\apk\<libreria>.apk y escribe esa ruta como ultima linea.
+#>
+[CmdletBinding()]
+param(
+    [Parameter(Mandatory = $true)][string]$CrateDir,
+    [string[]]$Abi = @('x86_64'),
+    [string]$Out
+)
+
+# 'Continue': con 'Stop', el stderr de un programa nativo redirigido se vuelve fatal en 5.1.
+$ErrorActionPreference = 'Continue'
+
+function Assert-Success([string]$Step) {
+    if ($LASTEXITCODE -ne 0) { throw "Fallo en $Step (codigo $LASTEXITCODE)" }
+}
+
+function Get-LatestDirectory([string]$Parent) {
+    $dirs = Get-ChildItem -LiteralPath $Parent -Directory -ErrorAction Stop
+    $dirs | Sort-Object { [version]($_.Name -replace '^android-', '' -replace '^(\d+)$', '$1.0' -replace '-.*$', '') } |
+        Select-Object -Last 1
+}
+
+foreach ($name in 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME') {
+    if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Falta la variable $name" }
+}
+
+$CrateDir = (Resolve-Path -LiteralPath $CrateDir -ErrorAction Stop).Path
+$manifest = Join-Path $CrateDir 'AndroidManifest.xml'
+[xml]$xml = Get-Content -LiteralPath $manifest -Raw -ErrorAction Stop
+$androidNs = 'http://schemas.android.com/apk/res/android'
+$libName = $xml.manifest.application.activity.'meta-data' |
+    Where-Object { $_.GetAttribute('name', $androidNs) -eq 'android.app.lib_name' } |
+    ForEach-Object { $_.GetAttribute('value', $androidNs) } |
+    Select-Object -First 1
+if (-not $libName) { throw "El manifiesto no declara android.app.lib_name" }
+$minSdk = $xml.manifest.'uses-sdk'.GetAttribute('minSdkVersion', $androidNs)
+if (-not $minSdk) { throw "El manifiesto no declara minSdkVersion" }
+
+$buildTools = (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'build-tools')).FullName
+$androidJar = Join-Path (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'platforms')).FullName 'android.jar'
+
+$work = Join-Path $CrateDir 'target\apk'
+$staging = Join-Path $work 'staging'
+if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -Confirm:$false }
+New-Item -ItemType Directory -Force -Path (Join-Path $staging 'lib') | Out-Null
+if (-not $Out) { $Out = Join-Path $work "$libName.apk" }
+$unaligned = Join-Path $work "$libName-unaligned.apk"
+$aligned = Join-Path $work "$libName-aligned.apk"
+
+# 1. Libreria nativa, una por ABI, en staging\lib\<abi>\
+$targets = @()
+foreach ($a in $Abi) { $targets += '-t'; $targets += $a }
+# cargo-ndk busca Cargo.toml en la carpeta actual, aunque se le pase --manifest-path.
+Push-Location -LiteralPath $CrateDir
+try {
+    cargo ndk @targets -P $minSdk -o (Join-Path $staging 'lib') build --release
+    Assert-Success 'cargo ndk build'
+}
+finally {
+    Pop-Location
+}
+foreach ($a in $Abi) {
+    $so = Join-Path $staging "lib\$a\lib$libName.so"
+    if (-not (Test-Path -LiteralPath $so)) { throw "No se ha generado $so" }
+}
+
+# 2. APK con el manifiesto compilado y las librerias sin comprimir
+& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest
+Assert-Success 'aapt2 link'
+& (Join-Path $env:JAVA_HOME 'bin\jar.exe') --update --file $unaligned --no-manifest --no-compress -C $staging lib
+Assert-Success 'jar'
+
+# 3. Alineado a paginas de 16 KB y firma de depuracion
+& (Join-Path $buildTools 'zipalign.exe') -P 16 -f 4 $unaligned $aligned
+Assert-Success 'zipalign'
+
+$keystore = Join-Path $env:USERPROFILE '.android\debug.keystore'
+if (-not (Test-Path -LiteralPath $keystore)) {
+    # Clave de depuracion estandar de Android: publica y solo para pruebas. Fuera del repositorio.
+    New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
+    & (Join-Path $env:JAVA_HOME 'bin\keytool.exe') -genkeypair -keystore $keystore -storepass android `
+        -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 `
+        -dname 'CN=Android Debug,O=Android,C=US'
+    Assert-Success 'keytool'
+}
+
+$apksigner = Join-Path $buildTools 'apksigner.bat'
+& $apksigner sign --ks $keystore --ks-key-alias androiddebugkey --ks-pass pass:android `
+    --key-pass pass:android --out $Out $aligned
+Assert-Success 'apksigner sign'
+& $apksigner verify $Out
+Assert-Success 'apksigner verify'
+& (Join-Path $buildTools 'zipalign.exe') -c -P 16 4 $Out
+Assert-Success 'zipalign -c'
+
+Remove-Item -LiteralPath $unaligned, $aligned -Force -Confirm:$false
+$size = (Get-Item -LiteralPath $Out).Length
+Write-Output "APK: $size bytes, ABI $($Abi -join ', ')"
+Write-Output $Out

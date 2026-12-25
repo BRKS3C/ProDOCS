@@ -31,6 +31,18 @@ Plantilla para cada receta nueva:
   `graphify-out/` está en `.gitignore` porque se puede regenerar.
 - **Comprobado**: ⚠️ pendiente; todavía no hay código que indexar.
 
+### Comandos de shell a segundo plano sin pulsar Ctrl+B
+- **Cuándo**: siempre (preferencia del usuario).
+- **Cómo**: en `~/.claude/settings.json`,
+  `"env": { "CLAUDE_CODE_AUTO_BACKGROUND_TIMEOUT_MS": "2000" }` pasa solo a segundo plano todo
+  comando de Bash o PowerShell que dure más. Vale para todos los proyectos. Además, Claude los
+  lanza con `run_in_background`.
+- **Ojo**: 2000 ms es el mínimo; lo que dura menos termina antes. No se usa un hook
+  `PreToolUse` que cambie `run_in_background`: según la documentación, en el modo `auto` puede
+  denegar la llamada modificada.
+- **Comprobado**: 2026-12-25. Una espera de 8 s lanzada en primer plano pasó a segundo plano a
+  los 2 s, sin reiniciar la sesión.
+
 ### Navegador Helium (MCP `helium`)
 - **Cuándo**: cualquier tarea web (documentación, capturas, probar una página). Se usa en vez
   de Chrome.

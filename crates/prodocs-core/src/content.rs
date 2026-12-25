@@ -57,7 +57,11 @@ fn workbook(bytes: &[u8]) -> Found {
                 if error != xlsx::Error::NotWorkbook
                     && (contains(bytes, b"xl/workbook") || contains(bytes, b"xl/worksheets/")) =>
             {
-                Found::Broken(error.to_string())
+                Found::Broken(match error {
+                    // Lleva un libro dentro, pero no el final del ZIP.
+                    xlsx::Error::NotZip => "El libro está incompleto: no se puede abrir.".into(),
+                    other => other.to_string(),
+                })
             }
             Err(_) => Found::Nothing,
         };

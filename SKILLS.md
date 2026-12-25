@@ -268,6 +268,17 @@ Plantilla para cada receta nueva:
     app, el histograma `present2present` (8 ms = 120 Hz sin saltos). No fiarse de `averageFPS`: cuenta también las pausas entre gestos.
 - **Comprobado**: 2026-12-25.
 
+### Ver en qué se va la CPU (perfil en el móvil, sin root)
+- **Cómo**: temporalmente, `<profileable android:shell="true" />` dentro de `<application>` y
+  compilar con `CARGO_PROFILE_RELEASE_STRIP=false` (nada de esto se guarda). Instalar y, con la
+  app abierta y mientras se hacen los gestos:
+  ```bash
+  adb shell simpleperf record --app app.prodocs -g -f 1000 --duration 12 -o /data/local/tmp/p.data
+  adb shell "simpleperf report -i /data/local/tmp/p.data --children --sort symbol | head -130"
+  ```
+- **Ojo**: al acabar, borrar `p.data` e instalar otra vez la app normal.
+- **Comprobado**: 2026-12-26 (nubia).
+
 ### Empaquetar un APK sin Gradle
 - **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
   `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,

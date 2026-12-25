@@ -24,15 +24,15 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   y se avisa, porque el test `con_prefijos_de_espacio_de_nombres` espera que esa celda no
   cambie. Si quieres que también quede al día, hay que cambiar lo que espera ese test. En tus
   cuadrantes no hay ninguna.
-- **Pendiente: los fps bajan al alejar la hoja** (lo has visto el 2026-12-25; la app se ve lenta,
-  como a 60 fps). Al 100 % pinta a 120 Hz en el nubia (822 de 839 fotogramas a 8 ms al lanzar y
-  365 de 383 al arrastrar); alejada no se ha medido. Está en el prompt 14c.
+- **Los fps bajan al alejar la hoja: lo has dejado** (2026-12-26). Medido y con dos arreglos
+  pequeños sin fusionar, en la rama `fix/fps-al-alejar` (ver el historial). No se retoma si no
+  lo pides.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
 - **Repositorio público** desde el 2026-12-26. Comprobado: no hay en él ni en su historial
   nombres de tus documentos, claves ni correos. Sí se leen notas sobre el PC en `MEMORY.md`,
   `PROGRESS.md`, `CLAUDE.md` y `SKILLS.md`: **pendiente de que digas** si se quitan.
-- **Siguiente paso**: `prompts/14c-fps-al-alejar.md`. El índice está en
+- **Siguiente paso**: `prompts/14d-preparar-publicacion.md`. El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -65,6 +65,22 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Fps al alejar la hoja: medido y dejado a medias
+
+- **Medido** en el nubia con la hoja grande inventada, lanzando: al 100 %, 99 % de los
+  fotogramas a 8 ms (5-6 ms de CPU cada uno); al 50 %, **1,5 %** (58 fps y 19,6 ms). Con el
+  cuadrante inventado, 57 % al 50 %.
+- **En la rama `fix/fps-al-alejar`**, sin fusionar: una línea de rejilla por fila y columna y sin
+  recorte por celda (16,4 ms y 24 % a 8 ms) y el guion `tests/android/measure-zoom.ps1`. Los
+  tests del PC pasaron con el primer cambio; el segundo no los ha pasado, y los guiones de
+  Android no se han ejecutado.
+- **Causa** (perfil al 50 %): el **61 % es texto**. Cada celda que entra compone su texto y,
+  aparte, el «…» de `overflow: elide`. Los rectángulos son un 7 %.
+- **Si se retoma**: no usar `elide` cuando el texto cabe seguro, no crear `Text` en las vacías y,
+  si no basta, guardar ya pintados trozos de la rejilla (`cache-rendering-hint`).
+- **Decisión tuya**: dejarlo. El prompt se ha borrado. En el móvil queda la app de `main`.
+- **Siguiente**: `prompts/14d-preparar-publicacion.md`.
 
 ### 2026-12-26 — Prompts para que la app se actualice sola
 

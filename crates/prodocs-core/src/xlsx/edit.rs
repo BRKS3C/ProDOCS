@@ -1,11 +1,12 @@
 //! Cambiar una celda de un libro: se obtienen los bytes del archivo nuevo, en el que solo cambia
 //! lo imprescindible (`CLAUDE.md`, «Fidelidad al guardar»).
 
+use std::collections::HashMap;
 use std::fmt;
 
 use super::input::{self, NewValue};
 use super::read::Package;
-use super::{CellRef, Error, Sheet, Value, Workbook, write};
+use super::{CellRef, Error, Sheet, Value, Workbook, calc, write};
 
 /// Lo más que cabe en una celda de Excel, contado como lo cuenta él (en UTF-16).
 const MAX_CELL_TEXT: usize = 32_767;
@@ -52,6 +53,20 @@ impl From<Error> for EditError {
     }
 }
 
+/// El resultado de cambiar una celda.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Change {
+    /// El archivo nuevo.
+    pub bytes: Vec<u8>,
+    /// Las fórmulas que pueden depender de la celda y no se han sabido recalcular: conservan el
+    /// resultado que tenían guardado, que puede estar atrasado. Cada una con el número de su hoja
+    /// en [`Workbook::sheets`], en orden.
+    pub stale: Vec<(usize, CellRef)>,
+    /// Lo escrito es una hora que se ha guardado como texto y entra en una suma, que no la
+    /// cuenta.
+    pub uncounted: bool,
+}
+
 /// Si escribir `new` donde hay `old` no cambiaría nada.
 fn same(old: Value<'_>, new: NewValue<'_>) -> bool {
     match (old, new) {
@@ -70,7 +85,8 @@ impl Workbook {
     /// salió este libro. En un bloque combinado se escribe en su primera celda.
     ///
     /// Lo tecleado se entiende según el formato de la celda; ver `PLANS.md`, «Editar celdas de
-    /// Excel». Lo que dependa de la celda lo recalcula Excel al abrir.
+    /// Excel». Las fórmulas que dependen de la celda quedan con su resultado al día si se saben
+    /// calcular (ver [`Workbook::change`]) y, además, Excel lo recalcula todo al abrir.
     pub fn edit(
         &self,
         original: &[u8],
@@ -78,7 +94,20 @@ impl Workbook {
         at: CellRef,
         typed: &str,
     ) -> Result<Option<Vec<u8>>, EditError> {
-        let sheet = &self.sheets[sheet];
+        let change = self.change(original, sheet, at, typed)?;
+        Ok(change.map(|change| change.bytes))
+    }
+
+    /// Como [`Workbook::edit`], y además dice qué no se ha podido dejar al día.
+    pub fn change(
+        &self,
+        original: &[u8],
+        sheet: usize,
+        at: CellRef,
+        typed: &str,
+    ) -> Result<Option<Change>, EditError> {
+        let number = sheet;
+        let sheet = &self.sheets[number];
         let at = sheet.anchor(at);
         if let Some(why) = sheet.locked(at.row, at.column) {
             return Err(why);
@@ -106,11 +135,28 @@ impl Workbook {
             return Err(EditError::TooLong);
         }
 
+        let recalculation = calc::recalculate(self, number, at, value);
         let mut package = Package::open(original)?;
         let mut changes = Vec::new();
-        let (index, encoding, xml) = package.text(sheet.part())?;
-        let xml = write::sheet_with(&xml, sheet.part(), at, style, value)?;
-        changes.push((index, encoding.encode(&xml)));
+        for (other, part) in self.sheets.iter().map(Sheet::part).enumerate() {
+            let results: HashMap<CellRef, &calc::Outcome> = recalculation
+                .values
+                .iter()
+                .filter(|&&(of, ..)| of == other)
+                .map(|(_, cell, result)| (*cell, result))
+                .collect();
+            if other != number && results.is_empty() {
+                continue;
+            }
+            let (index, encoding, mut xml) = package.text(part)?;
+            if other == number {
+                xml = write::sheet_with(&xml, part, at, style, value)?;
+            }
+            if !results.is_empty() {
+                xml = write::results(&xml, part, &results)?;
+            }
+            changes.push((index, encoding.encode(&xml)));
+        }
         // Si hay fórmulas, en cualquier hoja, pueden depender de la celda.
         if self.sheets.iter().any(Sheet::has_formulas) {
             let (index, encoding, xml) = package.text(&self.part)?;
@@ -118,7 +164,11 @@ impl Workbook {
                 changes.push((index, encoding.encode(&xml)));
             }
         }
-        Ok(Some(write::package(original, &changes)?))
+        Ok(Some(Change {
+            bytes: write::package(original, &changes)?,
+            stale: recalculation.stale,
+            uncounted: recalculation.uncounted,
+        }))
     }
 }
 

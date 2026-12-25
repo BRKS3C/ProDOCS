@@ -212,7 +212,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`) y visible en la app (ver «
   salen), los valores (número, texto compartido o en línea, sí/no y error), las fórmulas con su
   resultado guardado (las compartidas señalan a la celda que las define), las combinadas, el
   índice de formato de cada celda y si las fechas cuentan desde 1904.
-- **No calcula** fórmulas: se enseña el valor que guardó quien escribió el archivo.
+- **Al leer no calcula** fórmulas: se enseña el valor que guardó quien escribió el archivo. Solo
+  al cambiar una celda se ponen al día las que dependen de ella (ver «Editar celdas de Excel»).
 - **Fidelidad**: leer no toca los bytes, y cada hoja recuerda su entrada del ZIP para que al
   editar se reescriba solo esa y el resto se copie tal cual.
 - **Errores** que se pueden explicar: no es un ZIP o está cortado; `.xls` antiguo o con
@@ -242,16 +243,32 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`) y visible en la app (ver «
 
 ## Editar celdas de Excel
 
-Lógica hecha el 2026-12-25 (`prodocs-core`, `Workbook::edit`); todavía no está en la app. Lo
+Lógica hecha el 2026-12-25 (`prodocs-core`, `Workbook::change`); todavía no está en la app. Lo
 decidido al implementarlo (se puede cambiar):
 
 - **Lo que se toca del archivo**: en el XML de la hoja, solo la celda, que conserva su formato
-  (una celda nueva toma el de su fila o su columna, como en Excel). El texto va en la propia
-  celda; la tabla de textos compartidos no se toca. Las demás partes del ZIP se copian con sus
-  mismos bytes comprimidos.
-- **Recalcular**: si el libro tiene alguna fórmula, en `workbook.xml` se pide a Excel que
-  recalcule al abrirlo (`fullCalcOnLoad`). Los valores guardados de las fórmulas no cambian
-  hasta entonces (los totales al día son el paso siguiente).
+  (una celda nueva toma el de su fila o su columna, como en Excel), y el resultado de las
+  fórmulas que cambia. El texto va en la propia celda; la tabla de textos compartidos no se
+  toca. Las demás partes del ZIP se copian con sus mismos bytes comprimidos.
+- **Totales al día**: se recalculan las fórmulas que dependen de la celda, también las de otras
+  hojas y los totales de totales, y se guarda su resultado.
+  - Se calculan: `SUM` (rangos, celdas sueltas, columnas y filas enteras), `COUNTIF`, `+ - * /`,
+    paréntesis y comparaciones, también en fórmulas compartidas, y las copias (`=A1`) de números,
+    sí/no y errores. En los cuadrantes vistos solo hay `SUM` y sumas con `+`.
+  - **No se calcula**, y conserva su resultado guardado: cualquier otra función u operador (`^`,
+    `&`, `%`), un resultado que sería un texto, las fórmulas de matriz y las tablas de datos, las
+    referencias en círculo y todo lo que depende de una de estas. Las que no dicen de qué
+    dependen (un nombre definido, `INDIRECT`, `OFFSET`, otro libro, una columna de una tabla)
+    quedan en duda con cualquier cambio. `Change::stale` dice cuáles son, para avisar.
+  - Un criterio o un texto que se lee distinto según el idioma («7,5», una fecha) no se adivina:
+    cuenta como no calculado.
+  - Lo que sale igual no se toca, byte a byte.
+  - **Una hora guardada como texto** (tecleada en una celda sin formato de hora) que entra en un
+    `SUM` no cuenta: `Change::uncounted` lo dice. En los cuadrantes vistos lo que se suma son
+    números sueltos, no celdas con formato de hora: teclear ahí «8:00» se guarda como texto.
+  - Como en Excel, una suma con `+` que lee un texto («V») da `#¡VALOR!`; `SUM` lo salta.
+- **Recalcular en Excel**: si el libro tiene alguna fórmula, en `workbook.xml` se le pide además
+  que recalcule todo al abrirlo (`fullCalcOnLoad`).
 - **Lo tecleado se entiende según la celda**, como en un Excel en español, pero sin cambiar su
   formato: lo que la celda no sabría enseñar se guarda como texto.
   - Horas («7:00», «160:30», «3:00 PM») en celdas de horas. En una celda de horas, **un número

@@ -166,7 +166,7 @@ fn decimal(text: &str) -> Option<f64> {
 }
 
 /// Una hora como «7:00», «160:30:15» o «3:00 PM», en días.
-fn time(text: &str) -> Option<f64> {
+pub(super) fn time(text: &str) -> Option<f64> {
     let (clock, afternoon) = match text.find(|c: char| c.is_ascii_alphabetic()) {
         None => (text, None),
         Some(at) => {

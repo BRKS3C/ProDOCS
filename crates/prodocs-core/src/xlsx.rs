@@ -1,11 +1,14 @@
 //! Libros XLSX (Excel): hojas, valores, fórmulas, celdas combinadas y lo que enseña cada
-//! celda (su texto y su aspecto), y cambiar una celda sin alterar lo demás.
+//! celda (su texto y su aspecto), y cambiar una celda, con sus totales al día, sin alterar lo
+//! demás.
 //!
 //! Leer no toca el archivo: quien lo abre conserva sus bytes, y cada hoja recuerda de qué parte
 //! del ZIP salió para que, al editar, se reescriba solo esa.
 
+mod calc;
 mod edit;
 mod format;
+mod formula;
 mod input;
 mod read;
 mod styles;
@@ -22,7 +25,7 @@ use crate::table::Table;
 use format::Entry;
 use styles::Styles;
 
-pub use edit::EditError;
+pub use edit::{Change, EditError};
 pub use read::read;
 
 /// Un color opaco.
@@ -138,7 +141,7 @@ impl Workbook {
 }
 
 /// Una celda por su posición, contando desde 0: «B3» es la fila 2 y la columna 1.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct CellRef {
     pub row: usize,
     pub column: usize,
@@ -420,6 +423,29 @@ impl Sheet {
                     let column = cell.column as usize;
                     (CellRef { row, column }, self.show(cell))
                 })
+            })
+    }
+
+    /// Las celdas escritas de un rango, en orden de lectura, con su valor.
+    fn within(&self, range: CellRange) -> impl Iterator<Item = (CellRef, Value<'_>)> {
+        let first = self
+            .row_starts
+            .partition_point(|&(row, _)| row < range.first.row);
+        self.row_starts[first..]
+            .iter()
+            .take_while(move |&&(row, _)| row <= range.last.row)
+            .enumerate()
+            .flat_map(move |(index, &(row, _))| {
+                let cells = &self.cells[self.row_range(first + index)];
+                let from =
+                    cells.partition_point(|cell| (cell.column as usize) < range.first.column);
+                cells[from..]
+                    .iter()
+                    .take_while(move |cell| cell.column as usize <= range.last.column)
+                    .map(move |cell| {
+                        let column = cell.column as usize;
+                        (CellRef { row, column }, self.show(cell).value)
+                    })
             })
     }
 

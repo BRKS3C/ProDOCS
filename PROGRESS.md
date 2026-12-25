@@ -21,9 +21,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   y se avisa, porque el test `con_prefijos_de_espacio_de_nombres` espera que esa celda no
   cambie. Si quieres que también quede al día, hay que cambiar lo que espera ese test. En tus
   cuadrantes no hay ninguna.
+- **Fallo que has encontrado, sin arreglar** (2026-12-25): no puedes editar documentos `.xlsx`
+  porque da error, y seguramente otros tipos tampoco. Falta saber el mensaje y cómo abres el
+  archivo. Las pruebas con archivos inventados pasan. Está en el prompt 14b.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
-- **Siguiente paso**: `prompts/15-csv-ver.md` (ver CSV como tabla). El índice está en
+- **Siguiente paso**: `prompts/14b-editar-da-error.md`. El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina

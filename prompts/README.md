@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`11-xlsx-enfoque.md`](11-xlsx-enfoque.md).
+**Siguiente**: ninguno escrito todavía: falta decidir el orden de la fase 5.
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -14,6 +14,4 @@ lo borra sin dejar rastro (del PC, de GitHub y del historial de git) y quita su 
 esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo continúa
 (regla 6 de "Prompts por partes" en `CLAUDE.md`). Lo que se hizo queda en `PROGRESS.md`.
 
-| # | Prompt | Estado |
-| --- | --- | --- |
-| 11 | [Búsqueda con enfoque en XLSX](11-xlsx-enfoque.md) | pendiente |
+No hay prompts pendientes.

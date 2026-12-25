@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-lectura`
-- **Commit**: `a566a14`
+- **Commit**: `665abd3`
 - **Qué cambia**: `prodocs-core` lee un XLSX (hojas, valores, fórmulas con su resultado guardado,
   celdas combinadas e índice de formato de cada celda). La app todavía no lo usa.
 

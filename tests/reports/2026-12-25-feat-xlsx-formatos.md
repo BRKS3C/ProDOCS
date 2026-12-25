@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-formatos`
-- **Commit**: `4211df3`
+- **Commit**: `e836746`
 - **Qué cambia**: `prodocs-core` da de cada celda de un XLSX el texto que enseñaría un Excel en
   español y su aspecto, los anchos, las filas y columnas ocultas, los paneles inmovilizados y la
   tabla para la rejilla. La app todavía no lo usa.
@@ -39,7 +39,7 @@ En el móvil no se ha medido: se hará cuando la app abra XLSX.
 
 ## Tests nuevos o modificados
 
-Escritos antes que el código (commit `08e90b3`, en rojo):
+Escritos antes que el código (commit `59161f4`, en rojo):
 
 - `tests/integration/formats.rs` (14): horas, totales de más de 24 h, horas como texto, cada
   formato de número, colores, negrita y alineación, color de fila y columna enteras, anchos,

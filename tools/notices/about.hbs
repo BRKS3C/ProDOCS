@@ -1,0 +1,25 @@
+## Bibliotecas de Rust (crates)
+
+Las crates que van dentro de la app, cada una con las licencias que declara. Las de Slint van
+con la suya (ver «Slint»); de las demás, los textos están más abajo.
+
+{{#each crates}}
+- {{package.name}} {{package.version}} — {{{license}}}
+{{/each}}
+
+## Textos de las licencias de las crates
+
+{{#each licenses}}
+### {{{name}}}
+
+Para:
+
+{{#each used_by}}
+* {{crate.name}} {{crate.version}}{{#if crate.authors}} ({{#each crate.authors}}{{{this}}}{{#unless @last}}, {{/unless}}{{/each}}){{/if}}
+{{/each}}
+
+````
+{{{text}}}
+````
+
+{{/each}}

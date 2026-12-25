@@ -31,7 +31,10 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Repositorio público** desde el 2026-12-26. Comprobado: no hay en él ni en su historial
   nombres de tus documentos, claves ni correos. Sí se leen notas sobre el PC en `MEMORY.md`,
   `PROGRESS.md`, `CLAUDE.md` y `SKILLS.md`: **pendiente de que digas** si se quitan.
-- **Siguiente paso**: `prompts/14d-preparar-publicacion.md`. El índice está en
+- **Listo para publicar** (2026-12-26): avisos de terceros, página de descarga (`README.md`) y
+  APK sin rutas del PC.
+- **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
+- **Siguiente paso**: `prompts/14e-publicar-versiones.md`. El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -64,6 +67,23 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 14d: preparar la app para que se pueda descargar
+
+- **Avisos de terceros** completos en `THIRD_PARTY_NOTICES.md`: crates, biblioteca estándar de
+  Rust, Skia con lo que lleva dentro (FreeType, libjpeg-turbo, libpng, zlib, Expat, Wuffs, skcms,
+  Vulkan Memory Allocator), cpu-features y libc++. Se rehace con `tools/third-party-notices.ps1`
+  (usa `cargo-about`, instalado hoy).
+- **`README.md`** nuevo, la página de descarga: qué es, cómo se instala, los avisos y la insignia
+  de Slint (lo que pide su licencia gratuita).
+- **Rutas del PC**: la librería llevaba más de 400 con el nombre de usuario de Windows. El guion
+  de empaquetado las sustituye y `tools/check-apk-paths.ps1` hace fallar la compilación si queda
+  alguna.
+- **Tests**: tres nuevos sobre los avisos y el README (`tests/integration/notices.rs`); informe en
+  `tests/reports/2026-12-26-feat-preparar-publicacion.md`.
+- **Pendiente de ti**: la **licencia del propio proyecto** (`PLANS.md`, «Decisiones abiertas»).
+  Sin licencia, el código se puede leer pero nadie puede reutilizarlo.
+- **Siguiente**: `prompts/14e-publicar-versiones.md`.
 
 ### 2026-12-26 — Fps al alejar la hoja: medido y dejado a medias
 

@@ -14,6 +14,8 @@ Uso:
 Lo que se fusiona, se mide y se publica se compila sin -Fast.
 
 Deja el APK en <carpeta>\target\apk\<libreria>.apk y escribe esa ruta como ultima linea.
+Las rutas de este PC no quedan dentro: se sustituyen al compilar y, si alguna se cuela, el APK
+se borra y el guion falla (check-apk-paths.ps1).
 #>
 [CmdletBinding()]
 param(
@@ -73,6 +75,21 @@ if (-not $Out) { $Out = Join-Path $work "$libName.apk" }
 $unaligned = Join-Path $work "$libName-unaligned.apk"
 $aligned = Join-Path $work "$libName-aligned.apk"
 
+# Los mensajes de error de Rust llevan la ruta del archivo que los lanza, y con ella el nombre
+# de usuario de Windows: se cambian al compilar. Si varias coinciden, vale la ultima.
+$cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
+$rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+$project = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
+$flags = @(
+    "--remap-path-prefix=$env:USERPROFILE=home"
+    "--remap-path-prefix=$cargoHome=cargo"
+    "--remap-path-prefix=$rustupHome=rustup"
+    "--remap-path-prefix=$project=prodocs"
+)
+# Separadas por el caracter 0x1F, para que valgan las rutas con espacios.
+$previousFlags = $env:CARGO_ENCODED_RUSTFLAGS
+$env:CARGO_ENCODED_RUSTFLAGS = (@($previousFlags) + $flags | Where-Object { $_ }) -join [char]0x1f
+
 # 1. Libreria nativa, una por ABI, en staging\lib\<abi>\
 $targets = @()
 foreach ($a in $Abi) { $targets += '-t'; $targets += $a }
@@ -84,6 +101,7 @@ try {
 }
 finally {
     Pop-Location
+    $env:CARGO_ENCODED_RUSTFLAGS = $previousFlags
 }
 foreach ($a in $Abi) {
     $so = Join-Path $staging "lib\$a\lib$libName.so"
@@ -148,6 +166,13 @@ Assert-Success 'apksigner verify'
 Assert-Success 'zipalign -c'
 
 Remove-Item -LiteralPath $unaligned, $aligned -Force -Confirm:$false
+
+# 4. Nada del PC dentro
+& (Join-Path $PSScriptRoot 'check-apk-paths.ps1') -Apk $Out
+if ($LASTEXITCODE -ne 0) {
+    Remove-Item -LiteralPath $Out -Force -Confirm:$false
+    throw "El APK se ha borrado: llevaba rutas de este PC"
+}
 $size = (Get-Item -LiteralPath $Out).Length
 Write-Output "APK: $size bytes, ABI $($Abi -join ', ')"
 Write-Output $Out

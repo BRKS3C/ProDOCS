@@ -1,0 +1,37 @@
+# ProDOCS
+
+Una app para Android que abre y edita archivos en el propio móvil.
+
+- **Privacidad**: los archivos no salen del dispositivo. Sin cuenta, sin anuncios y sin
+  telemetría.
+- **Búsqueda con enfoque**: al buscar, solo se ve la parte del documento que coincide.
+- **Fidelidad al guardar**: lo que no tocas conserva sus bytes originales.
+- **Nada deja de abrirse**: el texto desconocido se abre como texto y el resto, como vista
+  hexadecimal.
+
+## Qué hace hoy
+
+| Archivo | Se puede |
+| --- | --- |
+| Excel (`.xlsx`) | Verlo, buscar con enfoque y editar celdas |
+| Texto | Verlo, buscar y editarlo |
+| Cualquier otro | Verlo como hexadecimal |
+
+Vienen más formatos (CSV, PDF, Word y Markdown).
+
+## Instalación
+
+Necesitas Android 8 o posterior.
+
+1. Abre la [página de versiones](https://github.com/BRKS3C/ProDOCS/releases) y descarga el
+   archivo `.apk` de la más reciente. Si la página está vacía, todavía no se ha publicado
+   ninguna.
+2. Ábrelo en el móvil. La primera vez, Android te pedirá permiso para instalar apps desde el
+   navegador o el gestor de archivos que uses.
+
+## Avisos de terceros
+
+ProDOCS incluye componentes de otros autores. Sus avisos y licencias están en
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/v1.19.1/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)

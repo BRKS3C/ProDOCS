@@ -233,8 +233,9 @@ Se mantienen salvo que el usuario diga lo contrario.
 - **Commits**: `tipo(ámbito): descripción`, con tipo `feat`, `fix`, `test`, `docs`,
   `refactor`, `chore` o `ci`. Ejemplo: `feat(xlsx): enfoque por bloques combinados`.
 - **Licencias**: si se porta código o lógica sustancial de cualquier proyecto de terceros o
-  dependencia, se conserva su aviso de copyright en `THIRD_PARTY_NOTICES.md` (se creará cuando
-  haga falta).
+  dependencia, se conserva su aviso de copyright en `THIRD_PARTY_NOTICES.md`. Ese archivo no
+  se edita a mano: lo escribe `tools/third-party-notices.ps1`, que se ejecuta al cambiar las
+  dependencias (su texto fijo está en `tools/notices/`).
 - **Secretos**: nunca se suben keystores (`*.jks`, `*.keystore`), `local.properties`, `.env`
   ni credenciales. `.gitignore` ya los excluye.
 - **Datos personales**: los documentos reales del usuario (por ejemplo, sus cuadrantes de
@@ -247,13 +248,15 @@ Se mantienen salvo que el usuario diga lo contrario.
 ```
 ProDOCS/
 ├── CLAUDE.md  MEMORY.md  PROGRESS.md  PLANS.md  SKILLS.md
+├── README.md              La página pública de descarga (con la insignia que pide Slint)
+├── THIRD_PARTY_NOTICES.md Avisos y licencias de lo que va dentro del APK
 ├── .gitignore  .gitattributes
 ├── Cargo.toml             Workspace de Cargo
 ├── crates/
 │   ├── prodocs-core/      La lógica, sin nada de Android (se testea en el PC)
 │   └── prodocs-app/       La app: interfaz (ui/), manifiesto, recursos y tests de interfaz
 ├── prompts/               Prompts por partes para sesiones futuras (ver prompts/README.md)
-├── tools/                 Guiones de compilación y empaquetado (APK)
+├── tools/                 Guiones de compilación, empaquetado (APK) y avisos de terceros
 └── tests/                 Tests y material de pruebas (ver tests/README.md)
     ├── integration/       Tests de integración entre módulos
     ├── roundtrip/         Abrir y guardar sin cambios produce los mismos bytes

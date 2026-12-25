@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tema claro. El color es el mismo que el fondo de la app, para que el arranque no parpadee. -->
+<resources>
+    <color name="background">#f6f7fb</color>
+
+    <style name="ProDOCS" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+        <item name="android:windowBackground">@color/background</item>
+    </style>
+</resources>

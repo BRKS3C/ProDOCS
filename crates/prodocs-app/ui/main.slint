@@ -1,0 +1,230 @@
+import { AboutSlint, Palette } from "std-widgets.slint";
+import { IconButton, Icons, TopBar } from "widgets.slint";
+import { SearchBox } from "search-box.slint";
+import { Theme } from "theme.slint";
+
+export { Theme }
+
+/// El mensaje de la pantalla vacía. Lo calcula `prodocs-core`.
+export struct EmptyMessage {
+    title: string,
+    detail: string,
+}
+
+component MenuItem inherits Rectangle {
+    in property <string> text;
+    callback clicked;
+
+    height: 48px;
+    border-radius: 8px;
+    background: touch.pressed ? Theme.pressed : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    Text {
+        x: 16px;
+        width: parent.width - 32px;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        font-size: 16px;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+export component MainWindow inherits Window {
+    title: "ProDOCS";
+    background: Theme.background;
+    default-font-size: 16px;
+
+    // Márgenes de las barras del sistema y del teclado. Son propiedades aparte para que los
+    // tests puedan simularlos.
+    in property <length> inset-top: self.safe-area-insets.top;
+    in property <length> inset-bottom: max(self.safe-area-insets.bottom, self.virtual-keyboard-size.height);
+    in property <length> inset-left: self.safe-area-insets.left;
+    in property <length> inset-right: self.safe-area-insets.right;
+
+    in property <string> version;
+    pure callback empty-message(string) -> EmptyMessage;
+
+    property <string> query;
+    property <bool> menu-open;
+    property <bool> about-open;
+
+    // Recibe el botón Atrás de Android. Si no lo usa, el sistema cierra la app.
+    keys := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if (event.text == Key.Back) {
+                if (root.menu-open) {
+                    root.menu-open = false;
+                    return accept;
+                }
+                if (root.about-open) {
+                    root.about-open = false;
+                    return accept;
+                }
+            }
+            return reject;
+        }
+
+        VerticalLayout {
+            padding-top: root.inset-top;
+            padding-bottom: root.inset-bottom;
+            padding-left: root.inset-left;
+            padding-right: root.inset-right;
+
+            if !root.about-open: VerticalLayout {
+                TopBar {
+                    title: "ProDOCS";
+                    IconButton {
+                        label: "Menú";
+                        icon: Icons.more;
+                        filled: true;
+                        clicked => {
+                            keys.focus(); // cierra el teclado
+                            root.menu-open = true;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 4px;
+                    SearchBox {
+                        text <=> root.query;
+                    }
+                }
+
+                Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+
+                    VerticalLayout {
+                        alignment: center;
+                        padding: 32px;
+                        spacing: 12px;
+
+                        HorizontalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 88px;
+                                height: 88px;
+                                border-radius: 44px;
+                                background: Theme.field;
+
+                                Path {
+                                    width: 40px;
+                                    height: 40px;
+                                    viewbox-width: 24;
+                                    viewbox-height: 24;
+                                    commands: Icons.document;
+                                    stroke: Theme.accent;
+                                    stroke-width: 2px;
+                                }
+                            }
+                        }
+
+                        Text {
+                            text: root.empty-message(root.query).title;
+                            color: Theme.text;
+                            font-size: 20px;
+                            font-weight: 600;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+
+                        Text {
+                            text: root.empty-message(root.query).detail;
+                            color: Theme.muted;
+                            font-size: 15px;
+                            horizontal-alignment: center;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            if root.about-open: VerticalLayout {
+                TopBar {
+                    title: "Acerca de";
+                    back: true;
+                    back-clicked => { root.about-open = false; }
+                }
+
+                VerticalLayout {
+                    alignment: start;
+                    padding: 24px;
+                    spacing: 12px;
+
+                    Text {
+                        text: "ProDOCS";
+                        color: Theme.text;
+                        font-size: 28px;
+                        font-weight: 700;
+                    }
+
+                    Text {
+                        text: "Versión " + root.version;
+                        color: Theme.muted;
+                    }
+
+                    Text {
+                        text: "Tus archivos no salen de tu dispositivo: sin cuenta, sin anuncios y sin rastreo.";
+                        color: Theme.text;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: "La interfaz está hecha con Slint.";
+                        color: Theme.muted;
+                        wrap: word-wrap;
+                    }
+
+                    // Atribución que exige la licencia royalty-free de Slint.
+                    HorizontalLayout {
+                        alignment: start;
+                        AboutSlint {
+                            width: 220px;
+                            height: 100px;
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.menu-open: TouchArea {
+            clicked => { root.menu-open = false; }
+        }
+
+        if root.menu-open: Rectangle {
+            x: parent.width - self.width - root.inset-right - 8px;
+            y: root.inset-top + 52px;
+            width: 240px;
+            height: 64px;
+            border-radius: 12px;
+            background: Theme.surface;
+            drop-shadow-blur: 16px;
+            drop-shadow-color: #00000055;
+
+            MenuItem {
+                x: 8px;
+                y: 8px;
+                width: parent.width - 16px;
+                text: "Acerca de ProDOCS";
+                clicked => {
+                    root.menu-open = false;
+                    root.about-open = true;
+                }
+            }
+        }
+    }
+}

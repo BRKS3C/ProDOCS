@@ -1,0 +1,14 @@
+import { Palette } from "std-widgets.slint";
+
+/// Colores de la app. Siguen el tema claro u oscuro del sistema.
+export global Theme {
+    in property <bool> dark: Palette.color-scheme == ColorScheme.dark;
+
+    out property <brush> background: self.dark ? #101216 : #f6f7fb;
+    out property <brush> surface: self.dark ? #1c1f27 : #ffffff;
+    out property <brush> field: self.dark ? #23262f : #e8eaf2;
+    out property <brush> text: self.dark ? #eceef4 : #171a21;
+    out property <brush> muted: self.dark ? #a3aabb : #555b6c;
+    out property <brush> accent: self.dark ? #a5b4ff : #3451d1;
+    out property <brush> pressed: self.dark ? #ffffff24 : #00000014;
+}

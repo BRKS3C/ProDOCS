@@ -1,0 +1,96 @@
+import { IconButton, Icons } from "widgets.slint";
+import { Theme } from "theme.slint";
+
+/// Caja de búsqueda: toda la caja abre el teclado, no solo el texto.
+export component SearchBox inherits Rectangle {
+    in-out property <string> text <=> input.text;
+
+    height: 52px;
+    border-radius: 26px;
+    background: Theme.field;
+
+    TouchArea {
+        clicked => { input.focus(); }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 2px;
+        spacing: 12px;
+
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 22px;
+                height: 22px;
+                viewbox-width: 24;
+                viewbox-height: 24;
+                commands: Icons.search;
+                stroke: Theme.muted;
+                stroke-width: 2px;
+            }
+        }
+
+        // El texto largo se desplaza para que el cursor quede a la vista.
+        viewport := Rectangle {
+            horizontal-stretch: 1;
+            clip: true;
+
+            input := TextInput {
+                property <length> offset;
+
+                x: min(0px, max(viewport.width - self.width - self.text-cursor-width, self.offset));
+                width: max(viewport.width - self.text-cursor-width, self.preferred-width);
+                height: 100%;
+                single-line: true;
+                vertical-alignment: center;
+                font-size: 17px;
+                color: Theme.text;
+                selection-background-color: Theme.accent;
+                selection-foreground-color: Theme.background;
+                // Sin sugerencias ni autocorrección: cada letra llega al momento a la búsqueda.
+                input-type: InputType.search;
+                input-method-hints: {
+                    capitalization: CapitalizationMode.none,
+                    auto-correct: false,
+                    auto-complete: false,
+                };
+                accessible-role: text-input;
+                accessible-label: "Buscar";
+                accessible-value: self.text;
+                accessible-action-set-value(value) => { self.text = value; }
+                accepted => { self.clear-focus(); }
+
+                cursor-position-changed(position) => {
+                    if (position.x + self.offset < 0) {
+                        self.offset = -position.x;
+                    } else if (position.x + self.offset > viewport.width - self.text-cursor-width) {
+                        self.offset = viewport.width - position.x - self.text-cursor-width;
+                    }
+                }
+            }
+
+            if input.text == "": Text {
+                height: 100%;
+                width: 100%;
+                text: "Buscar";
+                color: Theme.muted;
+                font-size: 17px;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+
+        if input.text != "": VerticalLayout {
+            alignment: center;
+            IconButton {
+                label: "Borrar búsqueda";
+                icon: Icons.close;
+                clicked => {
+                    input.text = "";
+                    input.focus();
+                }
+            }
+        }
+    }
+}

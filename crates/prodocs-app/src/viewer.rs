@@ -13,7 +13,7 @@ use prodocs_core::save::replace_content;
 use prodocs_core::view::{Snapshot, View};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker};
 
-use crate::{MainWindow, OpenedData, ViewerData, ViewerRow};
+use crate::{BookData, MainWindow, OpenedData, ViewerData, ViewerRow, book};
 
 /// Menos caracteres de ancho que esto es que la ventana todavía no sabe lo que mide.
 const NARROWEST: i32 = 20;
@@ -124,11 +124,16 @@ impl SaveJob {
 }
 
 pub fn save_job(ui: &MainWindow) -> Option<SaveJob> {
-    let shown = shown(&ui.global::<ViewerData>())?;
-    let view = shown.view.borrow();
+    let (snapshot, old) = if ui.global::<BookData>().get_open() {
+        book::to_save(ui)?
+    } else {
+        let shown = shown(&ui.global::<ViewerData>())?;
+        let view = shown.view.borrow();
+        (view.snapshot(), view.saved_bytes())
+    };
     Some(SaveJob {
-        snapshot: view.snapshot(),
-        old: view.saved_bytes(),
+        snapshot,
+        old,
         request: ui.global::<OpenedData>().get_request(),
     })
 }
@@ -140,16 +145,20 @@ pub fn saved(ui: &MainWindow, job: SaveJob, result: io::Result<()>) {
     }
     let data = ui.global::<ViewerData>();
     data.set_saving(false);
-    let Some(shown) = shown(&data) else { return };
-    match result {
-        Ok(()) => shown.view.borrow_mut().mark_saved(&job.snapshot),
-        Err(error) => {
-            let failure = format!("{} Tus cambios siguen aquí.", save_failure_text(&error));
-            data.set_failure(failure.into());
-            data.set_dialog("failed".into());
-        }
+    if let Err(error) = &result {
+        let failure = format!("{} Tus cambios siguen aquí.", save_failure_text(error));
+        data.set_failure(failure.into());
+        data.set_dialog("failed".into());
     }
-    show_state(&data, &shown.view.borrow());
+    let written = result.is_ok().then_some(&job.snapshot);
+    if ui.global::<BookData>().get_open() {
+        book::saved(ui, written);
+    } else if let Some(shown) = shown(&data) {
+        if let Some(snapshot) = written {
+            shown.view.borrow_mut().mark_saved(snapshot);
+        }
+        show_state(&data, &shown.view.borrow());
+    }
 }
 
 /// Lo que dice la pantalla sobre el archivo.
@@ -197,9 +206,11 @@ fn connect_editor(ui: &MainWindow) {
     });
     let (weak, fragment) = (ui.as_weak(), open.clone());
     data.on_apply(move || {
-        if let Some(ui) = weak.upgrade()
-            && let Some(fragment) = fragment.borrow().as_ref()
-        {
+        let Some(ui) = weak.upgrade() else { return };
+        // El editor es el mismo para una línea de texto y para una celda.
+        if ui.global::<BookData>().get_open() {
+            book::apply(&ui);
+        } else if let Some(fragment) = fragment.borrow().as_ref() {
             let data = ui.global::<ViewerData>();
             let text = data.get_editor_text();
             change(&data, fragment, |view| view.replace(fragment, &text));
@@ -241,6 +252,8 @@ fn open_editor(data: &ViewerData, fragment: &Fragment) {
     let part = if fragment.whole { "" } else { " (un trozo)" };
     data.set_editor_title(format!("Línea {}{part}", fragment.line).into());
     data.set_editor_text(fragment.text.as_str().into());
+    data.set_editor_label("Texto de la línea".into());
+    data.set_editor_multiline(true);
     data.set_editor_whole(fragment.whole);
     data.set_editor_error("".into());
     data.set_editing(true);

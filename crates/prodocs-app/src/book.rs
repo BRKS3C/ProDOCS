@@ -1,16 +1,20 @@
-//! Une la vista de un libro con la de `prodocs-core`: la hoja que se ve, sus celdas y las
-//! pestañas.
+//! Une la vista de un libro con la de `prodocs-core`: la hoja que se ve, sus celdas, las
+//! pestañas, la búsqueda y la edición.
 
 use std::any::Any;
 use std::cell::RefCell;
 use std::ops::Range;
 use std::time::{Duration, Instant};
 
-use prodocs_core::book::{Book, Found, Grid, SheetIndex, Shown};
+use prodocs_core::book::{Book, Found, Grid, SheetIndex, Shown, Target};
+use prodocs_core::document::Bytes;
+use prodocs_core::view::Snapshot;
 use prodocs_core::xlsx::{Align, Color};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker, SharedString, VecModel};
 
-use crate::{BookCellData, BookColumn, BookData, BookMerge, FoundSheet, MainWindow, Span};
+use crate::{
+    BookCellData, BookColumn, BookData, BookMerge, FoundSheet, MainWindow, Span, ViewerData,
+};
 
 /// El libro abierto y la hoja que se ve.
 struct Open {
@@ -21,8 +25,11 @@ struct Open {
     places: Vec<(f32, f32)>,
     /// Cada hoja preparada para buscar. Se hace con la primera búsqueda: abrir no lo paga.
     index: Vec<SheetIndex>,
-    /// Lo encontrado en cada hoja mientras se busca.
+    /// Lo encontrado en cada hoja mientras se busca, y qué se busca.
     found: Option<Vec<Found>>,
+    query: String,
+    /// La celda que está en el editor.
+    target: Option<Target>,
 }
 
 /// Las pestañas: los nombres de las hojas. Con ellas va el libro, que se suelta al vaciarlas.
@@ -138,6 +145,15 @@ pub fn connect(ui: &MainWindow) {
             search(&ui, &query);
         }
     });
+
+    let weak = ui.as_weak();
+    data.on_edit(move |row, x| {
+        if let Some(ui) = weak.upgrade()
+            && let Ok(row) = usize::try_from(row)
+        {
+            edit(&ui, row, x);
+        }
+    });
 }
 
 /// Pone el libro en pantalla, por su primera hoja.
@@ -151,10 +167,12 @@ pub fn show(ui: &MainWindow, book: Book) {
         book,
         index: Vec::new(),
         found: None,
+        query: String::new(),
+        target: None,
     });
     data.set_tabs(ModelRc::new(Tabs { names, open }));
     data.set_zoom(1.0);
-    present(ui);
+    present(ui, None);
     data.set_open(true);
 }
 
@@ -205,7 +223,7 @@ fn select(ui: &MainWindow, tab: usize) {
         true
     });
     if changed == Some(true) {
-        present(ui);
+        present(ui, None);
     }
 }
 
@@ -216,17 +234,10 @@ fn search(ui: &MainWindow, query: &str) {
     let place = place(&data);
     let changed = shown(&data, |tabs| {
         let mut open = tabs.open.borrow_mut();
-        if open.index.is_empty() {
-            let started = Instant::now();
-            open.index = (0..open.places.len())
-                .map(|tab| open.book.index(tab))
-                .collect();
-            log::info!("índice de búsqueda en {:.2} ms", millis(started.elapsed()));
-        }
         // Lo buscado no va al registro: puede ser el nombre de una persona.
         let started = Instant::now();
-        let found: Option<Vec<Found>> =
-            open.index.iter().map(|index| index.search(query)).collect();
+        open.query = query.to_owned();
+        let found = find(&mut open);
         match &found {
             Some(_) => {
                 if open.found.is_none() {
@@ -247,12 +258,150 @@ fn search(ui: &MainWindow, query: &str) {
         true
     });
     if changed == Some(true) {
-        present(ui);
+        present(ui, None);
     }
 }
 
-/// Pasa a la interfaz las medidas de la hoja que toca, y dónde se dejó.
-fn present(ui: &MainWindow) {
+/// Lo que hay en cada hoja de lo que se busca; `None` si no se busca nada.
+fn find(open: &mut Open) -> Option<Vec<Found>> {
+    if open.index.is_empty() {
+        let started = Instant::now();
+        open.index = (0..open.places.len())
+            .map(|tab| open.book.index(tab))
+            .collect();
+        log::info!("índice de búsqueda en {:.2} ms", millis(started.elapsed()));
+    }
+    open.index
+        .iter()
+        .map(|index| index.search(&open.query))
+        .collect()
+}
+
+/// Se ha tocado una celda: se abre su editor o se dice por qué no se puede cambiar.
+fn edit(ui: &MainWindow, row: usize, x: f32) {
+    let data = ui.global::<BookData>();
+    let target = shown(&data, |tabs| {
+        let mut open = tabs.open.borrow_mut();
+        let column = open.grid.column_at(x)?;
+        let target = open.book.target(&open.grid, row, column)?;
+        open.target = target.as_ref().ok().cloned();
+        Some(target)
+    })
+    .flatten();
+    let viewer = ui.global::<ViewerData>();
+    match target {
+        None => {}
+        Some(Err(why)) => {
+            viewer.set_failure(why.to_string().into());
+            viewer.set_dialog("locked".into());
+        }
+        Some(Ok(target)) => {
+            viewer.set_editor_title(format!("Celda {}", target.name).into());
+            viewer.set_editor_label("Valor de la celda".into());
+            // Intro acepta, salvo que la celda ya tenga varias líneas.
+            viewer.set_editor_multiline(target.text.contains('\n'));
+            viewer.set_editor_text(target.text.into());
+            viewer.set_editor_whole(false);
+            viewer.set_editor_error("".into());
+            viewer.set_editing(true);
+        }
+    }
+}
+
+/// Pone en la celda lo escrito en el editor; si no se puede, el editor se queda y dice por qué.
+pub fn apply(ui: &MainWindow) {
+    let viewer = ui.global::<ViewerData>();
+    let typed = viewer.get_editor_text();
+    let data = ui.global::<BookData>();
+    let place = place(&data);
+    let started = Instant::now();
+    let result = shown(&data, |tabs| {
+        let mut open = tabs.open.borrow_mut();
+        let Some(target) = open.target.clone() else {
+            return Ok(false);
+        };
+        let changed = open.book.change(&target, &typed)?;
+        if changed {
+            // Lo buscado se vuelve a buscar en lo que hay ahora.
+            open.index = Vec::new();
+            if open.found.is_some() {
+                open.found = find(&mut open);
+            }
+            open.grid = current_grid(&open);
+        }
+        Ok::<bool, prodocs_core::xlsx::EditError>(changed)
+    });
+    match result {
+        Some(Err(error)) => {
+            log::warn!("no se puede hacer el cambio");
+            viewer.set_editor_error(error.to_string().into());
+        }
+        Some(Ok(true)) => {
+            viewer.set_editing(false);
+            // La hoja se queda donde estaba.
+            present(ui, Some(place));
+            show_state(ui);
+            log::info!("cambio en el libro en {:.2} ms", millis(started.elapsed()));
+        }
+        _ => viewer.set_editing(false),
+    }
+}
+
+/// Lo que hay que escribir para guardar y lo que hay ahora en el archivo.
+pub fn to_save(ui: &MainWindow) -> Option<(Snapshot, Bytes)> {
+    shown(&ui.global::<BookData>(), |tabs| {
+        let open = tabs.open.borrow();
+        let book = &open.book;
+        if !book.is_editable() || !book.has_changes() {
+            return None;
+        }
+        Some((book.snapshot()?, book.saved_bytes()?))
+    })
+    .flatten()
+}
+
+/// Ha terminado un guardado: `written` es lo que se ha escrito, si se ha podido.
+pub fn saved(ui: &MainWindow, written: Option<&Snapshot>) {
+    if let Some(snapshot) = written {
+        shown(&ui.global::<BookData>(), |tabs| {
+            tabs.open.borrow_mut().book.mark_saved(snapshot);
+        });
+    }
+    show_state(ui);
+}
+
+/// Lo que dice la pantalla sobre el archivo: si falta guardar y lo que no está al día.
+fn show_state(ui: &MainWindow) {
+    let data = ui.global::<BookData>();
+    let state = shown(&data, |tabs| {
+        let open = tabs.open.borrow();
+        (
+            describe(&open),
+            open.book.has_changes(),
+            open.book.warning(),
+        )
+    });
+    if let Some((description, unsaved, warning)) = state {
+        data.set_description(description.into());
+        let viewer = ui.global::<ViewerData>();
+        viewer.set_unsaved(unsaved);
+        viewer.set_notice(warning.unwrap_or_default().into());
+    }
+}
+
+/// Qué se está viendo, en una línea.
+fn describe(open: &Open) -> String {
+    match &open.found {
+        Some(found) => {
+            let matches: Vec<usize> = found.iter().map(Found::matches).collect();
+            open.book.search_summary(&matches)
+        }
+        None => open.book.description(),
+    }
+}
+
+/// Pasa a la interfaz las medidas de la hoja que toca, y dónde se dejó o, si se da, `at`.
+fn present(ui: &MainWindow, at: Option<(f32, f32)>) {
     let data = ui.global::<BookData>();
     let measures = shown(&data, |tabs| {
         let open = tabs.open.borrow();
@@ -272,14 +421,12 @@ fn present(ui: &MainWindow) {
                 name: name.clone(),
             })
             .collect();
-        let (description, place) = match &open.found {
+        let description = describe(&open);
+        let place = at.unwrap_or_else(|| match &open.found {
             // Los resultados empiezan arriba.
-            Some(_) => (open.book.search_summary(&matches), (0.0, 0.0)),
-            None => (
-                open.book.description(),
-                open.places.get(open.tab).copied().unwrap_or_default(),
-            ),
-        };
+            Some(_) => (0.0, 0.0),
+            None => open.places.get(open.tab).copied().unwrap_or_default(),
+        });
         (
             open.tab,
             (grid.rows(), grid.columns()),

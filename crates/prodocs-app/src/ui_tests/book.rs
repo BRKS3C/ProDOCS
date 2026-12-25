@@ -13,6 +13,7 @@ use zip::write::SimpleFileOptions;
 use super::*;
 use crate::BookData;
 
+mod edit;
 mod zoom;
 
 const ROSTER: &[u8] =

@@ -24,11 +24,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Fallo que has encontrado, sin arreglar** (2026-12-25): no puedes editar documentos `.xlsx`
   porque da error, y seguramente otros tipos tampoco. Falta saber el mensaje y cómo abres el
   archivo. Las pruebas con archivos inventados pasan. Está en el prompt 14b.
-- **Pendiente: la app se te ve lenta, como a 60 fps** (2026-12-25, sin cambiar nada todavía).
-  Medido en el nubia con la hoja de Excel inventada: al lanzar y al arrastrar pinta a 120 Hz
-  (822 de 839 y 365 de 383 fotogramas a 8 ms), con la pantalla a 120 Hz. No se ha reproducido.
-  Falta saber en qué pantalla y con qué archivo lo notas; medir con uno grande, el visor de texto
-  y con los dedos de verdad.
+- **Pendiente: los fps bajan al alejar la hoja** (lo has visto el 2026-12-25; la app se ve lenta,
+  como a 60 fps). Al 100 % pinta a 120 Hz en el nubia (822 de 839 fotogramas a 8 ms al lanzar y
+  365 de 383 al arrastrar); alejada no se ha medido. Está en el prompt 14c.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
 - **Siguiente paso**: `prompts/14b-editar-da-error.md`. El índice está en

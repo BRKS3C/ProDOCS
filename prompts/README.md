@@ -17,6 +17,7 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 | # | Prompt | Estado |
 | --- | --- | --- |
 | 14b | [Arreglar: editar un XLSX da error](14b-editar-da-error.md) | pendiente |
+| 14c | [Arreglar: los fotogramas bajan al alejar la hoja](14c-fps-al-alejar.md) | pendiente |
 | 15 | [Ver CSV y TSV como tabla, con búsqueda con enfoque](15-csv-ver.md) | pendiente |
 | 16 | [Editar una celda de CSV y guardar](16-csv-editar.md) | pendiente |
 | 17 | [Ver PDF](17-pdf-ver.md) | pendiente |

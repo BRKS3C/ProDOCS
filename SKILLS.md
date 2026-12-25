@@ -265,7 +265,7 @@ Plantilla para cada receta nueva:
 - **Ojo**:
   - `dumpsys gfxinfo` no ve lo que pinta una app nativa. Los fotogramas salen de
     `dumpsys SurfaceFlinger --timestats -clear -enable`, `-dump` y `-disable`: en la capa de la
-    app, el histograma `present2present` (8 ms = 120 Hz sin saltos).
+    app, el histograma `present2present` (8 ms = 120 Hz sin saltos). No fiarse de `averageFPS`: cuenta también las pausas entre gestos.
 - **Comprobado**: 2026-12-25.
 
 ### Empaquetar un APK sin Gradle

@@ -244,6 +244,8 @@ Plantilla para cada receta nueva:
   - Es un móvil personal: no borrar su logcat, guardar solo las líneas de la app y capturar
     solo con la app en primer plano.
   - No apagar la pantalla desde una prueba: se bloquea y no se puede seguir.
+  - Una captura puede recoger una notificación que salga encima de la app: recortar y guardar
+    solo la parte que se quiere comprobar.
 - **Comprobado**: 2026-12-25.
 
 ### Medir arranque, memoria y fluidez
@@ -287,6 +289,37 @@ Plantilla para cada receta nueva:
   - Un `panic` sale en logcat como `RustStdoutStderr` y en el *tombstone* (`Abort message`).
 - **Comprobado**: 2026-12-25. Inicio, giro, pantalla apagada, modo oscuro, toques, Atrás y
   actividad recreada; 0 ticks de CPU en reposo.
+
+### Recibir el resultado de otra pantalla (selector de archivos, permisos…)
+- **Cuándo**: hace falta `startActivityForResult` o `onNewIntent` en una `NativeActivity`.
+- **Lo que no se puede**: sin una clase Java no hay forma. El resultado solo llega sobrescribiendo
+  `onActivityResult` de `Activity` o de `Fragment`; en `android.jar` (API 37) la única interfaz
+  parecida, `PreferenceManager.OnActivityResultListener`, se registra con una API oculta.
+- **Probado con un prototipo** (2026-12-25, emulador API 37):
+  - Subclase de `NativeActivity` en el manifiesto, cuyo `onActivityResult` solo hace
+    `setIntent(data)`; Rust lee `getIntent()` en `Resume`. Funciona, **también si Android mata el
+    proceso con el selector abierto** (`adb shell am kill <paquete>`).
+  - `Fragment` cargado con `InMemoryDexClassLoader` (lo que hacen las librerías de selector):
+    funciona en el caso normal, pero al matar el proceso la app se cierra con
+    `ClassNotFoundException`.
+  - `robius-file-picker` 0.3.1 además toma la actividad de `ndk-context`, donde
+    `android-activity` 0.6 guarda la `Application`.
+
+### «Abrir con» desde Rust (JNI)
+- **Cómo**: `crates/prodocs-app/src/android.rs`. `intent-filter` de `VIEW` para `content://` y
+  `*/*`; `getIntent().getDataString()`, nombre con `ContentResolver.query`
+  (`_display_name`) y bytes con `openFileDescriptor(uri, "r").detachFd()` como `File`.
+- **Ojo**:
+  - Se usa la `jni` 0.22 (la de Slint). El puntero de la actividad de `android-activity` se
+    convierte con `env.as_cast_raw`; `run_on_java_main_thread` ejecuta en el hilo de Java.
+  - Una excepción de Java queda pendiente: hay que limpiarla (`exception_clear`) antes de seguir.
+  - `android_main` se llama una vez por actividad, también con dos vivas a la vez; Slint manda
+    los avisos de Java (teclado, barras) a la última creada: se cierra la anterior.
+  - Probarlo sin otra app: `tests\android\open-with.ps1 -Serial <serie>`.
+  - `am start`: `-f` **sustituye** los indicadores y borra `--grant-read-uri-permission`; y no
+    deja conceder permiso sobre una dirección que no existe.
+  - PowerShell 5.1 se come las comillas internas de un argumento para `adb shell`: escaparlas
+    como `\`"`. Un guion de prueba debe contar lo que ha comprobado y fallar si no es todo.
 
 ## Slint en Android
 

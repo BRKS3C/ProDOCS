@@ -151,7 +151,16 @@ comparar antes con otros frameworks.
    `AndroidManifest.xml`, que es configuración y no código.
    **Riesgo** (2026-12-25): una `NativeActivity` no recibe `onActivityResult`
    (`ANativeActivityCallbacks` del NDK no lo tiene), así que el selector no puede devolver el
-   archivo sin algo de código Java o sin otra vía. Se investiga en `prompts/05-abrir-archivos.md`.
+   archivo sin algo de código Java o sin otra vía.
+   **Investigado** (2026-12-25): no hay vía sin Java. «Abrir con» ya está hecho desde Rust.
+   Para el selector, **falta que el usuario elija**:
+   - **A** (recomendada): subclase propia de `NativeActivity`, de unas 10 líneas. Excepción a
+     "Todo en Rust". Probada: recibe el resultado aunque Android mate el proceso.
+   - **B**: sin selector por ahora; solo «Abrir con». Sin Java.
+   - **C**: explorador propio en Rust con el permiso de acceso a todos los archivos. No es el
+     selector del sistema ni llega a proveedores como Drive.
+   - Descartadas las librerías de selector: también llevan Java y usan un `Fragment` cargado
+     desde memoria, que cierra la app si Android mata el proceso.
 2. **Versión mínima de Android (`minSdk`) y arquitecturas**: `arm64-v8a` para los móviles
    reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos? Por ahora
    `minSdk` 26 (provisional): Slint carga su ayudante Java con `InMemoryDexClassLoader`, que

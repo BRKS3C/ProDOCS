@@ -8,7 +8,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Fase**: 2 terminada; sigue la 3 (núcleo). El framework de interfaz es **Slint**.
 - **Último hito**: la búsqueda con enfoque sobre la rejilla (10.000 × 30) está en `main`; en el
   móvil filtra en 1,6 ms de media.
-- **Pendiente del usuario**: nada.
+- **En curso**: prompt 05, en la rama `feat/abrir-archivos` (sin fusionar). «Abrir con» está
+  hecho y probado.
+- **Pendiente del usuario**: decidir el selector de archivos (A: clase Java propia, B: sin
+  selector por ahora, C: explorador propio; `PLANS.md`, "Decisiones abiertas"). Si el móvil
+  conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
 - **Siguiente paso**: `prompts/05-abrir-archivos.md`. El índice completo está en
   `prompts/README.md`.
 
@@ -42,6 +46,23 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 05 (parte 1): «Abrir con»; selector pendiente de decisión
+
+- **Hecho** (rama `feat/abrir-archivos`):
+  - `prodocs-core`: documento abierto con su nombre y sus bytes; lo que pasa de 16 MiB va a
+    una copia privada mapeada (`document.rs`; dependencias nuevas, `memmap2` y `tempfile`).
+  - App: «Abrir con» para `content://` por JNI (`android.rs`), leyendo en otro hilo, y pantalla
+    con nombre y tamaño. Solo queda una actividad viva: al llegar otro archivo se cierra la
+    anterior (**al editar habrá que guardar antes los cambios**).
+  - `tests/android/open-with.ps1`.
+  - Selector: probado con un prototipo desechable que sin una clase Java no se recibe el
+    resultado (`SKILLS.md`, "Recibir el resultado de otra pantalla").
+- **Tests**: `fmt`, `clippy` (PC y Android) y 80 tests en verde. Móvil, en `release`: 5 archivos
+  (uno de 300 MB, leído en 175 ms) con su tamaño exacto; sumas de bytes iguales a las del PC en
+  una compilación de prueba; teclado y Atrás bien. Emulador: «Abrir con» desde la app de
+  archivos. Falta el informe en `tests/reports/`, que se escribe al fusionar.
+- **Siguiente paso**: la decisión del selector, hacerlo, informe, fusionar y borrar el prompt.
 
 ### 2026-12-25 — Prompt 04: búsqueda con enfoque sobre la rejilla
 

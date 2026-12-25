@@ -11,7 +11,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | # | Requisito | Prioridad | Estado |
 | --- | --- | --- | --- |
 | R1 | **Todo en Rust**, interfaz incluida, para que sea muy rápida y consuma pocos recursos (nativa, sin WebView ni JavaScript) | P0 | Decidido (2026-12-18) |
-| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Especificado |
+| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona por filas en la hoja de ejemplo (2026-12-25); bloques combinados y XLSX, en la fase 4 |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 
@@ -191,9 +191,9 @@ comparar antes con otros frameworks.
 - [x] **Fase 0. Preparación**: documentación, estructura de tests y repositorio privado.
 - [~] **Fase 1. Requisitos y arquitectura**: requisitos R1–R4 recogidos y framework elegido
       (Slint); quedan las decisiones abiertas.
-- [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
-      y esqueleto de la app con Slint y rejilla grande, probados en Android. Pendiente: la
-      búsqueda sobre la rejilla (`prompts/04`).
+- [x] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
+      y esqueleto de la app con Slint, rejilla grande y búsqueda con enfoque por filas, probados
+      en Android.
 - [ ] **Fase 3. Núcleo**: detección del tipo de archivo, apertura desde "Abrir con" y el
       selector del sistema, visor de texto y hexadecimal ("nada deja de abrirse") y guardado
       fiel con tests de ida y vuelta.

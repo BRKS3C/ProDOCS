@@ -1,13 +1,15 @@
 <#
 Mide la hoja de ejemplo en el movil o en el emulador, ya con el APK instalado: arranque en frio,
-memoria (en el inicio y con la hoja abierta) y fotogramas mientras se desplaza.
+memoria (en el inicio y con la hoja abierta), fotogramas mientras se desplaza y, con -Search,
+el tiempo de filtrado mientras se escribe.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tests\android\measure-sheet.ps1 `
-      -Serial <adb serial> -Menu x,y -Item x,y [-Runs 3] [-OutDir <carpeta>]
+      -Serial <adb serial> -Menu x,y -Item x,y [-Search x,y] [-Runs 3] [-OutDir <carpeta>]
 
--Menu es el centro del boton del menu y -Item el de "Hoja de ejemplo", en pixeles (se sacan de
-una captura). Los fotogramas salen de "dumpsys SurfaceFlinger --timestats", que ve lo que la
+-Menu es el centro del boton del menu, -Item el de "Hoja de ejemplo" y -Search el de la caja de
+busqueda de la hoja, en pixeles (se sacan de una captura). Los fotogramas salen de
+"dumpsys SurfaceFlinger --timestats", que ve lo que la
 app pinta aunque no use las vistas de Android. El movil es personal: solo toca la app, y se
 detiene si deja de estar en primer plano.
 #>
@@ -17,6 +19,7 @@ param(
     # Como texto: con "powershell -File", "1032,183" llega entero y como numero seria 1032183.
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+,\d+$')][string]$Menu,
     [Parameter(Mandatory = $true)][ValidatePattern('^\d+,\d+$')][string]$Item,
+    [ValidatePattern('^\d+,\d+$')][string]$Search,
     [int]$Runs = 3,
     # Veces que se repite la tanda de gestos (para ver si la memoria deja de crecer).
     [int]$Rounds = 1,
@@ -106,7 +109,7 @@ foreach ($run in 1..$Runs) {
     Invoke-Shell rm /sdcard/prodocs-screen.png | Out-Null
     $pssAfter = Get-TotalPss
 
-    $results += [pscustomobject]@{
+    $result = [ordered]@{
         Repeticion     = $run
         ArranqueMs     = $totalTime
         CargaHojaMs    = $loadMs
@@ -114,6 +117,28 @@ foreach ($run in 1..$Runs) {
         PssHojaKB      = $pssSheet
         PssTrasGestoKB = $pssAfter
     }
+    if ($Search) {
+        $searchX, $searchY = $Search -split ','
+        $since = "$(Invoke-Shell date +%s)".Trim() + '.000'
+        Invoke-Shell input tap $searchX $searchY | Out-Null
+        Start-Sleep -Seconds 2
+        Assert-Foreground
+        # Diez letras: diez filtrados (%s es el espacio de "input text").
+        Invoke-Shell input text 'lucia%spena' | Out-Null
+        Start-Sleep -Seconds 2
+        $log = & $adb -s $Serial logcat -d -T $since -s 'ProDOCS:*'
+        # Sin tildes en los patrones: PowerShell 5.1 leeria mal este archivo.
+        $index = $log | Select-String -Pattern 'ndice de b.*squeda en ([\d.]+) ms' | Select-Object -First 1
+        $filters = @($log | Select-String -Pattern 'filtro: .* en ([\d.]+) ms' |
+                ForEach-Object { [double]$_.Matches[0].Groups[1].Value })
+        if (-not $index -or -not $filters) { throw 'no se ha filtrado: revisa -Search' }
+        $result.IndiceMs = [double]$index.Matches[0].Groups[1].Value
+        $result.Filtrados = $filters.Count
+        $result.FiltroMedioMs = [math]::Round(($filters | Measure-Object -Average).Average, 2)
+        $result.FiltroMaxMs = ($filters | Measure-Object -Maximum).Maximum
+        $result.PssBuscandoKB = Get-TotalPss
+    }
+    $results += [pscustomobject]$result
     Write-Output "Repeticion $run hecha"
 }
 }

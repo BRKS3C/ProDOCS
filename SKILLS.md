@@ -248,8 +248,9 @@ Plantilla para cada receta nueva:
 
 ### Medir arranque, memoria y fluidez
 - **Cómo**: con el APK ya instalado,
-  `tests\android\measure-sheet.ps1 -Serial <serie> -Menu x,y -Item x,y [-Rounds N]` (en el
-  nubia: `-Menu 1032,183 -Item 617,351`).
+  `tests\android\measure-sheet.ps1 -Serial <serie> -Menu x,y -Item x,y [-Search x,y]
+  [-Rounds N]` (en el nubia: `-Menu 1032,183 -Item 617,351 -Search 558,356`). `-Search` añade el
+  tiempo de filtrado mientras escribe.
 - **Ojo**:
   - `dumpsys gfxinfo` no ve lo que pinta una app nativa. Los fotogramas salen de
     `dumpsys SurfaceFlinger --timestats -clear -enable`, `-dump` y `-disable`: en la capa de la
@@ -359,6 +360,32 @@ Plantilla para cada receta nueva:
     quedan fuera de la vista: quitar repetidos y contar instancias de verdad con un *callback*
     espía.
 - **Comprobado**: 2026-12-25 (10.000 × 30 en el móvil).
+
+### Buscar mientras se escribe
+- **Cuándo**: algo tiene que reaccionar al texto de una caja.
+- **Cómo**: un `changed` sobre la propiedad unida a la caja (`changed sheet-query => { … }`),
+  que salta con teclas, teclado de Android, botón de borrar o código. La posición de un
+  `Flickable` se guarda y se repone desde fuera uniéndola a una propiedad global
+  (`content-y <=> SheetData.offset-y`).
+- **Ojo** (Slint 1.19.1):
+  - **No usar `edited`**: al borrar lo último que queda con el teclado de Android no se llama
+    (visto en `items/text.rs` de Slint).
+  - **Tras `clear-focus()` no llega ninguna tecla, tampoco Atrás**, y el sistema cierra la app:
+    al pulsar «buscar» en el teclado hay que dar el foco a un `FocusScope`.
+  - Los callbacks `pure` se recuerdan: si cambia lo que devuelven, tienen que leer una
+    propiedad que cambie (aquí, `row-map`, qué fila de la tabla es cada fila a la vista).
+  - Tests: los `changed` corren con `mock_elapsed_time`. `set_accessible_value` cambia el texto
+    sin pasar por las teclas.
+- **Comprobado**: 2026-12-25 (tests y móvil).
+
+### Manejar la app en el móvil desde `adb`
+- **Cómo** (Git Bash, con `MSYS_NO_PATHCONV=1`): antes de cada acción, comprobar que
+  `dumpsys activity activities` tiene `ResumedActivity` de `app.prodocs` (es un móvil
+  personal); `adb shell input tap|swipe|text`; captura con `adb exec-out screencap -p > x.png`.
+- **Ojo**: `input text` manda teclas sueltas y **no prueba el teclado de Android**. Para eso hay
+  que tocar las teclas en pantalla (en el nubia, a 1116 × 2480: `z` 225,2173 y borrar
+  1025,2173).
+- **Comprobado**: 2026-12-25.
 
 ### Escribir tildes en el móvil desde `adb`
 - `adb shell input text` no admite «ñ» ni tildes: hay que tocar las teclas del teclado en

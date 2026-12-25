@@ -1,15 +1,17 @@
 <#
 Prueba la vista de Excel en un emulador o en el movil, con la app ya instalada: abre el
-cuadrante sintetico con "Abrir con" y con el selector, lo recorre, cambia de hoja, abre un libro
-cortado y un ZIP que no es un libro, y mide lo que tarda y ocupa una hoja de 10.000 x 30.
+cuadrante sintetico con "Abrir con" y con el selector, lo recorre, cambia de hoja, busca a una
+persona, abre un libro cortado y un ZIP que no es un libro, y mide lo que tarda y ocupa una hoja
+de 10.000 x 30, y lo que tarda en filtrarla.
 Comprueba en logcat lo que ha leido; las capturas hay que mirarlas.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tests\android\view-xlsx.ps1 `
-      -Serial <serie> -Button x,y -Tab x,y [-OutDir <carpeta>]
+      -Serial <serie> -Button x,y -Tab x,y -Search x,y [-OutDir <carpeta>]
 
--Button son las coordenadas del boton "Abrir archivo" y -Tab, las de la segunda pestana del
-cuadrante (en el AVD ProDOCS_API37: 540,1610 y 378,2230).
+-Button son las coordenadas del boton "Abrir archivo", -Tab, las de la segunda pestana del
+cuadrante y -Search, las de la caja de busqueda (en el AVD ProDOCS_API37: 540,1610, 378,2230 y
+500,357).
 
 Deja en OutDir (por defecto tests\android\out\view-xlsx-<fecha-hora>) las capturas. El movil es
 personal: no se borra su logcat, solo se captura con la app en primer plano y lo que se sube se
@@ -22,6 +24,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Serial,
     [Parameter(Mandatory = $true)][string]$Button,
     [Parameter(Mandatory = $true)][string]$Tab,
+    [Parameter(Mandatory = $true)][string]$Search,
     [string]$OutDir
 )
 
@@ -39,6 +42,7 @@ $remoteDir = '/storage/emulated/0/Download/prodocs-pruebas'
 $xlsxType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 $buttonX, $buttonY = $Button -split ',' | ForEach-Object { [int]$_.Trim() }
 $tabX, $tabY = $Tab -split ',' | ForEach-Object { [int]$_.Trim() }
+$searchX, $searchY = $Search -split ',' | ForEach-Object { [int]$_.Trim() }
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
 
 if (-not $OutDir) { $OutDir = Join-Path $PSScriptRoot ('out\view-xlsx-' + (Get-Date -Format 'yyyyMMdd-HHmmss')) }
@@ -66,7 +70,7 @@ if (-not (Test-Path -LiteralPath $large)) { Write-Output 'FALLO: no se ha genera
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 7
+$expectedChecks = 9
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -139,6 +143,17 @@ function Get-Match($Lines, [string]$Pattern) {
     $line = $Lines -match $Pattern | Select-Object -First 1
     if ($line -match $Pattern) { return $Matches[1] }
     return '?'
+}
+
+# Toca la caja de busqueda, escribe y devuelve las lineas del registro. Cada letra filtra.
+function Search-For([string]$Text, [int]$Seconds = 30) {
+    $since = Get-Since
+    & $adb -s $Serial shell input tap $searchX $searchY
+    Start-Sleep -Seconds 2
+    & $adb -s $Serial shell input text $Text
+    $lines = Wait-Log $since 'filtro:' $Seconds
+    Start-Sleep -Seconds 2
+    return @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
 }
 
 # Toca en el selector lo primero que se llame asi (texto o descripcion). Del selector solo se usa
@@ -217,15 +232,36 @@ try {
         else { $failures += 'Atras no sale de la app' }
     }
 
-    # 5. Un libro cortado se ve como bytes, con su aviso.
+    # 5. Buscar a una persona: solo quedan las cabeceras y su bloque, y las pestanas lo cuentan.
+    $lines = Open-With 'cuadrante-sintetico.xlsx' $xlsxType 'libro preparado'
+    if ($lines) {
+        $lines = Search-For 'estefania'
+        if ($lines -match 'filtro: 5 filas') {
+            $script:checks++
+            Write-Output "Buscar: 5 filas; indice en $(Get-Match $lines 'ndice de b\S+squeda en ([\d.]+) ms') ms"
+        }
+        else { $failures += "buscar: no queda el bloque de la persona ($($lines -join ' | '))" }
+        Save-Screen '3b-enfoque'
+        # El primer Atras solo cierra el teclado.
+        & $adb -s $Serial shell input keyevent KEYCODE_BACK
+        Start-Sleep -Seconds 1
+        & $adb -s $Serial shell input tap $tabX $tabY
+        Start-Sleep -Seconds 2
+        Save-Screen '3c-enfoque-segunda-hoja'
+        & $adb -s $Serial shell input keyevent KEYCODE_BACK
+        Start-Sleep -Seconds 2
+        Save-Screen '3d-sin-busqueda'
+    }
+
+    # 6. Un libro cortado se ve como bytes, con su aviso.
     $lines = Open-With 'cortado.xlsx' $xlsxType 'vista preparada'
     if ($lines) { $script:checks++; Save-Screen '4-cortado' }
 
-    # 6. Un ZIP cualquiera, como bytes.
+    # 7. Un ZIP cualquiera, como bytes.
     $lines = Open-With 'no-es-un-libro.zip' 'application/zip' 'vista preparada'
     if ($lines) { $script:checks++; Save-Screen '5-zip' }
 
-    # 7. Una hoja grande: tiempo de apertura y memoria.
+    # 8. Una hoja grande: tiempo de apertura, memoria y filtrado.
     & $adb -s $Serial shell am force-stop $package
     $lines = Open-With 'grande.xlsx' $xlsxType 'libro preparado'
     if ($lines) {
@@ -239,9 +275,19 @@ try {
         Start-Sleep -Seconds 2
         Write-Output "Grande tras desplazar: memoria $(Get-Memory)"
         Save-Screen '7-grande-desplazada'
+
+        # Cada letra filtra las 10.000 filas. La persona 7 (y las 70...79 y 7xx) sale en ellas.
+        $lines = Search-For 'inventada' 60
+        $times = @($lines -match 'filtro: \d+ filas' | ForEach-Object { if ($_ -match 'en ([\d.]+) ms') { [double]$Matches[1] } })
+        if ($times.Count -gt 0) {
+            $script:checks++
+            Write-Output "Filtrar 10.000 x 30: indice en $(Get-Match $lines 'ndice de b\S+squeda en ([\d.]+) ms') ms, $($times.Count) letras, la mas lenta $(($times | Measure-Object -Maximum).Maximum) ms, memoria $(Get-Memory)"
+        }
+        else { $failures += 'grande: la busqueda no filtra' }
+        Save-Screen '7b-grande-enfoque'
     }
 
-    # 8. El mismo cuadrante con el selector.
+    # 9. El mismo cuadrante con el selector.
     & $adb -s $Serial shell am force-stop $package
     & $adb -s $Serial shell am start -W -n $activity | Out-Null
     if (-not (Wait-Resumed $appPattern)) { throw 'la app no arranca' }

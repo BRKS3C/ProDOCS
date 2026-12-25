@@ -2,8 +2,9 @@
 Compila una libreria Rust para Android y la empaqueta en un APK firmado con la clave de
 depuracion, sin Gradle: cargo-ndk, aapt2, jar, zipalign y apksigner.
 
-La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml. El nombre
-de la libreria sale del meta-data android.app.lib_name, y el API minimo, de uses-sdk.
+La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml, y puede
+tener res\ con recursos de Android. El nombre de la libreria sale del meta-data
+android.app.lib_name, y el API minimo, de uses-sdk.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -CrateDir <carpeta>
@@ -52,6 +53,9 @@ if (-not $minSdk) { throw "El manifiesto no declara minSdkVersion" }
 
 $buildTools = (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'build-tools')).FullName
 $androidJar = Join-Path (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'platforms')).FullName 'android.jar'
+# Slint compila su ayudante Java con android-build, que no entiende las plataformas con version
+# menor ("android-37.2"): se le dice cual es el android.jar.
+$env:ANDROID_JAR = $androidJar
 
 $work = Join-Path $CrateDir 'target\apk'
 $staging = Join-Path $work 'staging'
@@ -78,8 +82,17 @@ foreach ($a in $Abi) {
     if (-not (Test-Path -LiteralPath $so)) { throw "No se ha generado $so" }
 }
 
-# 2. APK con el manifiesto compilado y las librerias sin comprimir
-& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest
+# 2. APK con el manifiesto y los recursos (res\, si los hay) compilados y las librerias sin
+# comprimir
+$resources = @()
+$resDir = Join-Path $CrateDir 'res'
+if (Test-Path -LiteralPath $resDir) {
+    $compiled = Join-Path $work 'res.zip'
+    & (Join-Path $buildTools 'aapt2.exe') compile --dir $resDir -o $compiled
+    Assert-Success 'aapt2 compile'
+    $resources += $compiled
+}
+& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest @resources
 Assert-Success 'aapt2 link'
 & (Join-Path $env:JAVA_HOME 'bin\jar.exe') --update --file $unaligned --no-manifest --no-compress -C $staging lib
 Assert-Success 'jar'

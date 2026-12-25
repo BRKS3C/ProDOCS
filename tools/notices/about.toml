@@ -1,0 +1,20 @@
+# Configuración de cargo-about para los avisos de terceros (tools/third-party-notices.ps1).
+# Lo que se puede usar; si una crate ofrece varias, se toma la primera de esta lista.
+accepted = [
+    "MIT",
+    "Apache-2.0",
+    "Zlib",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Unicode-3.0",
+    "BSL-1.0",
+    "CC0-1.0",
+    "LicenseRef-Slint-Royalty-free-2.0",
+]
+# Las arquitecturas que se compilan para el APK.
+targets = ["aarch64-linux-android", "x86_64-linux-android"]
+# Solo lo que acaba dentro del APK: ni lo que se usa para compilar ni lo de los tests.
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }

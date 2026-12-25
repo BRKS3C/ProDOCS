@@ -345,9 +345,7 @@ fn los_paneles_inmovilizados_no_dependen_de_por_donde_va_la_vista() {
     };
     // La esquina del panel es por dónde va el desplazamiento, no dónde acaba lo inmovilizado.
     assert_eq!(
-        frozen(
-            "<sheetView><pane ySplit=\"1\" topLeftCell=\"A51\" state=\"frozen\"/></sheetView>"
-        ),
+        frozen("<sheetView><pane ySplit=\"1\" topLeftCell=\"A51\" state=\"frozen\"/></sheetView>"),
         first_row
     );
     assert_eq!(

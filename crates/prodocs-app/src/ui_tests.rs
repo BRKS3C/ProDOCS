@@ -177,6 +177,38 @@ fn regresion_back_is_used_both_when_pressed_and_when_released() {
     assert!(accepted(&ui, back_released()), "soltar tras volver");
 }
 
+// En el móvil, una sola pulsación de Atrás puede llegar dos veces: como tecla y como aviso de
+// «Atrás» del sistema. Con trazas se vio: pulsada, pulsada, soltada, soltada.
+#[test]
+fn regresion_one_back_delivered_twice_goes_back_only_once() {
+    let ui = window();
+    click(&by_label(&ui, "Menú").expect("botón del menú"));
+    for (event, name) in [
+        (back_pressed(), "primera pulsada"),
+        (back_pressed(), "segunda pulsada"),
+        (back_released(), "primera soltada"),
+        (back_released(), "segunda soltada"),
+    ] {
+        assert!(accepted(&ui, event), "{name}");
+    }
+    assert!(by_label(&ui, "Acerca de ProDOCS").is_none(), "menú cerrado");
+    // La siguiente, ya en el inicio, es del sistema.
+    assert!(!accepted(&ui, back_pressed()));
+    assert!(!accepted(&ui, back_released()));
+}
+
+#[test]
+fn a_back_without_release_does_not_block_the_next_one() {
+    let ui = window();
+    click(&by_label(&ui, "Menú").expect("botón del menú"));
+    assert!(accepted(&ui, back_pressed())); // y la suelta no llega nunca
+
+    open_about(&ui);
+    press(&ui, Key::Back);
+    assert!(!about_is_open(&ui));
+    assert!(!accepted(&ui, back_pressed()));
+}
+
 #[test]
 fn back_on_the_start_screen_is_left_to_the_system() {
     let ui = window();

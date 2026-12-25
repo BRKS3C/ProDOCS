@@ -121,7 +121,7 @@ Todo lo que ProDOCS debe abrir y editar a largo plazo. Falta decidir el orden.
 | Subtítulos | SRT, WebVTT, ASS/SSA con forma de onda | por decidir |
 | Trazas y perfiles | Perfetto, systrace, pprof, perf y otros (línea de tiempo y gráfico de llama) | por decidir |
 | Archivos comprimidos | ZIP, TAR, 7z, RAR: explorar, abrir y editar dentro | por decidir |
-| Resto | Texto desconocido como texto y binario desconocido como hexadecimal | **primero** (garantía básica): visor hecho (2026-12-25); editar, después |
+| Resto | Texto desconocido como texto y binario desconocido como hexadecimal | **primero** (garantía básica): visor y edición de texto hechos (2026-12-25) |
 | Transversal | Edición colaborativa P2P, 12 idiomas, autoguardado del trabajo en curso, archivos con contraseña | por decidir |
 
 El catálogo es muy amplio y es un objetivo a largo plazo, así que se avanza por fases y se
@@ -152,7 +152,8 @@ comparar antes con otros frameworks.
 
 ## Visor de texto y hexadecimal
 
-Hecho el 2026-12-25 (garantía de «nada deja de abrirse»). Solo lectura, y la app lo dice.
+Hecho el 2026-12-25 (garantía de «nada deja de abrirse»). El binario es de solo lectura, y la app
+lo dice; el texto se puede editar (ver abajo).
 
 - **Qué es un archivo** se decide por su contenido, no por su nombre (`detect.rs`): con marca de
   orden, UTF-8 o UTF-16; sin ella, binario si tiene un cero o más de un 1 % de caracteres de
@@ -164,6 +165,26 @@ Hecho el 2026-12-25 (garantía de «nada deja de abrirse»). Solo lectura, y la 
 - Solo se escriben las filas que se ven.
 - **Falta** (no pedido todavía): una barra para saltar a cualquier punto de un archivo enorme,
   y seleccionar y copiar texto.
+
+## Editar texto y guardar
+
+Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede cambiar).
+
+- **Editar**: tocar una línea abre su editor a pantalla completa. «Listo» aplica el cambio; la
+  ✕ o Atrás lo dejan como estaba; «Borrar línea» la quita. Intro parte la línea en dos, con el
+  mismo fin de línea. De una línea de más de 4 kB se edita un trozo (13 filas alrededor de la
+  tocada). Se puede editar también lo que deja una búsqueda.
+- **Guardar**: nada se escribe hasta pulsar «Guardar». Salir con cambios pregunta antes.
+- **Fidelidad**: solo se codifica lo que cambia; lo demás conserva sus bytes (marca de orden,
+  finales de línea y bytes que no forman ninguna letra). Una letra que la codificación del
+  archivo no tiene (un emoji en Windows-1252) se rechaza y se dice: no se convierte el archivo.
+- **Permiso**: solo se edita si quien entrega el archivo deja escribir: el selector del sistema
+  sí; «Abrir con», según la app que lo envía. Si no, pone «Solo lectura».
+- **Si la escritura falla**, se intenta dejar lo que había, se dice por qué y los cambios siguen
+  en pantalla.
+- **Falta** (no pedido todavía): deshacer; «Guardar una copia» para lo que llega de solo lectura;
+  conservar los cambios sin guardar si llega otro archivo por «Abrir con» o Android cierra la
+  app (hoy se pierden; ver «autoguardado» en el catálogo); editar binarios.
 
 ## Integración con Android
 
@@ -224,9 +245,9 @@ Hecho el 2026-12-25 (garantía de «nada deja de abrirse»). Solo lectura, y la 
 - [x] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
       y esqueleto de la app con Slint, rejilla grande y búsqueda con enfoque por filas, probados
       en Android.
-- [~] **Fase 3. Núcleo**: hechos la detección del tipo, la apertura desde «Abrir con» y el
-      selector del sistema y el visor de texto y hexadecimal («nada deja de abrirse»). Falta el
-      guardado fiel con tests de ida y vuelta.
+- [x] **Fase 3. Núcleo**: la detección del tipo, la apertura desde «Abrir con» y el
+      selector del sistema, el visor de texto y hexadecimal («nada deja de abrirse») y la
+      edición de texto con guardado fiel y tests de ida y vuelta.
 - [ ] **Fase 4. XLSX + búsqueda con enfoque** (propuesta de primera entrega útil): abrir
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.

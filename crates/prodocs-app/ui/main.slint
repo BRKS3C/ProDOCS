@@ -236,6 +236,7 @@ export component MainWindow inherits Window {
                     title: OpenedData.viewing ? OpenedData.title : "Archivo";
                     back: true;
                     back-clicked => { root.close-file(false); }
+                    end-gap: 12px; // un botón con texto no va pegado al borde
 
                     if ViewerData.unsaved || ViewerData.saving: PrimaryButton {
                         text: ViewerData.saving ? "Guardando…" : "Guardar";

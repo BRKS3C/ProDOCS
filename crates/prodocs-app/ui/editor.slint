@@ -25,6 +25,7 @@ export component LineEditor inherits Rectangle {
             back-label: "Cancelar el cambio";
             back-icon: Icons.close;
             back-clicked => { ViewerData.editing = false; }
+            end-gap: 12px; // un botón con texto no va pegado al borde
 
             PrimaryButton {
                 text: "Listo";

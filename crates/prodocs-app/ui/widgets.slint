@@ -161,9 +161,11 @@ export component TopBar inherits HorizontalLayout {
     in property <string> back-icon: Icons.back;
     callback back-clicked;
 
+    in property <length> end-gap: 4px;
+
     height: 56px;
     padding-left: root.back ? 4px : 20px;
-    padding-right: 4px;
+    padding-right: root.end-gap;
     padding-top: 4px;
     padding-bottom: 4px;
     spacing: 4px;

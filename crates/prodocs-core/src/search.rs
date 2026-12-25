@@ -79,19 +79,31 @@ pub(crate) fn needle(query: &str) -> Option<String> {
 /// virgulilla de la ñ. Solo se quitan las marcas de las letras latinas, griegas y cirílicas
 /// (U+0300 a U+036F): las de otras escrituras cambian la letra.
 pub(crate) fn fold_into(text: &str, out: &mut String) {
-    if text.is_ascii() {
-        // Casi todas las celdas: sin descomponer nada.
+    let mut rest = text;
+    while !rest.is_empty() {
+        // Lo ASCII, que es casi todo, no hay que descomponerlo: cortar antes de una letra ASCII no
+        // cambia el resultado, y en un archivo grande ahorra casi todo el trabajo.
+        let plain = rest
+            .bytes()
+            .position(|b| !b.is_ascii())
+            .unwrap_or(rest.len());
         let start = out.len();
-        out.push_str(text);
+        out.push_str(&rest[..plain]);
         out[start..].make_ascii_lowercase();
-        return;
+        rest = &rest[plain..];
+
+        let other = rest
+            .bytes()
+            .position(|b| b.is_ascii())
+            .unwrap_or(rest.len());
+        let letters = rest[..other]
+            .nfd()
+            .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+            .flat_map(char::to_lowercase);
+        // La sigma del final de palabra es la misma letra.
+        out.extend(letters.map(|c| if c == 'ς' { 'σ' } else { c }));
+        rest = &rest[other..];
     }
-    let letters = text
-        .nfd()
-        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-        .flat_map(char::to_lowercase);
-    // La sigma del final de palabra es la misma letra.
-    out.extend(letters.map(|c| if c == 'ς' { 'σ' } else { c }));
 }
 
 #[cfg(test)]

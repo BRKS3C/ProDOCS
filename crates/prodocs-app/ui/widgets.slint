@@ -1,0 +1,74 @@
+import { Theme } from "theme.slint";
+
+/// Iconos propios, dibujados en una cuadrícula de 24 x 24.
+export global Icons {
+    out property <string> back: "M 19 12 L 5 12 M 11 6 L 5 12 L 11 18";
+    out property <string> close: "M 6 6 L 18 18 M 18 6 L 6 18";
+    out property <string> document: "M 6 3 L 14 3 L 19 8 L 19 21 L 6 21 Z M 14 3 L 14 8 L 19 8 M 9 13 L 16 13 M 9 17 L 16 17";
+    out property <string> more: "M 14 5 A 2 2 0 1 1 10 5 A 2 2 0 1 1 14 5 Z M 14 12 A 2 2 0 1 1 10 12 A 2 2 0 1 1 14 12 Z M 14 19 A 2 2 0 1 1 10 19 A 2 2 0 1 1 14 19 Z";
+    out property <string> search: "M 16 10 A 6 6 0 1 1 4 10 A 6 6 0 1 1 16 10 Z M 14.5 14.5 L 20 20";
+}
+
+/// Botón redondo de 48 x 48 dp con un icono.
+export component IconButton inherits Rectangle {
+    in property <string> label;
+    in property <string> icon;
+    /// El icono se rellena en vez de dibujarse con trazo.
+    in property <bool> filled;
+    callback clicked;
+
+    width: 48px;
+    height: 48px;
+    border-radius: 24px;
+    background: touch.pressed ? Theme.pressed : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    Path {
+        width: 24px;
+        height: 24px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: root.icon;
+        fill: root.filled ? Theme.text : transparent;
+        stroke: root.filled ? transparent : Theme.text;
+        stroke-width: 2px;
+    }
+}
+
+/// Barra superior. Lo que se le añada va a la derecha.
+export component TopBar inherits HorizontalLayout {
+    in property <string> title;
+    in property <bool> back;
+    callback back-clicked;
+
+    height: 56px;
+    padding-left: root.back ? 4px : 20px;
+    padding-right: 4px;
+    padding-top: 4px;
+    padding-bottom: 4px;
+    spacing: 4px;
+
+    if root.back: IconButton {
+        label: "Volver";
+        icon: Icons.back;
+        clicked => { root.back-clicked(); }
+    }
+
+    Text {
+        horizontal-stretch: 1;
+        text: root.title;
+        color: Theme.text;
+        font-size: 22px;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+
+    @children
+}

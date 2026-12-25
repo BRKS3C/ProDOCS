@@ -119,9 +119,14 @@ else {
         Write-Output "Arrancando el emulador $Avd..."
         $arguments = @('-avd', $Avd, '-no-snapshot-save', '-no-boot-anim')
         if ($Headless) { $arguments += '-no-window' }
-        $process = Start-Process -FilePath $emulator -ArgumentList $arguments -PassThru `
-            -RedirectStandardOutput (Join-Path $OutDir 'emulator.out.txt') `
-            -RedirectStandardError (Join-Path $OutDir 'emulator.err.txt')
+        # Sin -RedirectStandard*: con ellos el emulador hereda las tuberias del guion y, mientras
+        # siga abierto, quien lo llamo cree que el guion no ha terminado. La salida se redirige
+        # dentro de cmd, que asi arranca sin heredar nada.
+        $out = Join-Path $OutDir 'emulator.out.txt'
+        $errorLog = Join-Path $OutDir 'emulator.err.txt'
+        $line = "`"`"$emulator`" $($arguments -join ' ') > `"$out`" 2> `"$errorLog`"`""
+        $process = Start-Process -FilePath $env:ComSpec -ArgumentList '/s', '/c', $line `
+            -WindowStyle Hidden -PassThru
     }
     while ($true) {
         if (-not $serial) { $serial = Find-EmulatorSerial }

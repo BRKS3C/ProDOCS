@@ -119,7 +119,12 @@ comparar antes con otros frameworks.
 - **Aspecto moderno**: tema claro y oscuro según el sistema, márgenes de las barras del sistema
   y zonas táctiles de al menos 48 dp.
 - La licencia "royalty-free" sirve para apps móviles con la condición de **mostrar una
-  atribución** dentro de la app.
+  atribución**: el widget `AboutSlint` dentro de la app **o** la insignia en la página web
+  pública de descarga. Decisión del usuario (2026-12-25): **la app no dice con qué está
+  hecha**, así que irá en la página de descarga cuando se publique (ver "Antes de publicar").
+- Se usa Slint 1.19 con el estilo `material`. En Android, Slint trae un pequeño ayudante en
+  Java (teclado, barras del sistema) que se compila al construir el APK. Es código de la
+  dependencia, no nuestro, así que no es una excepción a "Todo en Rust".
 - **Medidas de rendimiento** (R1 y R2), en Android, con 3 repeticiones:
   1. Tamaño del APK en release.
   2. Arranque en frío: `TotalTime` de `adb shell am start -W` (lo da `run-on-emulator.ps1`).
@@ -137,11 +142,25 @@ comparar antes con otros frameworks.
    (`ANativeActivityCallbacks` del NDK no lo tiene), así que el selector no puede devolver el
    archivo sin algo de código Java o sin otra vía. Se investiga en `prompts/05-abrir-archivos.md`.
 2. **Versión mínima de Android (`minSdk`) y arquitecturas**: `arm64-v8a` para los móviles
-   reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos?
+   reales y `x86_64` para el emulador. ¿También `armeabi-v7a`, para móviles antiguos? Por ahora
+   `minSdk` 26 (provisional): Slint carga su ayudante Java con `InMemoryDexClassLoader`, que
+   existe desde esa versión.
 3. **Distribución**: APK propio en GitHub Releases, Google Play o F-Droid.
 4. **CI en GitHub Actions**: en repos privados los minutos gratuitos son limitados, así que
    hay que decidir qué se ejecuta en cada push y qué solo antes de fusionar.
-5. **Identificador de la app** (`applicationId`), por ejemplo `app.prodocs`.
+5. **Identificador de la app** (`applicationId`): por ahora `app.prodocs` (provisional; se
+   puede cambiar mientras no se publique).
+
+## Antes de publicar
+
+- **Licencia de Slint**: poner su insignia en la página pública de descarga (como la app no
+  la muestra, es la condición que queda para usar la licencia gratuita), o cambiar de licencia.
+- Generar la lista completa de avisos de terceros para `THIRD_PARTY_NOTICES.md`: todas las
+  crates con su texto de licencia y las bibliotecas que Skia lleva dentro (FreeType, libpng,
+  zlib…), y publicarla junto a la descarga.
+- Quitar las rutas del PC (llevan el nombre de usuario de Windows) que quedan dentro de la
+  librería compilada (`--remap-path-prefix`).
+- Icono propio de la app (ahora sale el genérico de Android).
 
 ## Decisiones tomadas
 
@@ -161,9 +180,9 @@ comparar antes con otros frameworks.
 - [x] **Fase 0. Preparación**: documentación, estructura de tests y repositorio privado.
 - [~] **Fase 1. Requisitos y arquitectura**: requisitos R1–R4 recogidos y framework elegido
       (Slint); quedan las decisiones abiertas.
-- [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado y una
-      `NativeActivity` en Rust probados en Android. Pendiente: workspace de
-      Cargo y esqueleto de la app con Slint (`prompts/02` a `04`).
+- [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
+      y esqueleto de la app con Slint, probados en Android. Pendiente: rejilla y búsqueda
+      sobre ella (`prompts/03` y `04`).
 - [ ] **Fase 3. Núcleo**: detección del tipo de archivo, apertura desde "Abrir con" y el
       selector del sistema, visor de texto y hexadecimal ("nada deja de abrirse") y guardado
       fiel con tests de ida y vuelta.

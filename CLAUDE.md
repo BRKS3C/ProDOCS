@@ -150,13 +150,13 @@ se hace**, no solo al final de la sesión.
 
 ### Se adapta el programa a los tests, no los tests al programa
 
-Decisión del usuario (2026-12-19), aquí y en ReWALL: para que los tests y las pruebas de
-seguridad sean **efectivos y reales**, el programa se adapta a ellos, y nunca al revés.
+Decisión del usuario (2026-12-19), aquí y en ReWALL: para que los tests sean **efectivos y
+reales**, el programa se adapta a ellos, y nunca al revés.
 
 - Un test describe lo que la app **debe** hacer, sacado de los requisitos (`PLANS.md`) y de
   los "Principios del producto", y no de lo que el código hace en ese momento. Se escribe
   antes que el código o sin mirarlo para decidir qué esperar.
-- Si un test o una prueba de seguridad falla, **se arregla el programa**. No se cambia lo que
+- Si un test falla, **se arregla el programa**. No se cambia lo que
   el test espera, no se rebaja su exigencia (comparaciones más laxas, casos quitados, límites
   más altos, tolerancias nuevas, aceptar bytes distintos en un test de ida y vuelta) y no se
   reescribe para que coincida con la salida actual.
@@ -206,22 +206,11 @@ seguridad sean **efectivos y reales**, el programa se adapta a ellos, y nunca al
   del perfil `.cache\chrome-devtools-mcp`. Receta en `SKILLS.md`.
 - **Administrador sin UAC**: lo que necesite administrador se lanza con la tarea
   `\Claude\AdminRunner`, nunca con `Start-Process -Verb RunAs` (ver "Entorno").
-- **Seguridad**: **todas las búsquedas de vulnerabilidades y auditorías se hacen con la skill
-  `security-audit`** de Cloudflare (decisión del usuario, 2026-12-20; aquí y en ReWALL),
-  instalada en `~\.claude\skills\security-audit`, no con `/security-review` ni
-  `cargo audit`:
-  - cada cambio que toque código, dependencias o scripts: su modo *diff review* sobre el diff
-    de la rama, antes de fusionar; cuenta todo hallazgo, bloquee su `gate` o no;
-  - si cambia un lockfile (`Cargo.lock`, Gradle): `deps/scan-deps.cjs --advisories`. Aquí,
-    antes de enviar a OSV los nombres y versiones de las dependencias públicas, se pregunta
-    al usuario (su permiso sin preguntar es solo para ReWALL);
-  - auditoría completa (*unit review*) al cerrar cada fase y antes de publicar, con la
-    aprobación del usuario de lo que calcula `advise.cjs` (agentes, tiempo y coste);
-  - lo que genera se queda en `%LOCALAPPDATA%\security-audit\ProDOCS\<fecha>-<rama>\`, nunca
-    en el repositorio.
-
-  Receta en el `SKILLS.md` de ReWALL, "Revisión de seguridad con la skill
-  `security-audit`".
+- **Sin pruebas de seguridad** (decisión del usuario, 2026-12-25, solo en ProDOCS): no se
+  hacen revisiones de vulnerabilidades, auditorías ni consultas de avisos de dependencias, ni
+  antes de fusionar ni al cerrar fases. **Solo se prueba que las funciones de la app
+  funcionan bien** (ver "Regla de oro"). Si algún día el usuario pide una, se hace con la
+  skill `security-audit`.
 
 ## Principios del producto
 
@@ -257,6 +246,10 @@ Se mantienen salvo que el usuario diga lo contrario.
 ProDOCS/
 ├── CLAUDE.md  MEMORY.md  PROGRESS.md  PLANS.md  SKILLS.md
 ├── .gitignore  .gitattributes
+├── Cargo.toml             Workspace de Cargo
+├── crates/
+│   ├── prodocs-core/      La lógica, sin nada de Android (se testea en el PC)
+│   └── prodocs-app/       La app: interfaz (ui/), manifiesto, recursos y tests de interfaz
 ├── prompts/               Prompts por partes para sesiones futuras (ver prompts/README.md)
 ├── tools/                 Guiones de compilación y empaquetado (APK)
 └── tests/                 Tests y material de pruebas (ver tests/README.md)
@@ -268,8 +261,7 @@ ProDOCS/
     └── reports/           Informe de cada ejecución de tests antes de fusionar
 ```
 
-La interfaz se hace con Slint (`PLANS.md`, "Interfaz: Slint"). El workspace de Cargo se crea en
-`prompts/02-app-slint.md`.
+La interfaz se hace con Slint (`PLANS.md`, "Interfaz: Slint").
 
 ## Entorno
 

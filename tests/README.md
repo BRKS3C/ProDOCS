@@ -3,8 +3,11 @@
 Toda función nueva o modificación se testea aquí **antes** de fusionarse con `main`, la
 aplicación oficial. La política completa está en `CLAUDE.md`, en "Regla de oro".
 
+Los tests comprueban que **las funciones de la app funcionan bien**. No se hacen pruebas de
+seguridad (decisión del usuario, 2026-12-25).
+
 **Se adapta el programa a los tests, no los tests al programa** (decisión del usuario,
-2026-12-19), para que los tests y las pruebas de seguridad sean efectivos y reales:
+2026-12-19), para que los tests sean efectivos y reales:
 
 - Lo que espera cada test sale de los requisitos (`PLANS.md`), no de lo que el código hace en
   ese momento.

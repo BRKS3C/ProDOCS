@@ -2,12 +2,16 @@
 Compila una libreria Rust para Android y la empaqueta en un APK firmado con la clave de
 depuracion, sin Gradle: cargo-ndk, aapt2, jar, zipalign y apksigner.
 
-La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml. El nombre
-de la libreria sale del meta-data android.app.lib_name, y el API minimo, de uses-sdk.
+La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml, y puede
+tener res\ con recursos de Android. El nombre de la libreria sale del meta-data
+android.app.lib_name, y el API minimo, de uses-sdk.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -CrateDir <carpeta>
-  Opcional: -Abi x86_64,arm64-v8a  -Out <ruta.apk>
+  Opcional: -Abi x86_64,arm64-v8a  -Out <ruta.apk>  -Fast
+
+-Fast compila con el perfil "dev-apk" (mucho antes, para probar; por defecto solo arm64-v8a).
+Lo que se fusiona, se mide y se publica se compila sin -Fast.
 
 Deja el APK en <carpeta>\target\apk\<libreria>.apk y escribe esa ruta como ultima linea.
 #>
@@ -15,7 +19,8 @@ Deja el APK en <carpeta>\target\apk\<libreria>.apk y escribe esa ruta como ultim
 param(
     [Parameter(Mandatory = $true)][string]$CrateDir,
     [string[]]$Abi = @('x86_64'),
-    [string]$Out
+    [string]$Out,
+    [switch]$Fast
 )
 
 # 'Continue': con 'Stop', el stderr de un programa nativo redirigido se vuelve fatal en 5.1.
@@ -37,6 +42,10 @@ foreach ($name in 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME') {
 
 # Con "powershell -File", "-Abi x86_64,arm64-v8a" llega como un solo texto.
 $Abi = @($Abi -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+# Para probar deprisa basta con la arquitectura del movil.
+if ($Fast -and -not $PSBoundParameters.ContainsKey('Abi')) { $Abi = @('arm64-v8a') }
+# El @() de fuera importa: sin el, "--release" solo seria un texto y "@" lo partiria en letras.
+$profileArgs = @(if ($Fast) { '--profile', 'dev-apk' } else { '--release' })
 
 $CrateDir = (Resolve-Path -LiteralPath $CrateDir -ErrorAction Stop).Path
 $manifest = Join-Path $CrateDir 'AndroidManifest.xml'
@@ -52,6 +61,9 @@ if (-not $minSdk) { throw "El manifiesto no declara minSdkVersion" }
 
 $buildTools = (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'build-tools')).FullName
 $androidJar = Join-Path (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'platforms')).FullName 'android.jar'
+# Slint compila su ayudante Java con android-build, que no entiende las plataformas con version
+# menor ("android-37.2"): se le dice cual es el android.jar.
+$env:ANDROID_JAR = $androidJar
 
 $work = Join-Path $CrateDir 'target\apk'
 $staging = Join-Path $work 'staging'
@@ -67,7 +79,7 @@ foreach ($a in $Abi) { $targets += '-t'; $targets += $a }
 # cargo-ndk busca Cargo.toml en la carpeta actual, aunque se le pase --manifest-path.
 Push-Location -LiteralPath $CrateDir
 try {
-    cargo ndk @targets -P $minSdk -o (Join-Path $staging 'lib') build --release
+    cargo ndk @targets -P $minSdk -o (Join-Path $staging 'lib') build @profileArgs
     Assert-Success 'cargo ndk build'
 }
 finally {
@@ -78,8 +90,17 @@ foreach ($a in $Abi) {
     if (-not (Test-Path -LiteralPath $so)) { throw "No se ha generado $so" }
 }
 
-# 2. APK con el manifiesto compilado y las librerias sin comprimir
-& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest
+# 2. APK con el manifiesto y los recursos (res\, si los hay) compilados y las librerias sin
+# comprimir
+$resources = @()
+$resDir = Join-Path $CrateDir 'res'
+if (Test-Path -LiteralPath $resDir) {
+    $compiled = Join-Path $work 'res.zip'
+    & (Join-Path $buildTools 'aapt2.exe') compile --dir $resDir -o $compiled
+    Assert-Success 'aapt2 compile'
+    $resources += $compiled
+}
+& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest @resources
 Assert-Success 'aapt2 link'
 & (Join-Path $env:JAVA_HOME 'bin\jar.exe') --update --file $unaligned --no-manifest --no-compress -C $staging lib
 Assert-Success 'jar'

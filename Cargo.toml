@@ -1,0 +1,32 @@
+[workspace]
+resolver = "3"
+members = ["crates/prodocs-app", "crates/prodocs-core"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+publish = false
+
+[workspace.dependencies]
+prodocs-core = { path = "crates/prodocs-core" }
+# Slint y slint-build van siempre en la misma versión.
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2"] }
+slint-build = "1.19.1"
+i-slint-backend-testing = "=1.19.1"
+log = "0.4"
+android_logger = { version = "0.15", default-features = false }
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+# Para probar en el móvil mientras se desarrolla (`build-apk.ps1 -Fast`): sin LTO y
+# recompilando solo lo que cambia. Lo que se fusiona, se mide y se publica es `release`.
+[profile.dev-apk]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

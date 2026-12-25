@@ -1,0 +1,9 @@
+[package]
+name = "prodocs-core"
+description = "La lógica de ProDOCS, sin nada de Android: se prueba en el PC."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]

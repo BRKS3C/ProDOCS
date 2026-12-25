@@ -23,6 +23,13 @@ pub struct Fragment {
     pub(crate) range: Range<usize>,
 }
 
+impl Fragment {
+    /// El byte del archivo en el que empieza.
+    pub fn start(&self) -> usize {
+        self.range.start
+    }
+}
+
 /// Por qué no se ha hecho un cambio.
 #[derive(Debug)]
 pub enum EditError {
@@ -81,7 +88,11 @@ pub(crate) fn encode_change(
     line_end: &str,
 ) -> Result<Vec<u8>, EditError> {
     let old = letters(old, encoding);
-    let new: Vec<char> = text.replace("\r\n", "\n").replace('\r', "\n").chars().collect();
+    let new: Vec<char> = text
+        .replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .chars()
+        .collect();
 
     let start = old
         .iter()
@@ -188,7 +199,10 @@ mod tests {
         assert_eq!(changed(b"uno", "", utf8), b"");
         // Un «�» que de verdad está en el archivo y otro que no.
         let real = [b"\xEF\xBF\xBD \xE9".as_slice()].concat();
-        assert_eq!(changed(&real, "\u{FFFD} y \u{FFFD}", utf8), b"\xEF\xBF\xBD y \xE9");
+        assert_eq!(
+            changed(&real, "\u{FFFD} y \u{FFFD}", utf8),
+            b"\xEF\xBF\xBD y \xE9"
+        );
     }
 
     #[test]

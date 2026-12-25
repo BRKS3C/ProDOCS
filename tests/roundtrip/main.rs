@@ -212,7 +212,11 @@ fn bytes_that_are_not_a_letter_survive_an_edit_of_their_line() {
         line(&view, 2).text,
         "antes \u{FFFD}\u{FFFD} medio \u{FFFD} final"
     );
-    write(&mut view, 2, "ANTES \u{FFFD}\u{FFFD} en medio \u{FFFD} FINAL");
+    write(
+        &mut view,
+        2,
+        "ANTES \u{FFFD}\u{FFFD} en medio \u{FFFD} FINAL",
+    );
     let expected = changed(
         &original,
         b"antes \xe9\xff medio \x80 final",

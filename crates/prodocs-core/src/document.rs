@@ -116,6 +116,16 @@ pub fn failure_text(error: &io::Error) -> &'static str {
     }
 }
 
+/// Por qué no se ha guardado, sin palabras técnicas.
+pub fn save_failure_text(error: &io::Error) -> &'static str {
+    match error.kind() {
+        io::ErrorKind::PermissionDenied => "No hay permiso para cambiarlo.",
+        io::ErrorKind::NotFound => "El archivo ya no está.",
+        io::ErrorKind::StorageFull => "No queda espacio en el móvil.",
+        _ => "No se ha podido escribir.",
+    }
+}
+
 /// El nombre con el que se muestra un archivo: el que da quien lo entrega o, si no da ninguno,
 /// el último tramo de su dirección.
 pub fn display_name(given: Option<&str>, last_segment: Option<&str>) -> String {
@@ -223,7 +233,10 @@ mod tests {
             expected.splice(range.clone(), with.iter().copied());
             document.replace(range, with).unwrap();
             assert_eq!(&*document.bytes, &expected[..]);
-            assert_eq!(matches!(document.bytes, Bytes::Mapped(_)), expected.len() > 100);
+            assert_eq!(
+                matches!(document.bytes, Bytes::Mapped(_)),
+                expected.len() > 100
+            );
             assert_eq!(&*before, &old[..], "la copia de antes no cambia");
         }
         assert_eq!(files_in(spill.path()), 0);
@@ -320,6 +333,24 @@ mod tests {
         ] {
             assert_eq!(
                 failure_text(&io::Error::new(kind, "EIO (os error 5)")),
+                text
+            );
+        }
+    }
+
+    #[test]
+    fn a_failure_to_save_is_explained_without_technical_words() {
+        for (kind, text) in [
+            (
+                io::ErrorKind::PermissionDenied,
+                "No hay permiso para cambiarlo.",
+            ),
+            (io::ErrorKind::NotFound, "El archivo ya no está."),
+            (io::ErrorKind::StorageFull, "No queda espacio en el móvil."),
+            (io::ErrorKind::Other, "No se ha podido escribir."),
+        ] {
+            assert_eq!(
+                save_failure_text(&io::Error::new(kind, "EIO (os error 5)")),
                 text
             );
         }

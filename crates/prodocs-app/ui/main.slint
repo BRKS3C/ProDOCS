@@ -1,4 +1,5 @@
-import { IconButton, Icons, PrimaryButton, TopBar } from "widgets.slint";
+import { Dialog, IconButton, Icons, PrimaryButton, TextButton, TopBar } from "widgets.slint";
+import { LineEditor } from "editor.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Sheet, SheetData, Span } from "sheet.slint";
@@ -13,6 +14,8 @@ export global OpenedData {
     in-out property <bool> picked;
     /// Número del último archivo pedido. Lo que llegue de uno anterior ya no se muestra.
     in-out property <int> request;
+    /// De dónde ha salido, para poder guardarlo.
+    in-out property <string> source;
     /// El archivo ya está leído y su contenido a la vista.
     in-out property <bool> viewing;
     /// El nombre del archivo o, si no se ve, qué le pasa.
@@ -23,7 +26,7 @@ export global OpenedData {
         self.request += 1;
         self.open = false;
         self.viewing = false;
-        ViewerData.rows = []; // suelta el archivo
+        ViewerData.close();
     }
 }
 
@@ -80,6 +83,10 @@ export component MainWindow inherits Window {
     pure callback empty-message(string) -> EmptyMessage;
     /// Pide el selector de archivos del sistema.
     callback open-file();
+    /// Pide que se escriba en el archivo lo que hay en pantalla.
+    callback save-file();
+    /// Salir de la app, hacia la que envió el archivo.
+    callback leave();
 
     property <string> query;
     property <bool> menu-open;
@@ -96,12 +103,21 @@ export component MainWindow inherits Window {
     property <bool> low: self.height - self.inset-top - self.inset-bottom < 480px;
     // Pulsaciones de Atrás que la app ha usado y que aún no se han soltado.
     property <int> back-held;
+    // Al descartar los cambios hay que salir de la app, no solo del archivo.
+    property <bool> leaving-app;
+    property <bool> editing: ViewerData.editing;
 
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
     changed sheet-query => { SheetData.search(root.sheet-query); }
     changed viewer-query => { ViewerData.filter(root.viewer-query); }
     changed viewer-width => { ViewerData.resize(root.viewer-width); }
+    // El editor se lleva el foco, y sin foco en ningún sitio Atrás no llega a la app.
+    changed editing => {
+        if (!self.editing) {
+            keys.focus(); // cierra el teclado
+        }
+    }
 
     // Para medir lo que ocupa una letra del visor.
     probe := Text {
@@ -112,6 +128,21 @@ export component MainWindow inherits Window {
         font-family: Mono.family;
         font-size: Mono.size;
         accessible-role: none;
+    }
+
+    // Cierra el archivo abierto, preguntando antes si se perderían cambios. Mientras se guarda
+    // no se cierra: si fallara, se perderían.
+    function close-file(leaving: bool) {
+        keys.focus(); // cierra el teclado
+        if (ViewerData.saving) {
+            return;
+        }
+        if (ViewerData.unsaved) {
+            root.leaving-app = leaving;
+            ViewerData.dialog = "discard";
+        } else {
+            OpenedData.close();
+        }
     }
 
     function close-sheet() {
@@ -131,7 +162,11 @@ export component MainWindow inherits Window {
                 return reject;
             }
             if (root.back-held == 0) {
-                if (root.menu-open) {
+                if (ViewerData.dialog != "") {
+                    ViewerData.dialog = "";
+                } else if (ViewerData.editing) {
+                    ViewerData.editing = false;
+                } else if (root.menu-open) {
                     root.menu-open = false;
                 } else if (root.about-open) {
                     root.about-open = false;
@@ -143,8 +178,9 @@ export component MainWindow inherits Window {
                 } else if (OpenedData.viewing && root.viewer-query != "") {
                     keys.focus(); // cierra el teclado
                     root.viewer-query = "";
-                } else if (OpenedData.open && OpenedData.picked) {
-                    OpenedData.close();
+                } else if (OpenedData.open
+                        && (OpenedData.picked || ViewerData.unsaved || ViewerData.saving)) {
+                    root.close-file(!OpenedData.picked);
                 } else {
                     return reject;
                 }
@@ -199,9 +235,14 @@ export component MainWindow inherits Window {
                 TopBar {
                     title: OpenedData.viewing ? OpenedData.title : "Archivo";
                     back: true;
-                    back-clicked => {
-                        keys.focus(); // cierra el teclado
-                        OpenedData.close();
+                    back-clicked => { root.close-file(false); }
+
+                    if ViewerData.unsaved || ViewerData.saving: PrimaryButton {
+                        text: ViewerData.saving ? "Guardando…" : "Guardar";
+                        clicked => {
+                            keys.focus(); // cierra el teclado
+                            ViewerData.save();
+                        }
                     }
                 }
 
@@ -376,6 +417,57 @@ export component MainWindow inherits Window {
                     }
 
                 }
+            }
+        }
+
+        // Va encima del archivo, que sigue donde estaba.
+        if ViewerData.editing: LineEditor {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+            inset-left: root.inset-left;
+            inset-right: root.inset-right;
+        }
+
+        if ViewerData.dialog == "discard": Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            title: "Hay cambios sin guardar";
+            detail: "Si sales ahora, se pierden.";
+
+            TextButton {
+                text: "Descartar";
+                clicked => {
+                    ViewerData.dialog = "";
+                    if (root.leaving-app) {
+                        root.leave();
+                    }
+                    OpenedData.close();
+                }
+            }
+
+            PrimaryButton {
+                text: "Seguir editando";
+                clicked => { ViewerData.dialog = ""; }
+            }
+        }
+
+        if ViewerData.dialog == "failed": Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            title: "No se ha podido guardar";
+            detail: ViewerData.failure;
+
+            PrimaryButton {
+                text: "Entendido";
+                clicked => { ViewerData.dialog = ""; }
             }
         }
 

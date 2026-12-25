@@ -1,0 +1,122 @@
+import { Icons, PrimaryButton, TextButton, TopBar } from "widgets.slint";
+import { Theme } from "theme.slint";
+import { Mono, ViewerData } from "viewer.slint";
+
+/// El editor de una línea, a pantalla completa. Lo de detrás no se puede tocar.
+export component LineEditor inherits Rectangle {
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    in property <length> inset-left;
+    in property <length> inset-right;
+
+    background: Theme.background;
+
+    TouchArea { }
+
+    VerticalLayout {
+        padding-top: root.inset-top;
+        padding-bottom: root.inset-bottom;
+        padding-left: root.inset-left;
+        padding-right: root.inset-right;
+
+        TopBar {
+            title: ViewerData.editor-title;
+            back: true;
+            back-label: "Cancelar el cambio";
+            back-icon: Icons.close;
+            back-clicked => { ViewerData.editing = false; }
+
+            PrimaryButton {
+                text: "Listo";
+                clicked => {
+                    // El teclado puede tener la última palabra a medias: al soltar el foco, entra
+                    // en el texto.
+                    input.clear-focus();
+                    ViewerData.apply();
+                    // No se ha podido: se sigue escribiendo.
+                    if (ViewerData.editing) {
+                        input.focus();
+                    }
+                }
+            }
+        }
+
+        if ViewerData.editor-error != "": HorizontalLayout {
+            padding-left: 16px;
+            padding-right: 16px;
+            padding-bottom: 8px;
+            Text {
+                text: ViewerData.editor-error;
+                color: Theme.error;
+                font-size: 14px;
+                wrap: word-wrap;
+            }
+        }
+
+        HorizontalLayout {
+            vertical-stretch: 1;
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-bottom: 8px;
+
+            Rectangle {
+                background: Theme.field;
+                border-radius: 12px;
+
+                view := Flickable {
+                    x: 12px;
+                    y: 8px;
+                    width: parent.width - 24px;
+                    height: parent.height - 16px;
+                    content-height: max(input.preferred-height, self.height);
+
+                    input := TextInput {
+                        width: view.width - self.text-cursor-width;
+                        height: max(self.preferred-height, view.height);
+                        text <=> ViewerData.editor-text;
+                        single-line: false;
+                        wrap: word-wrap;
+                        color: Theme.text;
+                        font-family: Mono.family;
+                        font-size: 15px;
+                        selection-background-color: Theme.accent;
+                        selection-foreground-color: Theme.background;
+                        // Sin autocorrección: en el archivo entra justo lo que se teclea.
+                        input-method-hints: {
+                            capitalization: CapitalizationMode.none,
+                            auto-correct: false,
+                            auto-complete: false,
+                        };
+                        accessible-role: text-input;
+                        accessible-label: "Texto de la línea";
+                        accessible-value: self.text;
+                        accessible-action-set-value(value) => { self.text = value; }
+                        // El cursor, siempre a la vista.
+                        cursor-position-changed(position) => {
+                            if (position.y + view.content-y < 0) {
+                                view.content-y = -position.y;
+                            } else if (position.y + view.content-y > view.height - 24px) {
+                                view.content-y = view.height - 24px - position.y;
+                            }
+                        }
+                        init => {
+                            self.focus();
+                            // Al final: el número se recorta al largo del texto.
+                            self.set-selection-offsets(1000000000, 1000000000);
+                        }
+                    }
+                }
+            }
+        }
+
+        if ViewerData.editor-whole: HorizontalLayout {
+            alignment: start;
+            padding-left: 12px;
+            padding-bottom: 4px;
+            TextButton {
+                text: "Borrar línea";
+                clicked => { ViewerData.delete-line(); }
+            }
+        }
+    }
+}

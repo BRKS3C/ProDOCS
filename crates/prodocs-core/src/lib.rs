@@ -2,10 +2,12 @@
 
 pub mod detect;
 pub mod document;
+pub mod edit;
 pub mod grid;
 pub mod hex;
 pub mod home;
 pub mod sample;
+pub mod save;
 pub mod search;
 pub mod table;
 pub mod text;

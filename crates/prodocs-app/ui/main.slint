@@ -80,6 +80,9 @@ export component MainWindow inherits Window {
     property <bool> about-open;
     property <bool> sheet-open;
     property <string> sheet-query;
+    // Con poca altura (móvil tumbado o teclado abierto) el inicio prescinde del dibujo, para que
+    // el botón de abrir no quede cortado.
+    property <bool> low: self.height - self.inset-top - self.inset-bottom < 480px;
     // Pulsaciones de Atrás que la app ha usado y que aún no se han soltado.
     property <int> back-held;
 
@@ -131,6 +134,10 @@ export component MainWindow inherits Window {
         }
 
         VerticalLayout {
+            // Con posición propia, la ventana no toma su tamaño de este contenido y `low` puede
+            // depender de la altura sin formar un bucle.
+            x: 0px;
+            y: 0px;
             padding-top: root.inset-top;
             padding-bottom: root.inset-bottom;
             padding-left: root.inset-left;
@@ -223,10 +230,12 @@ export component MainWindow inherits Window {
 
                     VerticalLayout {
                         alignment: center;
-                        padding: 32px;
-                        spacing: 12px;
+                        padding: root.low ? 8px : 32px;
+                        padding-left: 32px;
+                        padding-right: 32px;
+                        spacing: root.low ? 8px : 12px;
 
-                        HorizontalLayout {
+                        if !root.low: HorizontalLayout {
                             alignment: center;
                             Rectangle {
                                 width: 88px;
@@ -265,7 +274,7 @@ export component MainWindow inherits Window {
 
                         HorizontalLayout {
                             alignment: center;
-                            padding-top: 8px;
+                            padding-top: root.low ? 0px : 8px;
                             PrimaryButton {
                                 text: "Abrir archivo";
                                 clicked => {

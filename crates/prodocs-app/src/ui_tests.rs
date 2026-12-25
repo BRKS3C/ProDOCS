@@ -1025,3 +1025,20 @@ fn if_the_file_picker_cannot_be_shown_the_screen_says_so() {
     assert!(accepted(&ui, back_pressed()), "se vuelve al inicio");
     assert!(by_label(&ui, "Ningún archivo abierto").is_some());
 }
+
+#[test]
+fn in_landscape_the_open_button_is_still_fully_on_screen() {
+    let ui = window();
+    // Un móvil pequeño tumbado.
+    let (width, height) = (720.0, 360.0);
+    ui.window().set_size(LogicalSize::new(width, height));
+    let button = by_label(&ui, "Abrir archivo").expect("botón para abrir un archivo");
+    let top = button.absolute_position().y;
+    let search = search_box(&ui);
+    let search_bottom = search.absolute_position().y + search.size().height;
+    assert!(top >= search_bottom, "no se mete bajo la búsqueda: {top}");
+    assert!(
+        top + button.size().height <= height,
+        "no queda cortado: {top}"
+    );
+}

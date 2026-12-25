@@ -399,13 +399,20 @@ Pedido el 2026-12-26, sin hacer (prompts 14d a 14f): la app se actualiza sola.
 
 ## Antes de publicar
 
-- **Licencia de Slint**: poner su insignia en la página pública de descarga (como la app no
-  la muestra, es la condición que queda para usar la licencia gratuita), o cambiar de licencia.
-- Generar la lista completa de avisos de terceros para `THIRD_PARTY_NOTICES.md`: todas las
-  crates con su texto de licencia y las bibliotecas que Skia lleva dentro (FreeType, libpng,
-  zlib…), y publicarla junto a la descarga.
-- Quitar las rutas del PC (llevan el nombre de usuario de Windows) que quedan dentro de la
-  librería compilada (`--remap-path-prefix`).
+Hecho el 2026-12-26 (prompt 14d):
+
+- **Licencia de Slint**: su insignia está en `README.md`, la página pública de descarga. La app
+  no la muestra, así que es la condición que queda para usar la licencia gratuita.
+- **Avisos de terceros**: `THIRD_PARTY_NOTICES.md` lo escribe `tools/third-party-notices.ps1`
+  (crates con `cargo-about`, biblioteca estándar de Rust, Skia y lo que lleva dentro, y lo del
+  NDK). Un test falla si una crate del APK no sale.
+- **Sin rutas del PC**: el guion de empaquetado las sustituye al compilar y falla si el APK
+  lleva el nombre de usuario de Windows.
+
+Falta:
+
+- Adjuntar `THIRD_PARTY_NOTICES.md` a cada *release*, junto al APK (prompt 14e).
+- **Licencia del propio proyecto**: sin elegir; es cosa tuya (ver «Decisiones abiertas»).
 - Icono propio de la app (ahora sale el genérico de Android).
 
 ## Decisiones tomadas

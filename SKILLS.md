@@ -298,6 +298,33 @@ Plantilla para cada receta nueva:
 - **Comprobado**: 2026-12-25. `hola-android` (725 KB, `x86_64`) en el emulador y `arm64-v8a` en
   el móvil.
 
+### Que el APK no lleve rutas del PC
+- **Qué pasaba**: la librería llevaba ~400 rutas como `C:\Users\<usuario>\.cargo\…`, de los
+  mensajes de `panic` de las crates, de la biblioteca estándar (con `rust-src` instalado) y del
+  código que genera Slint. `strip = true` no las quita: están en los datos, no en los símbolos.
+- **Cómo**: `tools\build-apk.ps1` compila con `--remap-path-prefix` para la carpeta del
+  usuario, `.cargo`, `.rustup` y el proyecto (en `CARGO_ENCODED_RUSTFLAGS`), y después
+  `tools\check-apk-paths.ps1` abre el APK y busca el nombre de usuario y la carpeta del
+  proyecto en cada archivo, en UTF-8 y UTF-16. Si aparecen, borra el APK y falla.
+- **Ojo**: un `cargo ndk build` a mano no lleva esas opciones: lo que se publica sale siempre
+  del guion.
+- **Comprobado**: 2026-12-26.
+
+### Avisos de terceros (`THIRD_PARTY_NOTICES.md`)
+- **Cuándo**: al cambiar las dependencias o la versión de Rust (el test
+  `cada_crate_del_apk_sale_en_los_avisos_de_terceros` falla si falta una crate).
+- **Cómo**: `powershell -NoProfile -ExecutionPolicy Bypass -File tools\third-party-notices.ps1`.
+  Necesita `cargo install cargo-about --locked --features cli` y el componente `rust-src`. El
+  texto fijo está en `tools\notices\notices.md`. Al cambiar la versión de `skia-bindings`
+  descarga solo las licencias de la Skia que toca (con `-Fetch`, siempre).
+- **Ojo**:
+  - `cargo about` no lista las crates de Slint en los textos (no traen archivo de licencia): la
+    suya se copia de la crate `slint`.
+  - Qué bibliotecas lleva Skia dentro se ve con `llvm-ar t libskia.a` (en
+    `target\aarch64-linux-android\release\build\skia-bindings\…\out\skia\`). Si al actualizar
+    aparece otra (HarfBuzz, ICU, libwebp…), añadirla en el guion y en `notices.md`.
+- **Comprobado**: 2026-12-26.
+
 ### NativeActivity en Rust (crate `android-activity`)
 - **Cómo**: `android-activity` 0.6 con la característica `native-activity`, un
   `#[unsafe(no_mangle)] fn android_main(app: AndroidApp)` y el meta-data

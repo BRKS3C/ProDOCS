@@ -208,17 +208,67 @@ Plantilla para cada receta nueva:
   30.0.16248370, la imagen `android-37.0;google_apis;x86_64` y el AVD `ProDOCS_API37`.
 
 ### Emulador y adb
-- **Requisito**: la "Plataforma del hipervisor de Windows" (WHPX) activada y el equipo
-  reiniciado. Se comprueba con `emulator -accel-check`.
-- **Cómo** (⚠️ pendiente de verificar tras el reinicio):
+- **Requisito**: la "Plataforma del hipervisor de Windows" (WHPX) activada. Se comprueba con
+  `emulator -accel-check`, que debe decir "WHPX … is installed and usable".
+- **Cómo**: `tests\android\run-on-emulator.ps1` hace todo (arrancar, esperar, instalar, lanzar
+  en frío, capturar, guardar logcat y buscar fallos):
   ```powershell
-  emulator -avd ProDOCS_APINN -no-snapshot-save        # arrancar
-  adb wait-for-device
-  adb install -r app.apk                               # instalar o actualizar la app
-  adb shell am start -n <paquete>/<actividad>          # lanzarla
-  adb exec-out screencap -p > captura.png              # captura de pantalla
-  adb logcat -d *:E                                    # errores recientes
+  powershell -NoProfile -ExecutionPolicy Bypass -File tests\android\run-on-emulator.ps1 `
+      -Apk <app.apk> -ExpectLog '<texto>' -ExpectColor RRGGBB
   ```
+  A mano: `emulator -avd ProDOCS_API37 -no-snapshot-save`, `adb wait-for-device`,
+  `adb shell getprop sys.boot_completed`, `adb install -r`, `adb shell am start -W -n …`.
+- **Ojo**:
+  - En PowerShell 5.1, `adb exec-out screencap -p > x.png` corrompe el PNG: usar
+    `screencap -p /sdcard/x.png` y `adb pull`. En Git Bash la redirección sí funciona.
+  - Instalar encima con la app en primer plano hace que el siguiente `am start` no sea en frío
+    (`LaunchState: UNKNOWN` o `WARM`, `TotalTime: 0`). Antes de instalar hay que ir a Inicio y
+    hacer `am force-stop`, y comprobar que sale `LaunchState: COLD`.
+- **Comprobado**: 2026-12-25. Arranca en unos 20-60 s; 8 de 8 arranques en frío.
+
+### Probar en el móvil
+- **Cómo**: el móvil con "Depuración por USB", conectado y desbloqueado. El mismo guion con
+  `-Device`, y el ciclo de vida de `prototypes/hola-android/test-lifecycle.ps1 -Device`.
+- **Ojo**:
+  - El móvil del usuario (nubia, Android 16, `arm64-v8a`) trae el log silenciado
+    (`log.tag=S`): no sale nada de las apps nativas. Se activan solo las etiquetas necesarias
+    con `adb shell setprop log.tag.<etiqueta> VERBOSE` y se restauran (lo hacen los guiones).
+    La etiqueta propia de una app se pasa con `-LogTag`.
+  - Es un móvil personal: no borrar su logcat, guardar solo las líneas de la app y capturar
+    solo con la app en primer plano.
+  - No apagar la pantalla desde una prueba: se bloquea y no se puede seguir.
+- **Comprobado**: 2026-12-25.
+
+### Empaquetar un APK sin Gradle
+- **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
+  `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,
+  `jar --no-compress`, `zipalign -P 16` y `apksigner` (clave de depuración en
+  `~\.android\debug.keystore`, que crea si falta).
+- **Por qué así** (2026-12-25): `cargo-apk` no publica desde 2023 y `xbuild`, desde 2022;
+  `cargo-apk2` está activo pero es de un solo autor; Gradle obliga a escribir configuración en
+  Kotlin o Groovy. `cargo-ndk` se mantiene y ya estaba instalado, y el resto son herramientas
+  oficiales: el manifiesto queda bajo control (lo necesitará «Abrir con»).
+- **Ojo**:
+  - `cargo ndk` busca el `Cargo.toml` en la carpeta actual aunque se le pase `--manifest-path`.
+  - Con `powershell -File`, una lista como `x86_64,arm64-v8a` llega como un solo texto.
+  - El `.so` va sin comprimir y con `android:extractNativeLibs="false"`; el NDK r30 ya alinea
+    los segmentos a 16 KB.
+- **Comprobado**: 2026-12-25. `hola-android` (725 KB, `x86_64`) en el emulador y `arm64-v8a` en
+  el móvil.
+
+### NativeActivity en Rust (crate `android-activity`)
+- **Cómo**: `android-activity` 0.6 con la característica `native-activity`, un
+  `#[unsafe(no_mangle)] fn android_main(app: AndroidApp)` y el meta-data
+  `android.app.lib_name`. Ejemplo en `prototypes/hola-android/` (rama `proto/hola-android`).
+- **Ojo**:
+  - `android_main` se vuelve a llamar en el mismo proceso si Android recrea la actividad (por
+    ejemplo, al cambiar el tamaño de la letra).
+  - Hay que consumir los eventos de entrada aunque no se usen, o sale un ANR.
+  - `cargo clippy` en el PC no ve el código con `cfg(target_os = "android")`: pasar también
+    `cargo ndk -t x86_64 -P 26 clippy --all-targets -- -D warnings`.
+  - Un `panic` sale en logcat como `RustStdoutStderr` y en el *tombstone* (`Abort message`).
+- **Comprobado**: 2026-12-25. Inicio, giro, pantalla apagada, modo oscuro, toques, Atrás y
+  actividad recreada; 0 ticks de CPU en reposo.
 
 ## Git y GitHub
 

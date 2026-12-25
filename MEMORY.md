@@ -31,6 +31,8 @@ se borra.
 - **Los comandos de shell van siempre a segundo plano**, sin que tenga que pulsar Ctrl+B:
   Claude los lanza con `run_in_background` y, además, `~/.claude/settings.json` pasa solo a
   segundo plano los que duren más de 2 s (receta en `SKILLS.md`). (2026-12-25)
+- **Con su móvil conectado por adb, se prueba en el móvil**; el emulador, solo cuando no esté.
+  Dio vía libre. Es personal: solo lo de la app. (2026-12-25)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
 - Para ahorrar tokens en código grande, usar **graphify**. (2026-12-18)
 - **No quiere aceptar avisos de UAC** (quiere poder no estar delante del PC): lo que necesite
@@ -46,6 +48,7 @@ se borra.
 
 ## Lo que ha decidido o rechazado
 
+- La interfaz es **moderna y se hace con Slint**. (2026-12-25)
 - ProDOCS es un **proyecto propio**: la documentación lo presenta como tal, sin referencias a otros proyectos.
   (2026-12-18)
 - Desinstalar simplewall fue petición suya. **No quiso activar el Firewall de Windows**; aun

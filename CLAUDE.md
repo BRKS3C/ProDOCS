@@ -138,9 +138,10 @@ se hace**, no solo al final de la sesión.
    - `cargo fmt --all -- --check`
    - `cargo clippy --workspace --all-targets -- -D warnings`
    - `cargo test --workspace`
-   - **prueba en el emulador** (ver "Probar en Android"), si el cambio afecta a la interfaz
-     o a la integración con Android. Claude la hace él mismo: instala el APK, usa la función
-     y revisa capturas y `logcat`.
+   - **prueba en Android** (ver "Probar en Android"), si el cambio afecta a la interfaz
+     o a la integración con Android: en el móvil del usuario si está conectado y, si no, en
+     el emulador. Claude la hace él mismo: instala el APK, usa la función y revisa capturas y
+     `logcat`.
 4. El resultado se registra en `tests/reports/` con la plantilla `tests/reports/_PLANTILLA.md`.
 5. Si algo falla, no se fusiona. Nunca se borra, se ignora (`#[ignore]`) ni se debilita un
    test para que pase sin que el usuario lo apruebe explícitamente.
@@ -182,14 +183,15 @@ seguridad sean **efectivos y reales**, el programa se adapta a ellos, y nunca al
 
 ## Probar en Android
 
-- **Emulador**: un AVD x86_64 llamado `ProDOCS_API<nivel>` (el nombre exacto se consulta con
-  `emulator -list-avds`). Necesita la "Plataforma del hipervisor de Windows" (WHPX), que ya
-  está activada.
+- **Primero el móvil** (decisión del usuario, 2026-12-25): si está conectado, las pruebas se
+  hacen en él, con `-Device`. Es su móvil personal: ver `SKILLS.md`, "Probar en el móvil".
+- **Emulador**, cuando no esté el móvil: un AVD x86_64 llamado `ProDOCS_API<nivel>` (el nombre
+  exacto se consulta con `emulator -list-avds`). Necesita la "Plataforma del hipervisor de
+  Windows" (WHPX), que ya está activada.
 - **Herramientas**: `adb`, `emulator` y `avdmanager`, en el PATH. Las recetas concretas están
   en `SKILLS.md`, en "Android".
-- **Cómo se verifica** una función de interfaz: arrancar el emulador, `adb install -r`,
-  lanzar la app, reproducir el caso, `adb exec-out screencap -p` para ver la pantalla y
-  `adb logcat` para buscar errores o *panics*.
+- **Cómo se verifica** una función de interfaz: con `tests/android/run-on-emulator.ps1`
+  (instala, lanza en frío, captura y revisa `logcat`), y después reproducir el caso.
 
 ## Herramientas de Claude en este proyecto
 
@@ -256,6 +258,7 @@ ProDOCS/
 ├── CLAUDE.md  MEMORY.md  PROGRESS.md  PLANS.md  SKILLS.md
 ├── .gitignore  .gitattributes
 ├── prompts/               Prompts por partes para sesiones futuras (ver prompts/README.md)
+├── tools/                 Guiones de compilación y empaquetado (APK)
 └── tests/                 Tests y material de pruebas (ver tests/README.md)
     ├── integration/       Tests de integración entre módulos
     ├── roundtrip/         Abrir y guardar sin cambios produce los mismos bytes
@@ -265,8 +268,8 @@ ProDOCS/
     └── reports/           Informe de cada ejecución de tests antes de fusionar
 ```
 
-El código (workspace de Cargo y proyecto Android) se añadirá cuando se elija el framework de
-interfaz (ver "Decisiones abiertas" en `PLANS.md`).
+La interfaz se hace con Slint (`PLANS.md`, "Interfaz: Slint"). El workspace de Cargo se crea en
+`prompts/02-app-slint.md`.
 
 ## Entorno
 

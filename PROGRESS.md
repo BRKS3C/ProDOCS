@@ -5,18 +5,16 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 1 (requisitos y arquitectura) y 2 (toolchain), en paralelo.
-- **Último hito**: requisitos R1–R4 recogidos, el proyecto renombrado a **ProDOCS** y el
-  toolchain de Rust y Android instalado y **verificado de principio a fin**. Se compiló una
-  librería Rust a `.so` para arm64 y x86_64, y `cargo fmt`, `clippy` y `test` pasan.
-- **Pendiente del usuario**: **reiniciar el PC**. Lo necesitan el emulador (WHPX), Visual
-  Studio Build Tools y Claude Code para cargar el MCP de Helium.
-- **Siguiente paso**: tras reiniciar el PC, `prompts/01-emulador-y-primera-app.md`. El índice
-  completo está en `prompts/README.md`: emulador, tres prototipos de interfaz y decisión.
+- **Fase**: 2 (toolchain y esqueleto). El framework de interfaz es **Slint**.
+- **Último hito**: una app Android escrita solo en Rust se compila, se empaqueta y funciona en
+  el emulador y en el móvil del usuario. Hay guiones para empaquetar y probar.
+- **Pendiente del usuario**: nada.
+- **Siguiente paso**: `prompts/02-app-slint.md`. El índice completo está en
+  `prompts/README.md`.
 
 ## Entorno de la máquina
 
-Actualizado el 2026-12-18:
+Actualizado el 2026-12-25:
 
 | Herramienta | Estado | Dónde |
 | --- | --- | --- |
@@ -30,8 +28,10 @@ Actualizado el 2026-12-18:
 | Android cmdline-tools **22.0** (no la 24.0: ver `SKILLS.md`) | ✅ | `ANDROID_HOME` = `%LOCALAPPDATA%\Android\Sdk` |
 | platform-tools 37.0.3 (`adb` 1.0.41), emulador 37.3.10, plataforma `android-37.2`, build-tools 37.0.0 | ✅ | `ANDROID_HOME` |
 | NDK r30 (30.0.16248370) | ✅ | `ANDROID_NDK_HOME` |
-| Imagen `android-37.0;google_apis;x86_64` y AVD `ProDOCS_API37` (Pixel 8, 4 GB de RAM, teclado del PC) | ✅ creado; ⚠️ falta arrancarlo tras el reinicio | `%USERPROFILE%\.android\avd` |
-| Plataforma del hipervisor de Windows (WHPX) | ✅ activada, **falta reiniciar** | — |
+| Imagen `android-37.0;google_apis;x86_64` y AVD `ProDOCS_API37` (Pixel 8, 4 GB de RAM, teclado del PC) | ✅ arranca (2026-12-25) | `%USERPROFILE%\.android\avd` |
+| Plataforma del hipervisor de Windows (WHPX) | ✅ instalada y usable | — |
+| Clave de depuración de Android (la crea `tools\build-apk.ps1`) | ✅ | `%USERPROFILE%\.android\debug.keystore` |
+| Móvil del usuario para pruebas (nubia, Android 16, `arm64-v8a`; log silenciado de fábrica) | ✅ por USB cuando lo conecta | — |
 | Navegador Helium 0.23.3.1 | ✅ | `%LOCALAPPDATA%\imput\Helium` |
 | MCP `helium` (`helium-devtools-mcp@1.1.1-helium.1`, ámbito de usuario) | ✅ registrado y usado (2026-12-18, desde ReWALL); se cierra al terminar | `~/.claude.json` |
 | Tarea de administrador sin UAC (`\Claude\AdminRunner`) | ✅ instalada y comprobada (2026-12-18) | `C:\ProgramData\ClaudeAdmin` |
@@ -42,6 +42,23 @@ Actualizado el 2026-12-18:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 01: emulador, primera app en Rust, móvil y decisión de usar Slint
+
+- **Hecho**:
+  - Emulador `ProDOCS_API37` comprobado (WHPX).
+  - `prototypes/hola-android/` en la rama `proto/hola-android`: `NativeActivity` en Rust que
+    pinta la pantalla y escribe «ProDOCS hola», con su prueba de ciclo de vida.
+  - `tools/build-apk.ps1` y `tests/android/run-on-emulator.ps1` (emulador y móvil), en `main`.
+  - Decisiones del usuario: la interfaz es moderna y con **Slint**; puede conectar su móvil
+    para probar ahí; los comandos de shell, a segundo plano.
+  - Prompts: hecho el 01; los de comparar frameworks (02 a 05) se sustituyen por los nuevos
+    02 a 07.
+- **Tests**: `fmt`, `clippy` (PC y Android) y `test` en verde; ciclo de vida en verde en el
+  emulador y en el móvil. Informe en `tests/reports/2026-12-25-feat-guion-emulador.md`.
+- **No hecho**: la revisión con `security-audit` y la consulta de avisos de dependencias, por
+  petición del usuario en esta tarea. La regla de `CLAUDE.md` sigue igual.
+- **Siguiente paso**: `prompts/02-app-slint.md`.
 
 ### 2026-12-20 — Reglas: borrar prompts sin esperar y seguridad con `security-audit` (desde una sesión de ReWALL)
 

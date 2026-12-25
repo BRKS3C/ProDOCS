@@ -35,6 +35,9 @@ foreach ($name in 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME') {
     if (-not [Environment]::GetEnvironmentVariable($name)) { throw "Falta la variable $name" }
 }
 
+# Con "powershell -File", "-Abi x86_64,arm64-v8a" llega como un solo texto.
+$Abi = @($Abi -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+
 $CrateDir = (Resolve-Path -LiteralPath $CrateDir -ErrorAction Stop).Path
 $manifest = Join-Path $CrateDir 'AndroidManifest.xml'
 [xml]$xml = Get-Content -LiteralPath $manifest -Raw -ErrorAction Stop

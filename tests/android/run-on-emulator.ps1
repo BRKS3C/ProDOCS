@@ -10,8 +10,9 @@ Uso:
 Deja en OutDir (por defecto tests\android\out\<fecha-hora>): screen.png, logcat.txt, crash.txt
 y start.txt (salida de "am start -W", con TotalTime).
 
-Sale con 1 si la app no se instala o no arranca, si el proceso muere, si hay un fallo o un ANR
-suyo, o si no se cumple -ExpectLog o -ExpectColor. -ExpectColor compara el pixel central.
+Sale con 1 si la app no se instala o no arranca, si el arranque no es en frio, si el proceso
+muere, si hay un fallo o un ANR suyo, o si no se cumple -ExpectLog o -ExpectColor.
+-ExpectColor compara el pixel central.
 #>
 [CmdletBinding()]
 param(
@@ -47,7 +48,8 @@ function Stop-Run([string]$Message) {
 # Numero de serie del emulador en marcha con ese AVD, o $null.
 function Find-EmulatorSerial {
     foreach ($line in (& $adb devices)) {
-        if ($line -match '^(emulator-\d+)\s+device') {
+        # En cualquier estado: uno que aun esta "offline" ya esta en marcha y no se abre otro.
+        if ($line -match '^(emulator-\d+)\s') {
             $serial = $Matches[1]
             $name = & $adb -s $serial emu avd name 2>$null | Select-Object -First 1
             if ("$name".Trim() -eq $Avd) { return $serial }
@@ -95,7 +97,10 @@ Write-Output "Emulador $serial listo en $([int]$timer.Elapsed.TotalSeconds) s"
 & $adb -s $serial shell input keyevent KEYCODE_WAKEUP | Out-Null
 & $adb -s $serial shell wm dismiss-keyguard | Out-Null
 
-# 2. Instalar
+# 2. Instalar. Antes se cierra la app y se va a Inicio: si se instala encima con la app en primer
+# plano, el siguiente "am start" suele encontrarla ya abierta y el arranque no es en frio.
+& $adb -s $serial shell input keyevent KEYCODE_HOME | Out-Null
+& $adb -s $serial shell am force-stop $package | Out-Null
 $install = & $adb -s $serial install -r $Apk 2>&1
 if ($LASTEXITCODE -ne 0 -or -not ($install -match 'Success')) {
     Stop-Run "no se ha instalado: $($install -join ' ')"
@@ -108,6 +113,8 @@ $start = & $adb -s $serial shell am start -W -n "$package/$activity" 2>&1
 $start | Set-Content -LiteralPath (Join-Path $OutDir 'start.txt') -Encoding utf8
 if (-not ($start -match 'Status: ok')) { Stop-Run "no arranca: $($start -join ' ')" }
 $totalTime = $start | Select-String -Pattern 'TotalTime:\s*(\d+)' |
+    ForEach-Object { $_.Matches[0].Groups[1].Value }
+$launchState = $start | Select-String -Pattern 'LaunchState:\s*(\w+)' |
     ForEach-Object { $_.Matches[0].Groups[1].Value }
 Start-Sleep -Seconds $WaitSeconds
 
@@ -127,6 +134,8 @@ $crash = & $adb -s $serial logcat -b crash -d
 
 # 5. Comprobaciones
 $failures = @()
+# TotalTime solo mide el arranque en frio si de verdad lo ha sido.
+if ($launchState -ne 'COLD') { $failures += "el arranque no ha sido en frio (LaunchState: $launchState)" }
 $appPid = "$(& $adb -s $serial shell pidof $package)".Trim()
 if (-not $appPid) { $failures += "el proceso $package no esta en marcha" }
 if ($crash -match [regex]::Escape($package)) { $failures += "hay un fallo de $package (crash.txt)" }

@@ -189,7 +189,7 @@ Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede 
 
 ## Leer XLSX
 
-Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`); todavía no se ve en la app.
+Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`) y visible en la app (ver «Ver XLSX»).
 
 - **Con qué** (decidido al implementarlo): `zip` (deflate con `zlib-rs`) y `quick-xml`, las dos
   en Rust, sin partes en C, y un lector propio encima. Descartado `calamine`: no da el formato
@@ -225,7 +225,27 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`); todavía no se ve en la ap
 - **No se lee**: formato condicional (los cuadrantes vistos no lo usan), bordes, cursiva, tamaño
   de letra ni altura de las filas.
 
-**Falta** (lo que sigue de la fase 4 y lo no pedido todavía): verlo en la app y editar.
+**Falta** (lo que sigue de la fase 4 y lo no pedido todavía): buscar con enfoque en el libro y
+editar.
+
+## Ver XLSX
+
+Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`, `book.rs` y
+`book.slint`). Lo decidido al implementarlo (se puede cambiar):
+
+- **Reconocerlo**: por el contenido. Un ZIP que no es un libro se ve como binario. Un libro que
+  no se puede leer (cortado, dañado, `.xls` antiguo o con contraseña, `.xlsb` o demasiado
+  grande) se ve como bytes, con un aviso que dice por qué.
+- **Medidas**: un píxel de Excel es un punto de pantalla (dp), así que se ve como en Excel al
+  100 %. Las filas miden todas 28 dp (la altura de cada una no se lee) y el texto va en una línea
+  y, si no cabe, acaba en «…».
+- **Ocultas** (filas, columnas y hojas): no se ven, como en Excel.
+- **Inmovilizadas**: no se mueven, salvo que ocupen tanto que no dejen ver lo demás (queden
+  menos de 80 dp a lo ancho o de 3 filas a lo alto); entonces se desplazan con el resto.
+- **Colores**: los del archivo. Sin color propio, los de la app; en el tema oscuro, la letra de
+  color sobre celdas sin relleno se aclara para que se lea.
+- **Pestañas** abajo, como en Excel; cada hoja conserva dónde se dejó.
+- **Solo lectura**, y la pantalla lo dice. Sin búsqueda hasta que llegue la de enfoque.
 
 ## Integración con Android
 

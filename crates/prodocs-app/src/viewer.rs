@@ -92,6 +92,7 @@ pub fn show(ui: &MainWindow, mut view: View) {
     data.set_focused(false);
     data.set_offset_y(0.0);
     data.invoke_close();
+    data.set_notice(view.notice().unwrap_or_default().into());
     data.set_editable(view.is_editable());
     data.set_rows(ModelRc::new(Rows {
         view: Rc::new(RefCell::new(view)),

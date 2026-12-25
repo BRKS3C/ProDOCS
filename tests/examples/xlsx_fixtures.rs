@@ -5,7 +5,7 @@
 //! `cargo run -p prodocs-tests --example xlsx_fixtures`
 //!
 //! Con `-- medir` no escribe nada: mide lo que tarda leer una hoja de 10.000 × 30 (con
-//! `--release`).
+//! `--release`). Con `-- grande <archivo>` la escribe ahí, para medir en Android.
 //!
 //! Los tests describen lo que hay en estos archivos: si cambia el contenido, cambian los tests.
 
@@ -870,8 +870,15 @@ fn measure() {
 }
 
 fn main() {
-    if std::env::args().nth(1).as_deref() == Some("medir") {
-        return measure();
+    match std::env::args().nth(1).as_deref() {
+        Some("medir") => return measure(),
+        Some("grande") => {
+            let path = std::env::args().nth(2).expect("dónde escribirla");
+            let bytes = workbook(&[large(false)], true, styles_xml(), None);
+            std::fs::write(&path, &bytes).expect("escribir la hoja grande");
+            return println!("{path}: {} bytes", bytes.len());
+        }
+        _ => {}
     }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/data/xlsx");
     std::fs::create_dir_all(&folder).expect("la carpeta");

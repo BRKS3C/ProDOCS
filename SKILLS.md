@@ -392,6 +392,12 @@ Plantilla para cada receta nueva:
   - `dispatch_event_with_result` dice si la interfaz ha usado una tecla.
   - Para simular barras del sistema y teclado, la ventana expone `inset-top`, `inset-bottom`…
     como propiedades propias (las de Slint son de solo lectura).
+  - Slint no calcula lo que nadie mira: para contar llamadas (un *callback* espía), antes hay
+    que leer los elementos.
+  - La repetición de `placed` no queda seguida si hay dos elementos en el mismo sitio: ordenar
+    por posición **y** texto antes de quitar repetidos.
+  - Un gesto en una ventana redimensionada va al centro de esa ventana (`ui.window().size()`),
+    no al de la pantalla de siempre: si cae fuera, no pasa nada y el test engaña.
 - **Comprobado**: 2026-12-25.
 
 ### Atrás, teclado y barras del sistema

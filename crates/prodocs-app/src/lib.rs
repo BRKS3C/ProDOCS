@@ -4,6 +4,7 @@ slint::include_modules!();
 
 #[cfg(target_os = "android")]
 mod android;
+mod book;
 pub mod opened;
 mod sheet;
 #[cfg(test)]
@@ -23,6 +24,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
     });
     sheet::connect(&ui);
     viewer::connect(&ui);
+    book::connect(&ui);
     Ok(ui)
 }
 
@@ -173,17 +175,28 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
         }
         // Mirar qué es y partirlo en filas también va fuera de la interfaz.
         let result = result.map(|document| {
+            use prodocs_core::content::{Content, prepare};
+
             let started = std::time::Instant::now();
-            let mut view = prodocs_core::view::View::new(document, width);
-            if writable {
-                view.allow_saving();
+            let mut content = prepare(document, width);
+            match &mut content {
+                Content::Rows(view) => {
+                    if writable {
+                        view.allow_saving();
+                    }
+                    log::info!(
+                        "vista preparada: {} filas en {} ms",
+                        view.rows(),
+                        started.elapsed().as_millis()
+                    );
+                }
+                Content::Book(book) => log::info!(
+                    "libro preparado: {} hojas en {} ms",
+                    book.tabs().count(),
+                    started.elapsed().as_millis()
+                ),
             }
-            log::info!(
-                "vista preparada: {} filas en {} ms",
-                view.rows(),
-                started.elapsed().as_millis()
-            );
-            view
+            content
         });
         let shown = ui.upgrade_in_event_loop(move |ui| {
             opened::show_view_if_current(&ui, request, result);

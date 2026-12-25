@@ -4,8 +4,10 @@ import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Sheet, SheetData, Span } from "sheet.slint";
 import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
+import { BookCellData, BookColumn, BookData, BookMerge, BookView } from "book.slint";
 
 export { Theme, SheetData, Span, ViewerData, ViewerRow }
+export { BookCellData, BookColumn, BookData, BookMerge }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
@@ -27,6 +29,7 @@ export global OpenedData {
         self.open = false;
         self.viewing = false;
         ViewerData.close();
+        BookData.close();
     }
 }
 
@@ -247,7 +250,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if OpenedData.viewing: HorizontalLayout {
+                if OpenedData.viewing && !BookData.open: HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 4px;
@@ -261,7 +264,7 @@ export component MainWindow inherits Window {
 
                 if OpenedData.viewing: Text {
                     height: 24px;
-                    text: ViewerData.description;
+                    text: BookData.open ? BookData.description : ViewerData.description;
                     color: Theme.muted;
                     font-size: 13px;
                     horizontal-alignment: center;
@@ -269,9 +272,26 @@ export component MainWindow inherits Window {
                     overflow: elide;
                 }
 
-                if OpenedData.viewing: FileView {
+                if OpenedData.viewing && ViewerData.notice != "": HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-bottom: 6px;
+                    Text {
+                        text: ViewerData.notice;
+                        color: Theme.error;
+                        font-size: 14px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+
+                if OpenedData.viewing && !BookData.open: FileView {
                     vertical-stretch: 1;
                     char-width: root.char-width;
+                }
+
+                if OpenedData.viewing && BookData.open: BookView {
+                    vertical-stretch: 1;
                 }
 
                 if !OpenedData.viewing: VerticalLayout {

@@ -2092,6 +2092,7 @@ dependencies = [
  "prodocs-core",
  "slint",
  "slint-build",
+ "zip",
 ]
 
 [[package]]

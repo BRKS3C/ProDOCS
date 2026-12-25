@@ -1,6 +1,8 @@
 //! Tests de la interfaz sin pantalla (`i-slint-backend-testing`). Describen lo que pide cada
 //! pantalla: se escribieron antes que la interfaz.
 
+mod book;
+
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::Duration;

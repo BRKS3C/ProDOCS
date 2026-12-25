@@ -25,6 +25,8 @@ export global ViewerData {
     in property <int> margin;
     /// Qué se está viendo.
     in property <string> description;
+    /// Por qué no se ve de otra manera.
+    in-out property <string> notice;
     /// La búsqueda tiene la vista reducida.
     in property <bool> focused;
     in-out property <length> offset-y;
@@ -63,6 +65,7 @@ export global ViewerData {
     /// Suelta el archivo.
     public function close() {
         self.rows = [];
+        self.notice = "";
         self.editable = false;
         self.unsaved = false;
         self.saving = false;

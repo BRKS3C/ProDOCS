@@ -28,6 +28,8 @@ pub struct View {
     saved: u64,
     /// Lo que hay en el archivo.
     on_disk: Bytes,
+    /// Por qué no se enseña de otra manera.
+    notice: Option<String>,
 }
 
 /// El contenido en un momento dado, para guardarlo mientras se sigue usando.
@@ -82,12 +84,22 @@ impl View {
             changes: 0,
             saved: 0,
             on_disk,
+            notice: None,
         }
     }
 
     /// Se puede escribir en el archivo: si es texto, se puede editar.
     pub fn allow_saving(&mut self) {
         self.can_save = true;
+    }
+
+    /// Lo que se avisa sobre el archivo, encima de su contenido.
+    pub fn set_notice(&mut self, notice: String) {
+        self.notice = Some(notice);
+    }
+
+    pub fn notice(&self) -> Option<&str> {
+        self.notice.as_deref()
     }
 
     pub fn is_editable(&self) -> bool {

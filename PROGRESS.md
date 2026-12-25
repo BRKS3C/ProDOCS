@@ -6,7 +6,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 4 (XLSX y búsqueda con enfoque) terminada.
-- **Último hito**: la hoja de Excel se amplía y se reduce con dos dedos (50 %–200 %). En `main`.
+- **Último hito**: la lógica para cambiar una celda de Excel sin alterar lo demás (aún no está
+  en la app). En `main`.
 - **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
   ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
 - **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
@@ -16,7 +17,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
   archivo que deja la búsqueda (5 por MB), que no depende del ancho; para eso la app tendría que
   escribir también ese número en el registro. No se ha cambiado nada.
-- **Siguiente paso**: `prompts/13-xlsx-guardar-celda.md`; después, 13b y 14 (editar XLSX). El
+- **Siguiente paso**: `prompts/13b-xlsx-totales.md`; después, 14 (editar XLSX en la app). El
   índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -49,6 +50,21 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 13: cambiar una celda de un XLSX sin alterar lo demás
+
+- **Hecho**:
+  - `prodocs-core` da los bytes del libro nuevo (`Workbook::edit`): en la hoja solo cambia la
+    celda, lo demás se copia con sus bytes comprimidos y se pide a Excel que recalcule.
+  - 359 tests en verde. `openpyxl` abre lo guardado; en copias de tus cuatro cuadrantes, 43
+    cambios de prueba sin tocar ninguna otra celda (solo se vieron números; copias borradas).
+  - Los tests encontraron y ya está arreglado: aceptar sin cambios una celda tapada por un
+    bloque combinado habría borrado el nombre del bloque.
+- **Decidido por Claude** (se puede cambiar; todo en `PLANS.md`, «Editar celdas de Excel»): en
+  una celda de horas «8» son las 8:00; «7.5» es texto (el decimal es la coma); no se respeta la
+  protección de hoja de Excel; no se cambian los encabezados ni los totales de una tabla.
+- **No probado**: abrirlo con Excel, que no está en este PC.
+- **Siguiente**: `prompts/13b-xlsx-totales.md`.
 
 ### 2026-12-25 — Prompt 12: ampliar y reducir la hoja con dos dedos
 

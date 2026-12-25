@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`12-zoom.md`](12-zoom.md).
+**Siguiente**: [`13-xlsx-guardar-celda.md`](13-xlsx-guardar-celda.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,7 +16,6 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
-| 12 | [Ampliar y reducir la hoja con dos dedos](12-zoom.md) | pendiente |
 | 13 | [Cambiar una celda de un XLSX sin alterar lo demás](13-xlsx-guardar-celda.md) | pendiente |
 | 13b | [Recalcular los totales al cambiar una celda](13b-xlsx-totales.md) | pendiente |
 | 14 | [Editar una celda de Excel en la app y guardar](14-xlsx-editar.md) | pendiente |

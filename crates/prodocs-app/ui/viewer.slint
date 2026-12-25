@@ -1,0 +1,130 @@
+import { Theme } from "theme.slint";
+import { SheetData, Span } from "sheet.slint";
+
+/// La letra de ancho fijo del visor. Android trae «Droid Sans Mono»; el genérico «monospace» no
+/// lo encuentra Slint.
+export global Mono {
+    out property <string> family: "Droid Sans Mono";
+    out property <length> size: 13px;
+}
+
+/// Una fila del archivo.
+export struct ViewerRow {
+    /// Número de línea o posición.
+    margin: string,
+    text: string,
+    /// Antes de esta fila faltan otras: la búsqueda las ha quitado.
+    gap: bool,
+}
+
+/// El contenido del archivo abierto. Lo rellena la lógica en Rust.
+export global ViewerData {
+    /// Filas a la vista: todas, o las que deja la búsqueda. Solo se escriben las que se piden.
+    in-out property <[ViewerRow]> rows;
+    /// Caracteres que ocupa el margen.
+    in property <int> margin;
+    /// Qué se está viendo.
+    in property <string> description;
+    /// La búsqueda tiene la vista reducida.
+    in property <bool> focused;
+    in-out property <length> offset-y;
+    out property <length> row-height: 20px;
+
+    /// Busca en el archivo.
+    callback filter(string);
+    /// La pantalla es de otro ancho, en caracteres.
+    callback resize(int);
+}
+
+component ViewerLine inherits Rectangle {
+    in property <ViewerRow> line;
+    in property <length> margin-width;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.line.text;
+    accessible-value: root.line.margin;
+
+    Text {
+        x: 0px;
+        width: root.margin-width - 6px;
+        height: parent.height;
+        text: root.line.margin;
+        color: Theme.muted;
+        font-family: Mono.family;
+        font-size: Mono.size;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    Text {
+        x: root.margin-width + 8px;
+        width: parent.width - self.x;
+        height: parent.height;
+        text: root.line.text;
+        color: Theme.text;
+        font-family: Mono.family;
+        font-size: Mono.size;
+        vertical-alignment: center;
+        overflow: clip;
+        accessible-role: none;
+    }
+
+    if root.line.gap: Rectangle {
+        y: 0px;
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+/// El archivo, fila a fila. Solo existen las filas que caben en la pantalla (y una de más).
+export component FileView inherits Rectangle {
+    in property <length> char-width;
+    property <length> row-height: ViewerData.row-height;
+    property <length> margin-width: ViewerData.margin * root.char-width + 14px;
+    property <int> count: ViewerData.rows.length;
+    property <Span> shown:
+        SheetData.span(-body.content-y, body.height, root.row-height, root.count);
+    // Dónde cae la primera fila dibujada respecto a la vista. Es común a todas: así no se
+    // separan aunque la posición sea enorme.
+    property <length> first-y: root.shown.first * root.row-height + body.content-y;
+
+    // La fila que le toca al hueco `slot` del tramo: solo cambia cuando sale.
+    pure function index-of(slot: int) -> int {
+        return root.shown.first + Math.mod(slot - root.shown.first, root.shown.count);
+    }
+
+    clip: true;
+
+    Rectangle {
+        x: 0px;
+        width: root.margin-width;
+        background: Theme.field;
+    }
+
+    // Recibe los gestos; las filas van fuera, colocadas respecto a la vista.
+    body := Flickable {
+        content-height: root.count * root.row-height;
+        content-y <=> ViewerData.offset-y;
+    }
+
+    for slot in root.shown.count: ViewerLine {
+        property <int> index: root.index-of(slot);
+
+        x: 0px;
+        y: (self.index - root.shown.first) * root.row-height + root.first-y;
+        width: root.width;
+        height: root.row-height;
+        line: ViewerData.rows[self.index];
+        margin-width: root.margin-width;
+    }
+
+    if root.count == 0: Text {
+        width: root.width;
+        height: root.height;
+        text: ViewerData.focused ? "Sin coincidencias" : "El archivo está vacío";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

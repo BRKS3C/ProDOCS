@@ -10,9 +10,9 @@ use prodocs_core::document::Document;
 use prodocs_core::sample;
 use prodocs_core::table::Table;
 use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
-use slint::{ComponentHandle, LogicalPosition, LogicalSize, SharedString};
+use slint::{ComponentHandle, LogicalPosition, LogicalSize, Model, SharedString};
 
-use super::{MainWindow, SheetData, Theme, new_window, opened};
+use super::{MainWindow, SheetData, Theme, ViewerData, new_window, opened};
 
 /// Pantalla de un móvil (dp).
 const WIDTH: f32 = 400.0;
@@ -912,12 +912,31 @@ fn while_a_file_is_being_read_the_screen_says_so() {
 }
 
 #[test]
-fn an_opened_file_shows_its_name_and_size_and_says_it_cannot_be_seen_yet() {
+fn an_opened_file_shows_its_name_size_and_content() {
     let ui = window();
     opened::opening(&ui);
     opened::show(&ui, Ok(document("Año señalado.txt", 1_234)));
+    settle();
     assert!(by_label(&ui, "Año señalado.txt").is_some(), "el nombre");
-    assert!(by_label(&ui, "1,2 kB. Todavía no se puede ver el contenido.").is_some());
+    assert!(by_label(&ui, "Texto · UTF-8 · 1,2 kB · Solo lectura").is_some());
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert!(rows.len() > 1, "cabe a lo ancho");
+    let only_a = |row: &FileRow| !row.text.is_empty() && row.text.chars().all(|c| c == 'a');
+    assert!(rows.iter().all(only_a));
+    assert_eq!(rows[0].margin, "1");
+    assert!(rows[1..].iter().all(|row| row.margin.is_empty()));
+    // Las filas que no caben en la pantalla no se dibujan, pero están.
+    let all: String = ui
+        .global::<ViewerData>()
+        .get_rows()
+        .iter()
+        .map(|row| row.text.to_string())
+        .collect();
+    assert_eq!(
+        all,
+        "a".repeat(1_234),
+        "todo el contenido, partido en filas"
+    );
     assert!(by_label(&ui, "Abriendo el archivo…").is_none());
     assert!(by_label(&ui, "Ningún archivo abierto").is_none());
     assert_no_technology_names(&ui);
@@ -1041,4 +1060,295 @@ fn in_landscape_the_open_button_is_still_fully_on_screen() {
         top + button.size().height <= height,
         "no queda cortado: {top}"
     );
+}
+
+// ---- El visor: texto y hexadecimal ----
+
+struct FileRow {
+    y: f32,
+    height: f32,
+    /// Número de línea o posición.
+    margin: String,
+    text: String,
+}
+
+/// Las filas del visor que existen, de arriba abajo.
+fn file_rows(ui: &MainWindow) -> Vec<FileRow> {
+    let mut all: Vec<FileRow> = of_type(ui, "ViewerLine")
+        .iter()
+        .map(|element| FileRow {
+            y: element.absolute_position().y,
+            height: element.size().height,
+            margin: element.accessible_value().unwrap_or_default().to_string(),
+            text: element.accessible_label().unwrap_or_default().to_string(),
+        })
+        .collect();
+    all.sort_by(|a, b| a.y.total_cmp(&b.y));
+    all.dedup_by(|a, b| a.y == b.y && a.text == b.text);
+    all
+}
+
+/// Las filas que se ven, entre la caja de búsqueda y `bottom`. Comprueba que van seguidas, sin
+/// huecos ni solapes.
+fn visible_file_rows(ui: &MainWindow, bottom: f32) -> Vec<FileRow> {
+    let search = search_box(ui);
+    let top = search.absolute_position().y + search.size().height;
+    let mut rows = file_rows(ui);
+    rows.retain(|row| row.y < bottom && row.y + row.height > top);
+    for pair in rows.windows(2) {
+        assert!(
+            (pair[1].y - pair[0].y - pair[0].height).abs() < 0.5,
+            "hueco o solape entre «{}» y «{}»",
+            pair[0].text,
+            pair[1].text
+        );
+    }
+    rows
+}
+
+fn texts(rows: &[FileRow]) -> Vec<&str> {
+    rows.iter().map(|row| row.text.as_str()).collect()
+}
+
+fn document_with(name: &str, bytes: &[u8]) -> Document {
+    Document::read(name.into(), bytes, &std::env::temp_dir()).expect("se lee")
+}
+
+/// Un archivo abierto, ya en pantalla.
+fn open_file(ui: &MainWindow, bytes: &[u8]) {
+    opened::opening_picked(ui);
+    opened::show(ui, Ok(document_with("registro.log", bytes)));
+    settle();
+}
+
+/// «línea 1», «línea 2»…
+fn numbered(count: usize) -> Vec<u8> {
+    (1..=count)
+        .map(|n| format!("línea {n}\n"))
+        .collect::<String>()
+        .into_bytes()
+}
+
+#[test]
+fn a_text_file_is_shown_line_by_line_with_its_numbers() {
+    let ui = window();
+    open_file(&ui, "Año señalado\r\n\tcon sangría\r\n\r\nfin".as_bytes());
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert_eq!(texts(&rows), ["Año señalado", "    con sangría", "", "fin"]);
+    let margins: Vec<&str> = rows.iter().map(|row| row.margin.as_str()).collect();
+    assert_eq!(margins, ["1", "2", "3", "4"]);
+}
+
+#[test]
+fn a_binary_file_is_shown_in_hexadecimal() {
+    let ui = window();
+    open_file(&ui, b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\0\x10");
+    assert!(by_label(&ui, "Binario en hexadecimal · 20 bytes · Solo lectura").is_some());
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert_eq!(rows[0].margin, "00000000");
+    assert!(rows[0].text.starts_with("89 50 4E 47"), "{}", rows[0].text);
+    assert!(rows[0].text.contains("·PNG"), "{}", rows[0].text);
+}
+
+#[test]
+fn only_the_visible_rows_of_a_big_file_are_created() {
+    let ui = window();
+    let total = 100_000;
+    open_file(&ui, &numbered(total));
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert_eq!(rows[0].text, "línea 1");
+    let fit = (HEIGHT / rows[0].height) as usize;
+    assert!(file_rows(&ui).len() <= fit + 2, "{}", file_rows(&ui).len());
+    let last = rows.last().unwrap();
+    assert!(last.y + last.height >= HEIGHT - 0.5, "hueco abajo");
+
+    for (delta, first) in [(-53.0, 2), (-100_000.0, 4_000)] {
+        scroll(&ui, 0.0, delta);
+        let rows = visible_file_rows(&ui, HEIGHT);
+        let number: usize = rows[0].margin.parse().expect("número de línea");
+        assert!(number > first, "{number}");
+        assert_eq!(rows[0].text, format!("línea {number}"));
+        assert!(file_rows(&ui).len() <= fit + 2);
+    }
+
+    scroll(&ui, 0.0, -1e8);
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert_eq!(rows.last().unwrap().margin, total.to_string());
+}
+
+#[test]
+fn a_finger_drags_the_file() {
+    let ui = window();
+    open_file(&ui, &numbered(500));
+    drag(&ui, 0.0, -300.0);
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert!(rows[0].margin.parse::<usize>().unwrap() > 10);
+}
+
+#[test]
+fn the_file_view_has_its_search_box_and_respects_bars_and_touch_targets() {
+    let ui = window();
+    ui.set_inset_top(40.0);
+    ui.set_inset_bottom(32.0);
+    open_file(&ui, &numbered(500));
+    let back = by_label(&ui, "Volver").expect("volver");
+    assert_inside(&back, 40.0, HEIGHT - 32.0);
+    let input = search_box(&ui);
+    assert!(input.absolute_position().y >= back.absolute_position().y + back.size().height);
+    let rows = visible_file_rows(&ui, HEIGHT - 32.0);
+    assert!(rows[0].y >= input.absolute_position().y + input.size().height - 0.5);
+    assert_touch_targets(&ui);
+    assert_no_technology_names(&ui);
+    scroll(&ui, 0.0, -1e7);
+    let rows = visible_file_rows(&ui, HEIGHT - 32.0);
+    let last = rows.last().unwrap();
+    assert_eq!(last.margin, "500");
+    assert!(last.y + last.height <= HEIGHT - 32.0 + 0.5, "tapada abajo");
+}
+
+#[test]
+fn searching_in_a_file_leaves_the_matches_with_their_context() {
+    let ui = window();
+    let text = String::from_utf8(numbered(500)).unwrap();
+    open_file(&ui, text.replace("línea 300\n", "aquí ESTÁ\n").as_bytes());
+    scroll(&ui, 0.0, -2_000.0);
+    let before = visible_file_rows(&ui, HEIGHT)[0].margin.clone();
+
+    search(&ui, "esta");
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert_eq!(
+        texts(&rows),
+        [
+            "línea 298",
+            "línea 299",
+            "aquí ESTÁ",
+            "línea 301",
+            "línea 302"
+        ]
+    );
+    assert_eq!(rows[2].margin, "300");
+
+    clear_search(&ui);
+    assert_eq!(visible_file_rows(&ui, HEIGHT)[0].margin, before);
+}
+
+#[test]
+fn a_search_without_results_in_a_file_says_so() {
+    let ui = window();
+    open_file(&ui, &numbered(20));
+    search(&ui, "zzz");
+    assert!(by_label(&ui, "Sin coincidencias").is_some());
+    assert!(file_rows(&ui).is_empty());
+    clear_search(&ui);
+    assert!(by_label(&ui, "Sin coincidencias").is_none());
+    assert_eq!(visible_file_rows(&ui, HEIGHT)[0].text, "línea 1");
+}
+
+#[test]
+fn a_hexadecimal_view_can_be_searched() {
+    let ui = window();
+    let mut bytes = vec![0; 4_000];
+    bytes[2_000..2_004].copy_from_slice(b"ProD");
+    open_file(&ui, &bytes);
+    search(&ui, "prod");
+    let rows = visible_file_rows(&ui, HEIGHT);
+    assert!(!rows.is_empty() && rows.len() <= 2, "{}", rows.len());
+    assert!(rows[0].text.contains("50 72"), "{}", rows[0].text);
+}
+
+#[test]
+fn back_leaves_the_search_before_leaving_a_picked_file() {
+    let ui = window();
+    open_file(&ui, &numbered(20));
+    search(&ui, "zzz");
+    press(&ui, Key::Back);
+    settle();
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert!(
+        by_label(&ui, "registro.log").is_some(),
+        "sigue en el archivo"
+    );
+    press(&ui, Key::Back);
+    settle();
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}
+
+#[test]
+fn back_leaves_the_search_before_returning_to_the_other_app() {
+    let ui = window();
+    opened::opening(&ui);
+    opened::show(&ui, Ok(document_with("notas.txt", &numbered(20))));
+    settle();
+    search(&ui, "zzz");
+    press(&ui, Key::Return); // el botón «buscar» del teclado
+    settle();
+    assert!(
+        accepted(&ui, back_pressed()),
+        "primero se quita la búsqueda"
+    );
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert_eq!(visible_file_rows(&ui, HEIGHT)[0].text, "línea 1");
+    assert!(!accepted(&ui, back_pressed()), "ahora vuelve a la otra app");
+}
+
+#[test]
+fn an_empty_file_says_so() {
+    let ui = window();
+    open_file(&ui, b"");
+    assert!(by_label(&ui, "El archivo está vacío").is_some());
+    assert!(file_rows(&ui).is_empty());
+}
+
+#[test]
+fn turning_the_phone_rewraps_the_text_without_losing_the_place() {
+    let ui = window();
+    let text: String = (1..=200)
+        .map(|n| format!("línea {n}: {}\n", "palabra ".repeat(20)))
+        .collect();
+    open_file(&ui, text.as_bytes());
+    let upright = visible_file_rows(&ui, HEIGHT);
+    scroll(&ui, 0.0, -3_000.0);
+    let line_on_top = |rows: &[FileRow]| {
+        rows.iter()
+            .find_map(|row| row.margin.parse::<usize>().ok())
+            .expect("alguna línea empieza a la vista")
+    };
+    let before = line_on_top(&visible_file_rows(&ui, HEIGHT));
+    assert!(before > 5);
+
+    ui.window().set_size(LogicalSize::new(HEIGHT, WIDTH));
+    settle();
+    let turned = visible_file_rows(&ui, WIDTH);
+    assert!(
+        turned[0].text.len() > upright[0].text.len(),
+        "filas más largas"
+    );
+    let after = line_on_top(&turned);
+    assert!(before.abs_diff(after) <= 1, "{before} → {after}");
+}
+
+#[test]
+fn opening_another_file_forgets_the_search_and_the_position() {
+    let ui = window();
+    open_file(&ui, &numbered(500));
+    scroll(&ui, 0.0, -3_000.0);
+    search(&ui, "línea 4");
+    open_file(&ui, &numbered(100));
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert_eq!(visible_file_rows(&ui, HEIGHT)[0].text, "línea 1");
+}
+
+#[test]
+fn leaving_a_file_releases_it() {
+    let ui = window();
+    open_file(&ui, &numbered(500));
+    assert_eq!(ui.global::<ViewerData>().get_rows().row_count(), 500);
+    click(&by_label(&ui, "Volver").expect("flecha"));
+    settle();
+    assert_eq!(ui.global::<ViewerData>().get_rows().row_count(), 0);
+    // Y al pedir otro, mientras se lee, tampoco se guarda el anterior.
+    open_file(&ui, &numbered(500));
+    opened::opening(&ui);
+    assert_eq!(ui.global::<ViewerData>().get_rows().row_count(), 0);
 }

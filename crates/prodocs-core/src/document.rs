@@ -72,16 +72,6 @@ impl Document {
     }
 }
 
-impl Document {
-    /// Lo que dice la pantalla del archivo mientras la app no sepa enseñar su contenido.
-    pub fn summary(&self) -> String {
-        format!(
-            "{}. Todavía no se puede ver el contenido.",
-            size_text(self.bytes.len() as u64)
-        )
-    }
-}
-
 /// Por qué no se ha abierto un archivo, sin palabras técnicas.
 pub fn failure_text(error: &io::Error) -> &'static str {
     match error.kind() {
@@ -252,17 +242,6 @@ mod tests {
         assert_eq!(
             display_name(None, Some("primary:Download/año.csv")),
             "año.csv"
-        );
-    }
-
-    #[test]
-    fn the_summary_says_the_size_and_that_the_content_cannot_be_seen_yet() {
-        let spill = tempfile::tempdir().unwrap();
-        let bytes = awkward_bytes(1_234);
-        let document = Document::read("notas".into(), &bytes[..], spill.path()).unwrap();
-        assert_eq!(
-            document.summary(),
-            "1,2 kB. Todavía no se puede ver el contenido."
         );
     }
 

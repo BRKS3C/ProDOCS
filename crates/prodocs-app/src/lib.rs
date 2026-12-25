@@ -8,6 +8,7 @@ pub mod opened;
 mod sheet;
 #[cfg(test)]
 mod ui_tests;
+mod viewer;
 
 /// La ventana principal, lista para mostrarse.
 pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
@@ -21,6 +22,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
         }
     });
     sheet::connect(&ui);
+    viewer::connect(&ui);
     Ok(ui)
 }
 
@@ -110,6 +112,7 @@ fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
 fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: String, request: i32) {
     use slint::ComponentHandle;
 
+    let width = viewer::width(ui);
     let ui = ui.as_weak();
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
@@ -123,8 +126,19 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
             ),
             Err(error) => log::warn!("no se puede abrir el archivo: {:?}", error.kind()),
         }
+        // Mirar qué es y partirlo en filas también va fuera de la interfaz.
+        let result = result.map(|document| {
+            let started = std::time::Instant::now();
+            let view = prodocs_core::view::View::new(document, width);
+            log::info!(
+                "vista preparada: {} filas en {} ms",
+                view.rows(),
+                started.elapsed().as_millis()
+            );
+            view
+        });
         let shown = ui.upgrade_in_event_loop(move |ui| {
-            opened::show_if_current(&ui, request, result);
+            opened::show_view_if_current(&ui, request, result);
         });
         if let Err(error) = shown {
             log::warn!("la ventana ya no está: {error}");

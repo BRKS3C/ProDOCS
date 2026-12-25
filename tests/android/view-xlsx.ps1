@@ -35,6 +35,7 @@ $ErrorActionPreference = 'Continue'
 $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
+. (Join-Path $PSScriptRoot 'input.ps1')
 $package = 'app.prodocs'
 $activity = "$package/.MainActivity"
 $appPattern = [regex]::Escape($package) + '/'
@@ -148,9 +149,9 @@ function Get-Match($Lines, [string]$Pattern) {
 # Toca la caja de busqueda, escribe y devuelve las lineas del registro. Cada letra filtra.
 function Search-For([string]$Text, [int]$Seconds = 30) {
     $since = Get-Since
-    & $adb -s $Serial shell input tap $searchX $searchY
+    Send-Input tap $searchX $searchY
     Start-Sleep -Seconds 2
-    & $adb -s $Serial shell input text $Text
+    Send-Input text $Text
     $lines = Wait-Log $since 'filtro:' $Seconds
     Start-Sleep -Seconds 2
     return @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
@@ -169,7 +170,7 @@ function Tap-InPicker([string[]]$Names, [int]$Attempts = 2) {
             if ($node -and $node.bounds -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
                 $cx = [int](([int]$Matches[1] + [int]$Matches[3]) / 2)
                 $cy = [int](([int]$Matches[2] + [int]$Matches[4]) / 2)
-                & $adb -s $Serial shell input tap $cx $cy
+                Send-Input tap $cx $cy
                 Start-Sleep -Seconds 1
                 return $true
             }
@@ -212,21 +213,21 @@ try {
         Save-Screen '1-abierto'
 
         # 2. Se recorre en los dos sentidos.
-        foreach ($swipe in 1..2) { & $adb -s $Serial shell input swipe 700 1700 700 1000 300 }
-        & $adb -s $Serial shell input swipe 900 1300 200 1300 300
+        foreach ($swipe in 1..2) { Send-Input swipe 700 1700 700 1000 300 }
+        Send-Input swipe 900 1300 200 1300 300
         Start-Sleep -Seconds 2
         Save-Screen '2-desplazado'
 
         # 3. Otra hoja.
         $since = Get-Since
-        & $adb -s $Serial shell input tap $tabX $tabY
+        Send-Input tap $tabX $tabY
         $lines = Wait-Log $since 'hoja preparada' 15
         if ($lines -match 'hoja preparada') { $script:checks++; Write-Output "Segunda hoja: $(Get-Match $lines 'hoja preparada: (\d+ filas x \d+ columnas)')" }
         else { $failures += 'la pestana no cambia de hoja' }
         Save-Screen '3-segunda-hoja'
 
         # 4. Ha llegado de otra app: Atras sale de ProDOCS.
-        & $adb -s $Serial shell input keyevent KEYCODE_BACK
+        Send-Input keyevent KEYCODE_BACK
         Start-Sleep -Seconds 2
         if ((Get-Resumed) -notmatch $appPattern) { $script:checks++; Write-Output 'Atras: vuelve a la app anterior' }
         else { $failures += 'Atras no sale de la app' }
@@ -243,12 +244,12 @@ try {
         else { $failures += "buscar: no queda el bloque de la persona ($($lines -join ' | '))" }
         Save-Screen '3b-enfoque'
         # El primer Atras solo cierra el teclado.
-        & $adb -s $Serial shell input keyevent KEYCODE_BACK
+        Send-Input keyevent KEYCODE_BACK
         Start-Sleep -Seconds 1
-        & $adb -s $Serial shell input tap $tabX $tabY
+        Send-Input tap $tabX $tabY
         Start-Sleep -Seconds 2
         Save-Screen '3c-enfoque-segunda-hoja'
-        & $adb -s $Serial shell input keyevent KEYCODE_BACK
+        Send-Input keyevent KEYCODE_BACK
         Start-Sleep -Seconds 2
         Save-Screen '3d-sin-busqueda'
     }
@@ -271,7 +272,7 @@ try {
         }
         else { $failures += "grande: no es lo esperado ($($lines -join ' | '))" }
         Save-Screen '6-grande'
-        foreach ($swipe in 1..8) { & $adb -s $Serial shell input swipe 500 1900 500 500 120 }
+        foreach ($swipe in 1..8) { Send-Input swipe 500 1900 500 500 120 }
         Start-Sleep -Seconds 2
         Write-Output "Grande tras desplazar: memoria $(Get-Memory)"
         Save-Screen '7-grande-desplazada'
@@ -291,7 +292,7 @@ try {
     & $adb -s $Serial shell am force-stop $package
     & $adb -s $Serial shell am start -W -n $activity | Out-Null
     if (-not (Wait-Resumed $appPattern)) { throw 'la app no arranca' }
-    & $adb -s $Serial shell input tap $buttonX $buttonY
+    Send-Input tap $buttonX $buttonY
     if (-not (Wait-Resumed 'documentsui')) { $failures += 'no se abre el selector' }
     else {
         $since = Get-Since

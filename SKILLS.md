@@ -246,7 +246,14 @@ Plantilla para cada receta nueva:
   - No apagar la pantalla desde una prueba: se bloquea y no se puede seguir.
   - Una captura puede recoger una notificación que salga encima de la app: recortar y guardar
     solo la parte que se quiere comprobar.
-- **Comprobado**: 2026-12-25.
+  - Los guiones de `tests/android` piden las coordenadas de la pantalla. En el nubia
+    (1116 × 2480, densidad 480), para `view-xlsx.ps1`, `pick-file.ps1`, `view-files.ps1` y
+    `edit-save.ps1`: `-Button 558,1688 -Tab 496,2347 -Search 558,356 -Line 300,548
+    -Done 951,181 -Save 951,181 -Delete 198,1571 -Keys "335,2173 608,1872 223,2173"` (cada
+    guion, solo las suyas). `open-with.ps1` no pide ninguna.
+  - Pasan uno detrás de otro, nunca a la vez: todos usan la pantalla y la misma carpeta del
+    móvil, y la borran al acabar.
+- **Comprobado**: 2026-12-25 (los cinco guiones).
 
 ### Medir arranque, memoria y fluidez
 - **Cómo**: con el APK ya instalado,

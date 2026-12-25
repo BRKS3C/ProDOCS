@@ -11,9 +11,10 @@ Uso:
 -Button son las coordenadas del boton "Abrir archivo" (en el AVD ProDOCS_API37: 540,1610).
 
 Deja en OutDir (por defecto tests\android\out\pick-file-<fecha-hora>) capturas de la app: en
-ellas hay que mirar el nombre y el tamano. El movil es personal: no se borra su logcat, del
-selector solo se lee donde estan los archivos de la prueba (no se guarda ni se captura), y solo
-se captura con la app en primer plano, quedandose con la franja central.
+ellas hay que mirar el contenido (el tamano lo comprueba el guion en logcat). El movil es
+personal: no se borra su logcat, del selector solo se lee donde estan los archivos de la prueba
+(no se guarda ni se captura), y solo se captura con la app en primer plano, quedandose en el
+movil con la franja central (sin el nombre del archivo, que va arriba).
 
 Sale con 1 si no se hacen todas las comprobaciones o si alguna falla.
 #>
@@ -32,6 +33,7 @@ $ErrorActionPreference = 'Continue'
 $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
+. (Join-Path $PSScriptRoot 'input.ps1')
 $package = 'app.prodocs'
 $activity = "$package/.MainActivity"
 $appPattern = [regex]::Escape($package) + '/'
@@ -89,12 +91,12 @@ function Wait-Resumed([string]$Pattern) {
 }
 
 function Send-Back {
-    & $adb -s $Serial shell input keyevent KEYCODE_BACK
+    Send-Input keyevent KEYCODE_BACK
     Start-Sleep -Seconds 2
 }
 
 function Open-Picker {
-    & $adb -s $Serial shell input tap $x $y
+    Send-Input tap $x $y
     return (Wait-Resumed $pickerPattern)
 }
 
@@ -111,7 +113,7 @@ function Tap-InPicker([string[]]$Names, [int]$Attempts = 2) {
             if ($node -and $node.bounds -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
                 $cx = [int](([int]$Matches[1] + [int]$Matches[3]) / 2)
                 $cy = [int](([int]$Matches[2] + [int]$Matches[4]) / 2)
-                & $adb -s $Serial shell input tap $cx $cy
+                Send-Input tap $cx $cy
                 Start-Sleep -Seconds 1
                 return $true
             }
@@ -175,7 +177,7 @@ function Save-Screen([string]$Name) {
     if ($Serial -notlike 'emulator-*') { Limit-ToCenter $screen }
 }
 
-# Deja de la captura la franja del centro, donde la app pone el nombre y el tamano.
+# Deja de la captura la franja del centro, con el contenido del archivo y sin lo de arriba.
 function Limit-ToCenter([string]$Path) {
     Add-Type -AssemblyName System.Drawing
     $whole = New-Object System.Drawing.Bitmap $Path
@@ -252,7 +254,7 @@ try {
     $last = $cases[$cases.Count - 1]
     if ((Test-Pick $last) -eq $true) {
         $since = Get-Since
-        & $adb -s $Serial shell input keyevent KEYCODE_HOME
+        Send-Input keyevent KEYCODE_HOME
         Start-Sleep -Seconds 2
         & $adb -s $Serial shell am start -W -n $activity | Out-Null
         if (-not (Wait-Resumed $appPattern)) { $failures += 'no se vuelve a la app' }

@@ -41,6 +41,7 @@ $ErrorActionPreference = 'Continue'
 $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
+. (Join-Path $PSScriptRoot 'input.ps1')
 $package = 'app.prodocs'
 $activity = "$package/.MainActivity"
 $appPattern = [regex]::Escape($package) + '/'
@@ -120,7 +121,7 @@ function Save-Screen([string]$Name) {
 }
 
 function Tap([int[]]$At, [int]$Seconds = 1) {
-    & $adb -s $Serial shell input tap $At[0] $At[1]
+    Send-Input tap $At[0] $At[1]
     Start-Sleep -Seconds $Seconds
 }
 
@@ -236,7 +237,7 @@ try {
     Open-With $mixed -Writable
     Save-Screen '1-abierto'
     Open-Line 2
-    & $adb -s $Serial shell input text XYZ
+    Send-Input text XYZ
     Start-Sleep -Seconds 1
     Save-Screen '2-editor'
     Tap $doneAt 2
@@ -246,8 +247,8 @@ try {
 
     # 2. Intro dentro del editor: linea nueva con el mismo fin que la editada.
     Open-Line 1
-    & $adb -s $Serial shell input keyevent KEYCODE_ENTER
-    & $adb -s $Serial shell input text nueva
+    Send-Input keyevent KEYCODE_ENTER
+    Send-Input text nueva
     Start-Sleep -Seconds 1
     Tap $doneAt 2
     Save-AndCheck $mixed (Join-Bytes $bom8 $utf8 "$first`r`nnueva`r`n$($second)XYZ`ntercera`r`ncuarta") 'linea nueva'
@@ -260,10 +261,10 @@ try {
 
     # 4. Atras en el editor no cambia nada y, sin cambios, no hay nada que guardar.
     Open-Line 1
-    & $adb -s $Serial shell input text ZZZ
+    Send-Input text ZZZ
     Start-Sleep -Seconds 1
     # La primera pulsacion cierra el teclado y la segunda, el editor.
-    foreach ($press in 1..2) { & $adb -s $Serial shell input keyevent KEYCODE_BACK; Start-Sleep -Seconds 2 }
+    foreach ($press in 1..2) { Send-Input keyevent KEYCODE_BACK; Start-Sleep -Seconds 2 }
     Save-Screen '6-atras'
     if ((Get-Resumed) -notmatch $appPattern) { $failures += 'Atras en el editor cierra la app' }
     elseif (Test-KeyboardShown) { $failures += 'Atras no cierra el editor' }
@@ -272,14 +273,14 @@ try {
     # 5. UTF-16 y Windows-1252 se escriben como estaban.
     Open-With $wide -Writable
     Open-Line 2
-    & $adb -s $Serial shell input text 7
+    Send-Input text 7
     Start-Sleep -Seconds 1
     Tap $doneAt 2
     Save-AndCheck $wide (Join-Bytes $bom16 ([Text.Encoding]::Unicode) "Nombre;A$($n)o`r`nI$($n)aki;20267`r`n") 'UTF-16'
 
     Open-With $windows -Writable
     Open-Line 1
-    & $adb -s $Serial shell input text ok
+    Send-Input text ok
     Start-Sleep -Seconds 1
     Tap $doneAt 2
     Save-AndCheck $windows (Join-Bytes @() $ansi "A$($n)o $([char]0x2013) 5 $($euro)ok`r`nfin`r`n") 'Windows-1252'
@@ -308,7 +309,7 @@ try {
     else {
         $null = Wait-Log $since 'vista preparada'
         Open-Line 2
-        & $adb -s $Serial shell input text tres
+        Send-Input text tres
         Start-Sleep -Seconds 1
         Tap $doneAt 2
         Save-AndCheck $picked (Join-Bytes @() $utf8 "uno`ndostres`n") 'elegido en el selector'

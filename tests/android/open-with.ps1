@@ -7,9 +7,10 @@ Uso:
       -Serial <serie> [-LargeMB 100] [-OutDir <carpeta>]
 
 Deja en OutDir (por defecto tests\android\out\open-with-<fecha-hora>) una captura por archivo:
-en ellas hay que mirar el nombre y el tamano. El movil es personal: no se borra su logcat, solo
-se captura con la app en primer plano, de la captura se guarda solo la franja central (una
-notificacion puede aparecer encima de la app) y lo que se sube se borra al acabar.
+en ellas hay que mirar el contenido (el tamano lo comprueba el guion en logcat). El movil es
+personal: no se borra su logcat, solo se captura con la app en primer plano, en el movil se
+guarda solo la franja central (una notificacion puede aparecer encima de la app, y por eso el
+nombre del archivo, que va arriba, no sale) y lo que se sube se borra al acabar.
 
 Sale con 1 si no se prueban todos los archivos, si alguno no llega con su tamano, si la app
 falla o si queda mas de una actividad suya.
@@ -93,7 +94,7 @@ function Save-Screen([string]$Name) {
     if ($Serial -notlike 'emulator-*') { Limit-ToCenter $screen }
 }
 
-# Deja de la captura la franja del centro, donde la pantalla del archivo pone nombre y tamano.
+# Deja de la captura la franja del centro, con el contenido del archivo y sin lo de arriba.
 function Limit-ToCenter([string]$Path) {
     Add-Type -AssemblyName System.Drawing
     $whole = New-Object System.Drawing.Bitmap $Path

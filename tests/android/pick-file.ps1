@@ -32,6 +32,7 @@ $ErrorActionPreference = 'Continue'
 $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
+. (Join-Path $PSScriptRoot 'input.ps1')
 $package = 'app.prodocs'
 $activity = "$package/.MainActivity"
 $appPattern = [regex]::Escape($package) + '/'
@@ -89,12 +90,12 @@ function Wait-Resumed([string]$Pattern) {
 }
 
 function Send-Back {
-    & $adb -s $Serial shell input keyevent KEYCODE_BACK
+    Send-Input keyevent KEYCODE_BACK
     Start-Sleep -Seconds 2
 }
 
 function Open-Picker {
-    & $adb -s $Serial shell input tap $x $y
+    Send-Input tap $x $y
     return (Wait-Resumed $pickerPattern)
 }
 
@@ -111,7 +112,7 @@ function Tap-InPicker([string[]]$Names, [int]$Attempts = 2) {
             if ($node -and $node.bounds -match '\[(\d+),(\d+)\]\[(\d+),(\d+)\]') {
                 $cx = [int](([int]$Matches[1] + [int]$Matches[3]) / 2)
                 $cy = [int](([int]$Matches[2] + [int]$Matches[4]) / 2)
-                & $adb -s $Serial shell input tap $cx $cy
+                Send-Input tap $cx $cy
                 Start-Sleep -Seconds 1
                 return $true
             }
@@ -252,7 +253,7 @@ try {
     $last = $cases[$cases.Count - 1]
     if ((Test-Pick $last) -eq $true) {
         $since = Get-Since
-        & $adb -s $Serial shell input keyevent KEYCODE_HOME
+        Send-Input keyevent KEYCODE_HOME
         Start-Sleep -Seconds 2
         & $adb -s $Serial shell am start -W -n $activity | Out-Null
         if (-not (Wait-Resumed $appPattern)) { $failures += 'no se vuelve a la app' }

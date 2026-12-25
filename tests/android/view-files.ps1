@@ -31,6 +31,7 @@ $ErrorActionPreference = 'Continue'
 $sdk = $env:ANDROID_HOME
 if (-not $sdk) { $sdk = Join-Path $env:LOCALAPPDATA 'Android\Sdk' }
 $adb = Join-Path $sdk 'platform-tools\adb.exe'
+. (Join-Path $PSScriptRoot 'input.ps1')
 $package = 'app.prodocs'
 $activity = "$package/.MainActivity"
 $remoteDir = '/storage/emulated/0/Download/prodocs-pruebas'
@@ -195,15 +196,15 @@ try {
         else { $failures += "$name : la vista no llega hasta abajo" }
 
         # Desplazar con el dedo.
-        foreach ($swipe in 1..4) { & $adb -s $Serial shell input swipe 500 1800 500 500 150 }
+        foreach ($swipe in 1..4) { Send-Input swipe 500 1800 500 500 150 }
         Start-Sleep -Seconds 2
         Save-Screen "$index-desplazado"
 
         if ($case.Query) {
-            & $adb -s $Serial shell input tap $searchX $searchY
+            Send-Input tap $searchX $searchY
             Start-Sleep -Seconds 1
             $since = Get-Since
-            & $adb -s $Serial shell input text $case.Query
+            Send-Input text $case.Query
             # Cada letra es una busqueda: se espera a que la ultima termine.
             Start-Sleep -Seconds 5
             $lines = Wait-Log $since 'squeda en el archivo'

@@ -408,13 +408,16 @@ Hecho el 2026-12-26 (prompt 14d):
   NDK). Un test falla si una crate del APK no sale.
 - **Sin rutas del PC**: el guion de empaquetado las sustituye al compilar y falla si el APK
   lleva el nombre de usuario de Windows.
+- **Logo e icono** (prompt 14d2; elegido por Claude, se puede cambiar): una hoja de la que sale,
+  resaltada, la fila que se busca, sobre el color de acento (`#3451d1`). Dibujo propio en vector:
+  icono adaptativo con capa monocroma para los iconos temáticos, y el mismo en `logo.svg`,
+  arriba del `README.md`. La variante simétrica (la fila asomando por los dos lados) se descartó
+  porque parecía una impresora.
 
 Falta:
 
 - Adjuntar `THIRD_PARTY_NOTICES.md` a cada *release*, junto al APK (prompt 14e).
 - **Licencia del propio proyecto**: sin elegir; es cosa tuya (ver «Decisiones abiertas»).
-- Logo e icono propios de la app, pedido el 2026-12-26 (ahora sale el genérico de Android):
-  prompt 14d2.
 
 ## Decisiones tomadas
 

@@ -487,3 +487,112 @@ fn una_copia_guardada_en_disco_se_abre_con_el_cambio() {
     assert_eq!(value(&open(&found).sheets()[0], "B3"), time(9, 0));
     assert_eq!(fixture(ROSTER), original);
 }
+
+fn number(sheet: &Sheet, name: &str) -> f64 {
+    match value(sheet, name) {
+        Value::Number(number) => number,
+        other => panic!("{name} es {other:?}"),
+    }
+}
+
+/// La fila (contando desde 1) de los totales del cuadrante.
+fn totals_row(sheet: &Sheet) -> usize {
+    (0..sheet.rows())
+        .find(|&row| sheet.cell(row, 0).value == Value::Text("TOTAL HORAS"))
+        .expect("la fila de totales")
+        + 1
+}
+
+/// Las celdas que no dicen lo mismo en los dos libros, con su número de hoja si no es la primera.
+fn differences(before: &[u8], after: &[u8]) -> Vec<String> {
+    let (before, after) = (open(before), open(after));
+    let mut found = Vec::new();
+    for (number, (old, new)) in before.sheets().iter().zip(after.sheets()).enumerate() {
+        for row in 0..old.rows().max(new.rows()) {
+            for column in 0..old.columns().max(new.columns()) {
+                if old.cell(row, column) != new.cell(row, column) {
+                    let cell = CellRef { row, column };
+                    found.push(match number {
+                        0 => cell.to_string(),
+                        _ => format!("{number}!{cell}"),
+                    });
+                }
+            }
+        }
+    }
+    found
+}
+
+#[test]
+fn los_totales_del_cuadrante_quedan_al_dia_y_solo_cambian_ellos() {
+    let original = fixture(ROSTER);
+    let book = open(&original);
+    let sheet = &book.sheets()[0];
+    let totals = totals_row(sheet);
+    // B5: las horas que la primera persona trabaja el día 1. Suman en su total del mes (AH5), en
+    // el total de ese día y en el total de todos.
+    let change = book
+        .change(&original, 0, at("B5"), "12")
+        .expect("se puede")
+        .expect("cambia");
+    assert_eq!(change.stale, []);
+    assert!(!change.uncounted);
+    assert_eq!(
+        changed_parts(&original, &change.bytes),
+        ["xl/workbook.xml", "xl/worksheets/sheet1.xml"]
+    );
+    let after = open(&change.bytes);
+    let after = &after.sheets()[0];
+    let more = 0.5 - number(sheet, "B5");
+    let sums = [
+        "AH5".to_owned(),
+        format!("B{totals}"),
+        format!("AH{totals}"),
+    ];
+    for name in &sums {
+        let expected = number(sheet, name) + more;
+        let found = number(after, name);
+        assert!(
+            (found - expected).abs() < 1e-9,
+            "{name}: {found} en vez de {expected}"
+        );
+    }
+    let mut expected = vec!["B5".to_owned()];
+    expected.extend(sums);
+    assert_eq!(differences(&original, &change.bytes), expected);
+}
+
+#[test]
+fn una_v_de_vacaciones_cuenta_en_el_total_de_su_dia() {
+    let original = fixture(ROSTER);
+    let book = open(&original);
+    let sheet = &book.sheets()[0];
+    let away = format!("B{}", totals_row(sheet) + 1);
+    let change = book
+        .change(&original, 0, at("B3"), "V")
+        .expect("se puede")
+        .expect("cambia");
+    assert_eq!(change.stale, []);
+    assert_eq!(
+        number(&open(&change.bytes).sheets()[0], &away),
+        number(sheet, &away) + 1.0
+    );
+    assert_eq!(
+        differences(&original, &change.bytes),
+        ["B3".to_owned(), away]
+    );
+}
+
+#[test]
+fn del_cuadrante_solo_queda_en_duda_lo_que_no_se_sabe_calcular() {
+    let original = fixture(ROSTER);
+    let book = open(&original);
+    let below = at(&format!("A{}", totals_row(&book.sheets()[0]) + 2));
+    // El letrero que junta «TOTAL » con lo que diga A1.
+    let change = book
+        .change(&original, 0, at("A1"), "ENERO")
+        .expect("se puede")
+        .expect("cambia");
+    assert_eq!(change.stale, [(0, below)]);
+    assert_eq!(differences(&original, &change.bytes), ["A1".to_owned()]);
+}

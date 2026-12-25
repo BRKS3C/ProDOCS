@@ -1,6 +1,8 @@
-//! Reescribir del libro lo imprescindible: en el XML de la hoja, solo la celda que cambia; en el
-//! del libro, que Excel tiene que recalcular; y en el ZIP, las demás partes tal como estaban.
+//! Reescribir del libro lo imprescindible: en el XML de la hoja, solo la celda que cambia y el
+//! resultado de las fórmulas que dependen de ella; en el del libro, que Excel tiene que
+//! recalcular; y en el ZIP, las demás partes tal como estaban.
 
+use std::collections::HashMap;
 use std::io::{Cursor, Write};
 use std::ops::Range;
 
@@ -9,6 +11,7 @@ use quick_xml::events::{BytesStart, Event};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
+use super::calc::Outcome;
 use super::input::NewValue;
 use super::xml::attribute;
 use super::{CellRange, CellRef, EditError, Error};
@@ -484,6 +487,104 @@ pub(super) fn sheet_with(
                     changes.push((sheet_data.open.clone(), new));
                 } else {
                     changes.push((found.new_row..found.new_row, row));
+                }
+            }
+        }
+    }
+    Ok(splice(xml, &changes))
+}
+
+/// Pone en la celda `cell`, que tiene una fórmula, su resultado nuevo. Lo demás que lleve se
+/// queda como está.
+fn result(
+    scanner: &mut Scanner<'_>,
+    cell: &Tag<'_>,
+    value: &Outcome,
+    changes: &mut Vec<(Range<usize>, String)>,
+) -> Result<(), Error> {
+    let (kind, text) = match value {
+        // `+ 0.0` quita el signo al cero negativo.
+        Outcome::Number(number) => (None, (number + 0.0).to_string()),
+        Outcome::Bool(value) => (Some("b"), u8::from(*value).to_string()),
+        Outcome::Error(error) => (Some("e"), escape(error)),
+    };
+    let old = attribute(&cell.element, "t");
+    // La etiqueta solo se reescribe si hace falta.
+    if old.as_deref().filter(|&old| old != "n") != kind || attribute(&cell.element, "vm").is_some()
+    {
+        let set = kind.map(|kind| ("t", kind));
+        let without: &[&str] = if kind.is_none() {
+            &["t", "vm"]
+        } else {
+            &["vm"]
+        };
+        let mut tag = start_tag(&cell.element, set.as_slice(), without);
+        tag.push('>');
+        changes.push((cell.open.clone(), tag));
+    }
+    // Sin resultado guardado, va detrás de la fórmula.
+    let (mut formula_end, mut saved) = (cell.open.end, None);
+    while let Child::Element(child) = scanner.child()? {
+        let end = scanner.close(&child)?;
+        match local(&child.element) {
+            "f" => formula_end = end,
+            "v" => saved = Some(child.open.start..end),
+            _ => {}
+        }
+    }
+    let p = prefix(&cell.element);
+    changes.push((
+        saved.unwrap_or(formula_end..formula_end),
+        format!("<{p}v>{text}</{p}v>"),
+    ));
+    Ok(())
+}
+
+/// El XML de la hoja `part` con el resultado nuevo de las fórmulas de `results`.
+pub(super) fn results(
+    xml: &str,
+    part: &str,
+    results: &HashMap<CellRef, &Outcome>,
+) -> Result<String, Error> {
+    let mut scanner = Scanner::new(xml, part);
+    scanner.root()?;
+    let mut changes = Vec::new();
+    while let Child::Element(data) = scanner.child()? {
+        if local(&data.element) != "sheetData" || data.empty {
+            scanner.close(&data)?;
+            continue;
+        }
+        // Sin `r`, cada fila y cada celda siguen a la anterior (como al leer).
+        let mut next_row = 0;
+        while let Child::Element(row) = scanner.child()? {
+            if local(&row.element) != "row" || row.empty {
+                scanner.close(&row)?;
+                continue;
+            }
+            let index = attribute(&row.element, "r")
+                .and_then(|number| number.parse::<usize>().ok()?.checked_sub(1))
+                .unwrap_or(next_row);
+            next_row = index + 1;
+            let mut next = 0;
+            while let Child::Element(cell) = scanner.child()? {
+                if local(&cell.element) != "c" {
+                    scanner.close(&cell)?;
+                    continue;
+                }
+                let at = attribute(&cell.element, "r")
+                    .and_then(|text| CellRef::parse(&text))
+                    .unwrap_or(CellRef {
+                        row: index,
+                        column: next,
+                    });
+                next = at.column + 1;
+                match results.get(&at) {
+                    Some(value) if !cell.empty => {
+                        result(&mut scanner, &cell, value, &mut changes)?;
+                    }
+                    _ => {
+                        scanner.close(&cell)?;
+                    }
                 }
             }
         }

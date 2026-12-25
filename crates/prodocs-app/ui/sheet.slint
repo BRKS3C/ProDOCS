@@ -1,0 +1,182 @@
+import { Theme } from "theme.slint";
+
+/// Un tramo seguido de filas o de columnas: la primera y cuántas.
+export struct Span {
+    first: int,
+    count: int,
+}
+
+/// La hoja abierta. La rellena la lógica en Rust.
+export global SheetData {
+    in property <int> rows;
+    in property <int> columns;
+    /// Qué filas o columnas hay que dibujar: desplazamiento, vista, tamaño de celda y total.
+    pure callback span(length, length, length, int) -> Span;
+    pure callback header(int) -> string;
+    pure callback cell(int, int) -> string;
+    callback open-sample();
+    callback close();
+}
+
+component GridCell inherits Rectangle {
+    in property <string> text;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        font-size: 15px;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+component ColumnHeader inherits Rectangle {
+    in property <string> text;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    Text {
+        x: 8px;
+        width: parent.width - 16px;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        font-size: 14px;
+        font-weight: 700;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+}
+
+component RowNumber inherits Rectangle {
+    in property <string> text;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Theme.muted;
+        font-size: 13px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+/// Rejilla con cabeceras fijas. Solo existen las celdas que caben en la pantalla (y una de
+/// más por lado): al desplazarse, las que salen por un borde pasan a mostrar las que entran
+/// por el otro.
+export component Sheet inherits Rectangle {
+    property <length> row-height: 40px;
+    property <length> column-width: 128px;
+    property <length> number-width: 56px;
+
+    property <Span> shown-rows:
+        SheetData.span(-body.content-y, body.height, root.row-height, SheetData.rows);
+    property <Span> shown-columns:
+        SheetData.span(-body.content-x, body.width, root.column-width, SheetData.columns);
+
+    // La fila (o columna) que le toca al hueco `slot` del tramo: solo cambia cuando sale.
+    pure function index-of(slot: int, span: Span) -> int {
+        return span.first + Math.mod(slot - span.first, span.count);
+    }
+
+    clip: true;
+
+    body := Flickable {
+        x: root.number-width;
+        y: root.row-height;
+        width: root.width - self.x;
+        height: root.height - self.y;
+        content-width: SheetData.columns * root.column-width;
+        content-height: SheetData.rows * root.row-height;
+
+        // Líneas entre filas y entre columnas.
+        for slot in root.shown-rows.count: Rectangle {
+            y: (root.index-of(slot, root.shown-rows) + 1) * root.row-height - 1px;
+            x: 0px;
+            width: body.content-width;
+            height: 1px;
+            background: Theme.line;
+        }
+
+        for slot in root.shown-columns.count: Rectangle {
+            x: (root.index-of(slot, root.shown-columns) + 1) * root.column-width - 1px;
+            y: -body.content-y;
+            width: 1px;
+            height: body.height;
+            background: Theme.line;
+        }
+
+        for slot in root.shown-rows.count * root.shown-columns.count: GridCell {
+            property <int> row-index:
+                root.index-of(floor(slot / root.shown-columns.count), root.shown-rows);
+            property <int> column-index:
+                root.index-of(Math.mod(slot, root.shown-columns.count), root.shown-columns);
+
+            x: self.column-index * root.column-width;
+            y: self.row-index * root.row-height;
+            width: root.column-width;
+            height: root.row-height;
+            text: SheetData.cell(self.row-index, self.column-index);
+        }
+    }
+
+    // Cabeceras de columna: se mueven solo en horizontal.
+    Rectangle {
+        x: root.number-width;
+        y: 0px;
+        width: body.width;
+        height: root.row-height;
+        background: Theme.field;
+        clip: true;
+
+        for slot in root.shown-columns.count: ColumnHeader {
+            property <int> column-index: root.index-of(slot, root.shown-columns);
+
+            x: self.column-index * root.column-width + body.content-x;
+            y: 0px;
+            width: root.column-width;
+            height: root.row-height;
+            text: SheetData.header(self.column-index);
+        }
+    }
+
+    // Números de fila: se mueven solo en vertical.
+    Rectangle {
+        x: 0px;
+        y: root.row-height;
+        width: root.number-width;
+        height: body.height;
+        background: Theme.field;
+        clip: true;
+
+        for slot in root.shown-rows.count: RowNumber {
+            property <int> row-index: root.index-of(slot, root.shown-rows);
+
+            x: 0px;
+            y: self.row-index * root.row-height + body.content-y;
+            width: root.number-width;
+            height: root.row-height;
+            text: self.row-index + 1;
+        }
+    }
+
+    // La esquina, encima de las dos cabeceras.
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.number-width;
+        height: root.row-height;
+        background: Theme.field;
+    }
+}

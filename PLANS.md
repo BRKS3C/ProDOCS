@@ -41,6 +41,13 @@ personales):
 - Las horas se guardan como fracción de día (`0.2916…` = 07:00), así que hay que respetar el
   formato de número de cada celda. También hay códigos de texto como `V`, `B`, `CUR` o `PK`.
 - Al final hay filas de totales y una leyenda de colores.
+- Vistos otros cuatro archivos el 2026-12-25 (tampoco se suben). Además de lo anterior:
+  - La celda del nombre suele llevar delante el número de empleado; en algunas hojas, solo el
+    nombre.
+  - Un texto puede ir partido entre la celda de entrada y la de salida del mismo día.
+  - Los libros llegan a 6 hojas; la rejilla ocupa hasta la columna AK y la fila 180.
+  - La exportación de una sola persona tiene una hoja y **guarda las horas como texto**
+    (`23:00:00`), no como fracción de día.
 
 **Comportamiento esperado**: al buscar un nombre (o parte de él), cada hoja muestra solo:
 
@@ -181,8 +188,8 @@ comparar antes con otros frameworks.
 - [~] **Fase 1. Requisitos y arquitectura**: requisitos R1–R4 recogidos y framework elegido
       (Slint); quedan las decisiones abiertas.
 - [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
-      y esqueleto de la app con Slint, probados en Android. Pendiente: rejilla y búsqueda
-      sobre ella (`prompts/03` y `04`).
+      y esqueleto de la app con Slint y rejilla grande, probados en Android. Pendiente: la
+      búsqueda sobre la rejilla (`prompts/04`).
 - [ ] **Fase 3. Núcleo**: detección del tipo de archivo, apertura desde "Abrir con" y el
       selector del sistema, visor de texto y hexadecimal ("nada deja de abrirse") y guardado
       fiel con tests de ida y vuelta.

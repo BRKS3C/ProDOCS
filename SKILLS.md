@@ -246,6 +246,16 @@ Plantilla para cada receta nueva:
   - No apagar la pantalla desde una prueba: se bloquea y no se puede seguir.
 - **Comprobado**: 2026-12-25.
 
+### Medir arranque, memoria y fluidez
+- **Cómo**: con el APK ya instalado,
+  `tests\android\measure-sheet.ps1 -Serial <serie> -Menu x,y -Item x,y [-Rounds N]` (en el
+  nubia: `-Menu 1032,183 -Item 617,351`).
+- **Ojo**:
+  - `dumpsys gfxinfo` no ve lo que pinta una app nativa. Los fotogramas salen de
+    `dumpsys SurfaceFlinger --timestats -clear -enable`, `-dump` y `-disable`: en la capa de la
+    app, el histograma `present2present` (8 ms = 120 Hz sin saltos).
+- **Comprobado**: 2026-12-25.
+
 ### Empaquetar un APK sin Gradle
 - **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
   `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,
@@ -334,6 +344,21 @@ Plantilla para cada receta nueva:
 - **Tema**: `Palette.color-scheme` sigue al sistema. El color del arranque lo pone el tema de
   `res/values` y `res/values-night`.
 - **Comprobado**: 2026-12-25.
+
+### Rejilla grande que solo dibuja lo visible
+- **Cómo**: `ui/sheet.slint`. Un `Flickable` con `content-width`/`content-height` del total,
+  repetidores sobre el `count` que devuelve `prodocs_core::grid::visible_span` y cada hueco
+  reutilizado con `first + Math.mod(slot - first, count)` (al avanzar una fila solo cambia una).
+  Las cabeceras van fuera del `Flickable` y siguen a `content-x`/`content-y`.
+- **Ojo**:
+  - En Slint 1.19 son `content-x`, `content-width`… (`viewport-*` está obsoleto).
+  - En un componente con propiedad `text`, `accessible-role: text` se refiere a ella: escribir
+    `AccessibleRole.text`.
+  - Tests: `PointerScrolled` más `mock_elapsed_time` desplaza. `ElementQuery` con
+    `match_descendants` **repite** los elementos de la rejilla (7 veces aquí) y no lista los que
+    quedan fuera de la vista: quitar repetidos y contar instancias de verdad con un *callback*
+    espía.
+- **Comprobado**: 2026-12-25 (10.000 × 30 en el móvil).
 
 ### Escribir tildes en el móvil desde `adb`
 - `adb shell input text` no admite «ñ» ni tildes: hay que tocar las teclas del teclado en

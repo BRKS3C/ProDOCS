@@ -1,8 +1,9 @@
 import { IconButton, Icons, TopBar } from "widgets.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
+import { Sheet, SheetData, Span } from "sheet.slint";
 
-export { Theme }
+export { Theme, SheetData, Span }
 
 /// El mensaje de la pantalla vacía. Lo calcula `prodocs-core`.
 export struct EmptyMessage {
@@ -56,8 +57,14 @@ export component MainWindow inherits Window {
     property <string> query;
     property <bool> menu-open;
     property <bool> about-open;
+    property <bool> sheet-open;
     // Pulsaciones de Atrás que la app ha usado y que aún no se han soltado.
     property <int> back-held;
+
+    function close-sheet() {
+        root.sheet-open = false;
+        SheetData.close();
+    }
 
     // Recibe el botón Atrás de Android. Si no lo usa, el sistema cierra la app. Una misma
     // pulsación puede llegar dos veces (como tecla y como aviso de «Atrás»): se usan las dos
@@ -73,6 +80,8 @@ export component MainWindow inherits Window {
                     root.menu-open = false;
                 } else if (root.about-open) {
                     root.about-open = false;
+                } else if (root.sheet-open) {
+                    root.close-sheet();
                 } else {
                     return reject;
                 }
@@ -94,7 +103,19 @@ export component MainWindow inherits Window {
             padding-left: root.inset-left;
             padding-right: root.inset-right;
 
-            if !root.about-open: VerticalLayout {
+            if root.sheet-open: VerticalLayout {
+                TopBar {
+                    title: "Hoja de ejemplo";
+                    back: true;
+                    back-clicked => { root.close-sheet(); }
+                }
+
+                Sheet {
+                    vertical-stretch: 1;
+                }
+            }
+
+            if !root.about-open && !root.sheet-open: VerticalLayout {
                 TopBar {
                     title: "ProDOCS";
                     IconButton {
@@ -209,7 +230,7 @@ export component MainWindow inherits Window {
             x: parent.width - self.width - root.inset-right - 8px;
             y: root.inset-top + 52px;
             width: 240px;
-            height: 64px;
+            height: 112px;
             border-radius: 12px;
             background: Theme.surface;
             drop-shadow-blur: 16px;
@@ -218,6 +239,18 @@ export component MainWindow inherits Window {
             MenuItem {
                 x: 8px;
                 y: 8px;
+                width: parent.width - 16px;
+                text: "Hoja de ejemplo";
+                clicked => {
+                    root.menu-open = false;
+                    SheetData.open-sample();
+                    root.sheet-open = true;
+                }
+            }
+
+            MenuItem {
+                x: 8px;
+                y: 56px;
                 width: parent.width - 16px;
                 text: "Acerca de ProDOCS";
                 clicked => {

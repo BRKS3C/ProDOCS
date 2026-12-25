@@ -5,15 +5,15 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 3 (núcleo) terminada. Sigue la 4: XLSX y búsqueda con enfoque.
-- **Último hito**: la app enseña los XLSX como hoja de cálculo, solo lectura, con pestañas,
-  combinadas, colores e inmovilizadas. En `main`. Sin búsqueda en ellos todavía.
-- **Pendiente de probar en el móvil**: el selector, el visor, la edición y la vista de Excel
-  (solo en el emulador); para Excel, `tests/android/view-xlsx.ps1` (sus coordenadas `-Button` y
-  `-Tab` hay que sacarlas en el móvil). Si conserva `Download/prodocs-pruebas`, borrarla al
-  conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/11-xlsx-enfoque.md`. El índice completo está en
-  `prompts/README.md`.
+- **Fase**: 4 (XLSX y búsqueda con enfoque) terminada.
+- **Último hito**: al buscar en un XLSX, cada hoja deja las cabeceras y el bloque de la persona;
+  las pestañas dicen dónde hay coincidencias. En `main`.
+- **Pendiente de probar en el móvil**: el selector, el visor, la edición, la vista de Excel y la
+  búsqueda en ella (solo en el emulador); para Excel, `tests/android/view-xlsx.ps1` (sus
+  coordenadas `-Button`, `-Tab` y `-Search` hay que sacarlas en el móvil). Si conserva
+  `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
+- **Siguiente paso**: decidir con el usuario el orden de la fase 5 (`PLANS.md`, «Catálogo de
+  formatos») y escribir sus prompts.
 
 ## Entorno de la máquina
 
@@ -45,6 +45,24 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 11: búsqueda con enfoque en XLSX (R2 completo)
+
+- **Hecho**:
+  - Al buscar en un libro, cada hoja deja las cabeceras y los bloques de registro (o las filas)
+    con coincidencias; las pestañas los cuentan, la línea bajo la caja dice en cuántas hojas y
+    desde una sin coincidencias hay un botón a cada una que las tiene. El botón de borrar o
+    Atrás devuelven la vista donde estaba. Lo decidido está en `PLANS.md`, «R2» (se puede
+    cambiar).
+  - `prodocs-core`: `book/focus.rs`. App: `src/book.rs` y `ui/book.slint`.
+  - Los cuadrantes reales solo inmovilizan la fila 1: la cabecera se deduce de dónde empieza el
+    primer bloque. Comprobado con los cuatro libros, sin escribir ningún texto suyo.
+- **Tests**: 317 en verde, `fmt` y `clippy` (PC y Android). En `ProDOCS_API37`, 9 de 9
+  comprobaciones; sobre 10.000 × 30, 89-96 ms la primera letra y 3-11 ms las siguientes. Informe
+  en `tests/reports/2026-12-25-feat-xlsx-enfoque.md`. El móvil no estaba conectado.
+- **Por mejorar** (no se pidió): sigue pendiente ampliar y reducir con dos dedos (la columna de
+  nombres ocupa media pantalla); las cuentas de más de mil salen sin punto («10000»).
+- **Siguiente paso**: el orden de la fase 5.
 
 ### 2026-12-25 — Prompt 10: ver un XLSX en la app
 

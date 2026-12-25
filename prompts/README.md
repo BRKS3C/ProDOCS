@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`14e-publicar-versiones.md`](14e-publicar-versiones.md).
+**Siguiente**: [`14d2-logo.md`](14d2-logo.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,6 +16,7 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
+| 14d2 | [El logo de la app](14d2-logo.md) | pendiente |
 | 14e | [Publicar las versiones en GitHub](14e-publicar-versiones.md) | pendiente |
 | 14f | [La app se actualiza sola](14f-actualizarse-sola.md) | pendiente |
 | 15 | [Ver CSV y TSV como tabla, con búsqueda con enfoque](15-csv-ver.md) | pendiente |

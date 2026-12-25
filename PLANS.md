@@ -413,7 +413,8 @@ Falta:
 
 - Adjuntar `THIRD_PARTY_NOTICES.md` a cada *release*, junto al APK (prompt 14e).
 - **Licencia del propio proyecto**: sin elegir; es cosa tuya (ver «Decisiones abiertas»).
-- Icono propio de la app (ahora sale el genérico de Android).
+- Logo e icono propios de la app, pedido el 2026-12-26 (ahora sale el genérico de Android):
+  prompt 14d2.
 
 ## Decisiones tomadas
 

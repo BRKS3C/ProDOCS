@@ -34,7 +34,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Listo para publicar** (2026-12-26): avisos de terceros, página de descarga (`README.md`) y
   APK sin rutas del PC.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
-- **Siguiente paso**: `prompts/14e-publicar-versiones.md`. El índice está en
+- **Siguiente paso**: `prompts/14d2-logo.md` (el logo, que has pedido). El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -83,7 +83,8 @@ Actualizado el 2026-12-25:
   `tests/reports/2026-12-26-feat-preparar-publicacion.md`.
 - **Pendiente de ti**: la **licencia del propio proyecto** (`PLANS.md`, «Decisiones abiertas»).
   Sin licencia, el código se puede leer pero nadie puede reutilizarlo.
-- **Siguiente**: `prompts/14e-publicar-versiones.md`.
+- **Pedido por ti**: un logo para la app. Queda en `prompts/14d2-logo.md`, antes de publicar.
+- **Siguiente**: `prompts/14d2-logo.md`.
 
 ### 2026-12-26 — Fps al alejar la hoja: medido y dejado a medias
 

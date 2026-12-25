@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/preparar-publicacion`
-- **Commit**: `b378334`
+- **Commit**: `a7c43ae`
 - **Qué cambia**: lo necesario para publicar la app. Avisos de terceros completos, `README.md`
   con la insignia de Slint y un APK sin rutas del PC. El código de la app no cambia; cambia cómo
   se compila.

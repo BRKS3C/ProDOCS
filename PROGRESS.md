@@ -6,11 +6,13 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 3 (núcleo) terminada. Sigue la 4: XLSX y búsqueda con enfoque.
-- **Último hito**: `prodocs-core` lee XLSX y sabe qué enseña cada celda (texto, colores,
-  anchos, ocultas e inmovilizadas). En `main`; la app todavía no los enseña.
-- **Pendiente de probar en el móvil**: el selector, el visor y la edición (solo en el emulador).
-  Si conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/10-xlsx-en-la-app.md`. El índice completo está en
+- **Último hito**: la app enseña los XLSX como hoja de cálculo, solo lectura, con pestañas,
+  combinadas, colores e inmovilizadas. En `main`. Sin búsqueda en ellos todavía.
+- **Pendiente de probar en el móvil**: el selector, el visor, la edición y la vista de Excel
+  (solo en el emulador); para Excel, `tests/android/view-xlsx.ps1` (sus coordenadas `-Button` y
+  `-Tab` hay que sacarlas en el móvil). Si conserva `Download/prodocs-pruebas`, borrarla al
+  conectarlo (archivos inventados).
+- **Siguiente paso**: `prompts/11-xlsx-enfoque.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -44,6 +46,23 @@ Actualizado el 2026-12-25:
 
 ## Historial
 
+### 2026-12-25 — Prompt 10: ver un XLSX en la app
+
+- **Hecho**:
+  - Un XLSX abierto con el selector o con «Abrir con» se ve como hoja de cálculo: pestañas
+    abajo, celdas con su formato y colores, combinadas, filas y columnas inmovilizadas y ocultas,
+    y «Solo lectura». Se reconoce por el contenido; el que no se puede leer se ve en hexadecimal
+    con el motivo. Lo decidido está en `PLANS.md`, «Ver XLSX» (se puede cambiar).
+  - `prodocs-core`: módulos `book` (la rejilla de cada hoja) y `content` (qué enseñar de un
+    archivo). App: `src/book.rs` y `ui/book.slint`.
+  - `tests/android/view-xlsx.ps1` y, en el generador de fixtures, `-- grande <ruta>`.
+- **Tests**: 280 en verde, `fmt` y `clippy` (PC y Android). En `ProDOCS_API37`, 7 de 7
+  comprobaciones; una hoja de 10.000 × 30 se abre en unos 250 ms y ocupa 68 MB. Informe en
+  `tests/reports/2026-12-25-feat-xlsx-vista.md`. El móvil no estaba conectado.
+- **Por mejorar** (no se pidió): en un móvil de pie la columna de nombres de un cuadrante ocupa
+  más de media pantalla; ampliar y reducir con dos dedos lo resolvería.
+- **Siguiente paso**: `prompts/11-xlsx-enfoque.md`.
+
 ### 2026-12-25 — Prompt 09: XLSX, lo que enseña cada celda
 
 - **Hecho**:
@@ -60,7 +79,7 @@ Actualizado el 2026-12-25:
 - **Tests**: `fmt`, `clippy` (PC y Android) y 248 tests en verde. Dar formato a 10.000 × 30
   celdas tarda 41 ms en el PC, además de los 137 ms de leerlas. Sin cambios de interfaz. Informe
   en `tests/reports/2026-12-25-feat-xlsx-formatos.md`.
-- **Siguiente paso**: `prompts/10-xlsx-en-la-app.md`.
+- **Siguiente paso**: el prompt 10.
 
 ### 2026-12-25 — Prompt 08: leer XLSX (hojas, celdas y combinadas)
 

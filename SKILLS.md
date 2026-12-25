@@ -274,6 +274,75 @@ Plantilla para cada receta nueva:
 - **Comprobado**: 2026-12-25. Inicio, giro, pantalla apagada, modo oscuro, toques, Atrás y
   actividad recreada; 0 ticks de CPU en reposo.
 
+## Slint en Android
+
+### La app: compilar, comprobar y empaquetar
+- **Cómo** (Git Bash, en la raíz):
+  ```bash
+  cargo test --workspace
+  cargo clippy --workspace --all-targets -- -D warnings
+  export ANDROID_JAR="$(cygpath -w "$ANDROID_HOME/platforms/android-37.2/android.jar")"
+  cargo ndk -t x86_64 -P 26 clippy --all-targets -- -D warnings
+  ```
+  El APK: `tools\build-apk.ps1 -CrateDir crates\prodocs-app -Abi x86_64,arm64-v8a` (unos 4 min
+  en limpio y ~40 s por arquitectura tras un cambio; ~13 MB por arquitectura).
+- **Para probar mientras se desarrolla**: añadir `-Fast` (perfil `dev-apk`, sin LTO, solo
+  `arm64-v8a`): **4 s tras un cambio** (76 s la primera vez). Después
+  `adb install -r ...\prodocs-fast.apk` (con `-Out`, para no pisar el de release). Lo que se
+  fusiona, se mide y se publica se compila sin `-Fast`.
+- **Descartado** (2026-12-25): Cranelift (solo *nightly*, sin soporte documentado para Android)
+  y el enlazador Wild (solo Linux).
+- **Ojo**:
+  - Slint compila un ayudante Java con la crate `android-build`, que no entiende
+    `android-37.2`: sin `ANDROID_JAR` falla con "No Android platforms found". El guion de
+    empaquetado ya la fija.
+  - Los binarios de Skia se descargan de GitHub la primera vez que se compila para Android.
+  - `[lib]` solo `cdylib`: con `rlib` además no se hace LTO. Los tests de interfaz van dentro
+    del crate (`src/ui_tests.rs`).
+- **Comprobado**: 2026-12-25, con Slint 1.19.1.
+
+### Tests de interfaz sin pantalla
+- **Cómo**: dev-dependency `i-slint-backend-testing` (misma versión exacta que `slint`),
+  `init_no_event_loop()` en cada test y `build.rs` con `with_debug_info(true)` fuera de
+  release. Los elementos se buscan por su texto o su rol accesible (`ElementHandle`,
+  `ElementQuery`), se tocan con `mock_single_click` y se miden con `size()` y
+  `absolute_position()`.
+- **Ojo**:
+  - `dispatch_event_with_result` dice si la interfaz ha usado una tecla.
+  - Para simular barras del sistema y teclado, la ventana expone `inset-top`, `inset-bottom`…
+    como propiedades propias (las de Slint son de solo lectura).
+- **Comprobado**: 2026-12-25.
+
+### Atrás, teclado y barras del sistema
+- **Atrás** llega como `Key.Back` a un `FocusScope` que envuelva la pantalla. Si no lo usa,
+  Slint cierra la actividad.
+  - **Ojo**: en el móvil, una sola pulsación por tecla (botones de navegación o `adb shell input
+    keyevent KEYCODE_BACK`) **llega dos veces** (tecla nativa y `OnBackInvokedCallback`):
+    pulsada, pulsada, soltada, soltada. Hay que aceptar las cuatro y retroceder una sola vez
+    (contador `back-held` en `ui/main.slint`); si no, la segunda cierra la app. Los tests del
+    PC no lo ven: hay que mandar esa secuencia a mano.
+  - Para ver qué llega: `debug()` en el `.slint` sale en logcat como `RustStdoutStderr`.
+- **Teclado**: para una búsqueda, `input-type: InputType.search` y
+  `input-method-hints: { capitalization: CapitalizationMode.none, auto-correct: false,
+  auto-complete: false }`, para que cada letra llegue al momento. La altura tapada está en
+  `virtual-keyboard-size.height`.
+- **Barras**: `safe-area-insets` de `Window`. El color de `Window.background` decide si los
+  iconos de la barra de estado salen claros u oscuros.
+- **Tema**: `Palette.color-scheme` sigue al sistema. El color del arranque lo pone el tema de
+  `res/values` y `res/values-night`.
+- **Comprobado**: 2026-12-25.
+
+### Escribir tildes en el móvil desde `adb`
+- `adb shell input text` no admite «ñ» ni tildes: hay que tocar las teclas del teclado en
+  pantalla (coordenadas sacadas de una captura).
+- En Gboard la pulsación larga elige por defecto el número de la tecla: se mantiene pulsada,
+  se captura el menú y se arrastra a la letra:
+  ```bash
+  adb shell input motionevent DOWN x y   # esperar ~1 s y capturar para ver el menú
+  adb shell input motionevent MOVE x2 y2 && adb shell input motionevent UP x2 y2
+  ```
+- **Comprobado**: 2026-12-25 (nubia, Android 16, Gboard en español).
+
 ## Git y GitHub
 
 ### Flujo de trabajo de una función nueva (regla de oro)

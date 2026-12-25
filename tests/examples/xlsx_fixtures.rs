@@ -543,7 +543,9 @@ fn formats_styles() -> String {
          <fonts>{}</fonts><fills>{}</fills>\
          <borders count=\"1\"><border><left/><right/><top/><bottom/><diagonal/></border></borders>\
          <cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\"/>\
-         </cellStyleXfs><cellXfs>{xfs}</cellXfs></styleSheet>",
+         </cellStyleXfs><cellXfs>{xfs}</cellXfs>\
+         <cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\"/>\
+         </cellStyles></styleSheet>",
         fonts.concat(),
         fills.concat()
     )

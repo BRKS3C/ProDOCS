@@ -238,7 +238,44 @@ Hecho el 2026-12-25 (`prodocs-core`, módulo `xlsx`) y visible en la app (ver «
 - **No se lee**: formato condicional (los cuadrantes vistos no lo usan), bordes, cursiva, tamaño
   de letra ni altura de las filas.
 
-**Falta** (lo no pedido todavía): editar.
+**Falta**: editar en la app (la lógica ya cambia celdas: ver «Editar celdas de Excel»).
+
+## Editar celdas de Excel
+
+Lógica hecha el 2026-12-25 (`prodocs-core`, `Workbook::edit`); todavía no está en la app. Lo
+decidido al implementarlo (se puede cambiar):
+
+- **Lo que se toca del archivo**: en el XML de la hoja, solo la celda, que conserva su formato
+  (una celda nueva toma el de su fila o su columna, como en Excel). El texto va en la propia
+  celda; la tabla de textos compartidos no se toca. Las demás partes del ZIP se copian con sus
+  mismos bytes comprimidos.
+- **Recalcular**: si el libro tiene alguna fórmula, en `workbook.xml` se pide a Excel que
+  recalcule al abrirlo (`fullCalcOnLoad`). Los valores guardados de las fórmulas no cambian
+  hasta entonces (los totales al día son el paso siguiente).
+- **Lo tecleado se entiende según la celda**, como en un Excel en español, pero sin cambiar su
+  formato: lo que la celda no sabría enseñar se guarda como texto.
+  - Horas («7:00», «160:30», «3:00 PM») en celdas de horas. En una celda de horas, **un número
+    suelto son horas** («8» es 8:00 y «7,5» es 7:30), no días como en Excel.
+  - Fechas («24/12/2026», «1-2-27», con hora o sin ella) en celdas de fechas.
+  - Números con coma decimal y puntos de millares. «7.5» es texto. También es texto lo que
+    perdería algo como número: ceros delante («007») o más de 15 cifras.
+  - En una celda de porcentaje, «7» o «7%» son el 7 %.
+  - «VERDADERO» y «FALSO». En una celda de texto (`@`), todo es texto.
+  - Lo que ya estaba guardado como texto sigue siendo texto. Y en una hoja que guarda las horas
+    como texto, las horas nuevas también.
+  - Vacío deja la celda sin valor, con su formato.
+- **Lo que se ofrece para editar** es lo que hay, no como se ve («1234567» y no «1.234.567»; la
+  fecha entera aunque se vea solo el mes). Aceptarlo sin cambios, o escribir el mismo valor de
+  otra forma, no cambia ni un byte.
+- **No se puede cambiar**, y se dice por qué: una celda con fórmula, las que ocupa una fórmula de
+  matriz o una tabla de datos, y los encabezados y totales de una tabla de Excel (la tabla
+  repite lo que dicen y Excel daría el libro por dañado). Tampoco caben más de 32.767
+  caracteres.
+- **Combinadas**: se escribe en la primera celda del bloque.
+- **La protección de hoja de Excel no se respeta**: es un candado de la interfaz de Excel, no del
+  archivo, y el archivo es del usuario.
+- **Falta**: fórmulas nuevas (lo que empiece por «=» se guarda como texto), cambiar formatos,
+  añadir o quitar filas y columnas y editar libros `.xls` o `.xlsb`.
 
 ## Ver XLSX
 

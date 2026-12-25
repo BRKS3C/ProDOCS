@@ -1,6 +1,8 @@
 //! Abrir, editar y guardar: lo que el usuario no ha tocado conserva sus bytes, incluidas la
 //! codificación, la marca de orden y los finales de línea (`CLAUDE.md`, «Fidelidad al guardar»).
 
+mod xlsx;
+
 use std::io;
 use std::path::Path;
 
@@ -507,8 +509,8 @@ fn if_writing_fails_what_was_there_is_put_back() {
     assert_same(&file, b"lo de antes");
 }
 
-// R2: el enfoque es solo una vista. Un XLSX todavía no se puede guardar; lo que se comprueba es
-// que abrirlo y buscar en él deja el archivo como estaba.
+// R2: el enfoque es solo una vista: abrir un XLSX y buscar en él deja el archivo como estaba.
+// Cambiar celdas se prueba en `xlsx.rs`.
 #[test]
 fn buscar_con_enfoque_en_un_xlsx_no_cambia_ni_un_byte() {
     let original = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

@@ -11,8 +11,8 @@ use zip::result::ZipError;
 use super::styles::{self, Styles};
 use super::xml::{Element, Xml, attribute, name, prefixed_attribute};
 use super::{
-    CellRange, CellRef, ColumnSpan, DEFAULT_WIDTH, Error, Frozen, MAX_COLUMNS, MAX_ROWS, Sheet,
-    Stored, StoredFormula, StoredValue, Strings, Workbook,
+    CellRange, CellRef, ColumnSpan, DEFAULT_WIDTH, EditError, Error, Frozen, MAX_COLUMNS, MAX_ROWS,
+    Sheet, Stored, StoredFormula, StoredValue, Strings, Workbook,
 };
 
 /// Lo más que puede ocupar descomprimida una parte del libro.
@@ -26,9 +26,7 @@ pub fn read(bytes: &[u8]) -> Result<Workbook, Error> {
     if bytes.starts_with(&OLD_OFFICE) {
         return Err(Error::OldOrProtected);
     }
-    let mut package = Package {
-        archive: ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::NotZip)?,
-    };
+    let mut package = Package::open(bytes)?;
 
     // El paquete dice dónde está el libro; casi siempre, en `xl/workbook.xml`.
     let book_part = match package.part("_rels/.rels")? {
@@ -83,9 +81,18 @@ pub fn read(bytes: &[u8]) -> Result<Workbook, Error> {
         }
         let part = relation.target.clone();
         let xml = package.required(&part)?;
-        sheets.push(sheet(&xml, tab.name, part, tab.hidden, &context)?);
+        let tables = package.tables(&part);
+        let mut sheet = sheet(&xml, tab.name, part, tab.hidden, &context)?;
+        sheet
+            .locks
+            .extend(tables.into_iter().map(|range| (range, EditError::Table)));
+        sheets.push(sheet);
     }
-    Ok(Workbook { sheets, date_1904 })
+    Ok(Workbook {
+        part: book_part,
+        sheets,
+        date_1904,
+    })
 }
 
 /// Lo que comparten las hojas de un libro.
@@ -96,13 +103,19 @@ struct Context {
 }
 
 /// El ZIP del libro.
-struct Package<'a> {
+pub(super) struct Package<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
 }
 
-impl Package<'_> {
-    /// El texto de una parte, o `None` si no está.
-    fn part(&mut self, part: &str) -> Result<Option<String>, Error> {
+impl<'a> Package<'a> {
+    pub fn open(bytes: &'a [u8]) -> Result<Package<'a>, Error> {
+        Ok(Package {
+            archive: ZipArchive::new(Cursor::new(bytes)).map_err(|_| Error::NotZip)?,
+        })
+    }
+
+    /// El número de entrada de una parte y lo que lleva, o `None` si no está.
+    pub fn bytes(&mut self, part: &str) -> Result<Option<(usize, Vec<u8>)>, Error> {
         let damaged = || Error::Damaged(part.to_owned());
         // Los nombres de las partes no distinguen mayúsculas.
         let entry = match self.archive.index_for_name(part) {
@@ -129,7 +142,25 @@ impl Package<'_> {
         if bytes.len() as u64 > MAX_PART {
             return Err(Error::TooLarge);
         }
-        decode(bytes).map(Some).ok_or_else(damaged)
+        Ok(Some((index, bytes)))
+    }
+
+    /// El texto de una parte que tiene que estar, con su número de entrada y su codificación.
+    pub fn text(&mut self, part: &str) -> Result<(usize, Encoding, String), Error> {
+        let damaged = || Error::Damaged(part.to_owned());
+        let (index, bytes) = self.bytes(part)?.ok_or_else(damaged)?;
+        let (encoding, text) = decode(bytes).ok_or_else(damaged)?;
+        Ok((index, encoding, text))
+    }
+
+    /// El texto de una parte, o `None` si no está.
+    fn part(&mut self, part: &str) -> Result<Option<String>, Error> {
+        match self.bytes(part)? {
+            Some((_, bytes)) => decode(bytes)
+                .map(|(_, text)| Some(text))
+                .ok_or_else(|| Error::Damaged(part.to_owned())),
+            None => Ok(None),
+        }
     }
 
     fn required(&mut self, part: &str) -> Result<String, Error> {
@@ -148,25 +179,111 @@ impl Package<'_> {
         let xml = self.part(part).ok()??;
         parse(&xml, part).ok()
     }
+
+    /// Los encabezados y totales de las tablas de una hoja: no se pueden cambiar, porque la
+    /// tabla repite lo que dicen. Una tabla que no se entiende no impide abrir el libro.
+    fn tables(&mut self, sheet: &str) -> Vec<CellRange> {
+        let links_part = relations_part(sheet);
+        let Ok(Some(links)) = self.part(&links_part) else {
+            return Vec::new();
+        };
+        let Ok(links) = relations(&links, &links_part, sheet) else {
+            return Vec::new();
+        };
+        let mut locked = Vec::new();
+        for link in links.iter().filter(|link| link.kind.ends_with("/table")) {
+            if let Ok(Some(xml)) = self.part(&link.target) {
+                locked.extend(table_edges(&xml, &link.target).unwrap_or_default());
+            }
+        }
+        locked
+    }
 }
 
+/// Las filas de encabezado y de totales de una tabla.
+fn table_edges(xml: &str, part: &str) -> Result<Vec<CellRange>, Error> {
+    let mut xml = Xml::new(xml, part);
+    let table = xml.root()?;
+    let Some(range) = attribute(&table, "ref").and_then(|range| CellRange::parse(&range)) else {
+        return Ok(Vec::new());
+    };
+    let header = number::<usize>(&table, "headerRowCount").unwrap_or(1);
+    let totals = number::<usize>(&table, "totalsRowCount").unwrap_or(0);
+    let rows = |first: usize, last: usize| CellRange {
+        first: CellRef {
+            row: first,
+            column: range.first.column,
+        },
+        last: CellRef {
+            row: last,
+            column: range.last.column,
+        },
+    };
+    let mut edges = Vec::new();
+    if header > 0 {
+        edges.push(rows(range.first.row, range.first.row + header - 1));
+    }
+    if totals > 0 {
+        edges.push(rows(
+            range.last.row.saturating_sub(totals - 1),
+            range.last.row,
+        ));
+    }
+    Ok(edges)
+}
+
+/// Cómo estaba escrito el XML de una parte, para devolverlo igual.
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Encoding {
+    Utf8 { mark: bool },
+    Utf16 { big_endian: bool },
+}
+
+impl Encoding {
+    pub fn encode(self, text: &str) -> Vec<u8> {
+        match self {
+            Encoding::Utf8 { mark: false } => text.as_bytes().to_vec(),
+            Encoding::Utf8 { mark: true } => [&UTF8_MARK, text.as_bytes()].concat(),
+            Encoding::Utf16 { big_endian } => std::iter::once(0xFEFF)
+                .chain(text.encode_utf16())
+                .flat_map(|unit| match big_endian {
+                    true => unit.to_be_bytes(),
+                    false => unit.to_le_bytes(),
+                })
+                .collect(),
+        }
+    }
+}
+
+const UTF8_MARK: [u8; 3] = [0xEF, 0xBB, 0xBF];
+
 /// El XML va en UTF-8 o, con marca de orden, en UTF-16.
-fn decode(mut bytes: Vec<u8>) -> Option<String> {
-    let order: fn([u8; 2]) -> u16 = match bytes.as_slice() {
-        [0xFF, 0xFE, ..] => u16::from_le_bytes,
-        [0xFE, 0xFF, ..] => u16::from_be_bytes,
+fn decode(mut bytes: Vec<u8>) -> Option<(Encoding, String)> {
+    let big_endian = match bytes.as_slice() {
+        [0xFF, 0xFE, ..] => false,
+        [0xFE, 0xFF, ..] => true,
         _ => {
-            if bytes.starts_with(&[0xEF, 0xBB, 0xBF]) {
-                bytes.drain(..3);
+            let mark = bytes.starts_with(&UTF8_MARK);
+            if mark {
+                bytes.drain(..UTF8_MARK.len());
             }
-            return String::from_utf8(bytes).ok();
+            let text = String::from_utf8(bytes).ok()?;
+            return Some((Encoding::Utf8 { mark }, text));
         }
     };
     let (units, odd) = bytes[2..].as_chunks::<2>();
-    let units: Vec<u16> = units.iter().map(|&unit| order(unit)).collect();
-    odd.is_empty()
+    let units: Vec<u16> = units
+        .iter()
+        .map(|&unit| match big_endian {
+            true => u16::from_be_bytes(unit),
+            false => u16::from_le_bytes(unit),
+        })
+        .collect();
+    let text = odd
+        .is_empty()
         .then(|| String::from_utf16(&units).ok())
-        .flatten()
+        .flatten()?;
+    Some((Encoding::Utf16 { big_endian }, text))
 }
 
 /// Un enlace de una parte del paquete a otra.
@@ -377,6 +494,9 @@ struct Builder {
     hidden_rows: Vec<usize>,
     row_styles: Vec<(usize, u32)>,
     frozen: Frozen,
+    /// Lo que ocupan las fórmulas de varias celdas.
+    locks: Vec<(CellRange, EditError)>,
+    has_formulas: bool,
     // Reutilizados de celda en celda.
     value: String,
     inline: String,
@@ -464,6 +584,14 @@ impl Builder {
                     rich_text(xml, &mut self.inline)?;
                 }
                 "f" => {
+                    self.has_formulas = true;
+                    let kind = attribute(&child, "t");
+                    if matches!(kind.as_deref(), Some("array" | "dataTable"))
+                        && let Some(range) =
+                            attribute(&child, "ref").and_then(|range| CellRange::parse(&range))
+                    {
+                        self.locks.push((range, EditError::ArrayFormula));
+                    }
                     let group = (attribute(&child, "t").as_deref() == Some("shared"))
                         .then(|| attribute(&child, "si")?.parse::<u32>().ok())
                         .flatten();
@@ -646,6 +774,8 @@ impl Builder {
             hidden_rows: self.hidden_rows,
             row_styles: self.row_styles,
             frozen: self.frozen,
+            locks: self.locks,
+            has_formulas: self.has_formulas,
         }
     }
 }

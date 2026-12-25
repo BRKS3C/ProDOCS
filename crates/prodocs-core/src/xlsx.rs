@@ -1,14 +1,17 @@
 //! Libros XLSX (Excel): hojas, valores, fórmulas, celdas combinadas y lo que enseña cada
-//! celda (su texto y su aspecto).
+//! celda (su texto y su aspecto), y cambiar una celda sin alterar lo demás.
 //!
-//! Solo lee. El archivo no se toca: quien lo abre conserva sus bytes, y cada hoja recuerda de
-//! qué parte del ZIP salió para que, al editar, se pueda reescribir solo esa.
+//! Leer no toca el archivo: quien lo abre conserva sus bytes, y cada hoja recuerda de qué parte
+//! del ZIP salió para que, al editar, se reescriba solo esa.
 
+mod edit;
 mod format;
+mod input;
 mod read;
 mod styles;
 #[cfg(test)]
 pub(crate) mod testing;
+mod write;
 mod xml;
 
 use std::borrow::Cow;
@@ -16,8 +19,10 @@ use std::fmt;
 use std::sync::Arc;
 
 use crate::table::Table;
+use format::Entry;
 use styles::Styles;
 
+pub use edit::EditError;
 pub use read::read;
 
 /// Un color opaco.
@@ -114,6 +119,8 @@ impl std::error::Error for Error {}
 
 #[derive(Debug)]
 pub struct Workbook {
+    /// La entrada del ZIP con la lista de hojas.
+    part: String,
     sheets: Vec<Sheet>,
     date_1904: bool,
 }
@@ -342,6 +349,9 @@ pub struct Sheet {
     /// Las filas con un estilo para todas sus celdas, ordenadas.
     row_styles: Vec<(usize, u32)>,
     frozen: Frozen,
+    /// Lo que no se puede cambiar aunque no tenga una fórmula propia.
+    locks: Vec<(CellRange, EditError)>,
+    has_formulas: bool,
 }
 
 /// Lo que dice un `<col>`: vale para las columnas de `first` a `last`.
@@ -442,15 +452,8 @@ impl Sheet {
 
     /// El aspecto de la celda. Una sin escribir toma el de su fila o el de su columna.
     pub fn look(&self, row: usize, column: usize) -> Look {
-        let stored = self.stored(row, column);
-        let value = stored.map_or(Value::Empty, |cell| self.show(cell).value);
-        let style = stored.map(|cell| cell.style).unwrap_or_else(|| {
-            match self.row_styles.binary_search_by_key(&row, |&(row, _)| row) {
-                Ok(found) => self.row_styles[found].1,
-                Err(_) => self.column_span(column).map_or(0, |span| span.style),
-            }
-        });
-        let style = self.styles.get(style);
+        let value = self.cell(row, column).value;
+        let style = self.styles.get(self.style_at(row, column));
         let (format_color, natural) = match value {
             Value::Number(number) => (style.format.color(Some(number)), Align::Right),
             Value::Text(_) => (style.format.color(None), Align::Left),
@@ -469,6 +472,77 @@ impl Sheet {
             bold: style.bold,
             align: style.align.unwrap_or(natural),
         }
+    }
+
+    /// El formato de una celda: el suyo y, si no está escrita, el de su fila o su columna.
+    fn style_at(&self, row: usize, column: usize) -> u32 {
+        self.stored(row, column).map_or_else(
+            || match self.row_styles.binary_search_by_key(&row, |&(row, _)| row) {
+                Ok(found) => self.row_styles[found].1,
+                Err(_) => self.column_span(column).map_or(0, |span| span.style),
+            },
+            |cell| cell.style,
+        )
+    }
+
+    /// Dónde se escribe al escribir en `at`: en un bloque combinado, en su primera celda.
+    pub fn anchor(&self, at: CellRef) -> CellRef {
+        self.merges
+            .iter()
+            .find(|merge| merge.contains(at))
+            .map_or(at, |merge| merge.first)
+    }
+
+    /// Por qué no se puede cambiar una celda, si no se puede.
+    pub fn locked(&self, row: usize, column: usize) -> Option<EditError> {
+        let at = self.anchor(CellRef { row, column });
+        if self.cell(at.row, at.column).formula.is_some() {
+            return Some(EditError::Formula);
+        }
+        self.locks
+            .iter()
+            .find(|(range, _)| range.contains(at))
+            .map(|(_, why)| why.clone())
+    }
+
+    /// Lo que se ofrece para editar una celda: aceptarlo tal cual no cambia nada. Es lo que hay
+    /// en ella, no como se ve (ver [`Sheet::text`]); en un bloque combinado, lo del bloque.
+    pub fn input(&self, row: usize, column: usize) -> String {
+        let CellRef { row, column } = self.anchor(CellRef { row, column });
+        match self.cell(row, column).value {
+            Value::Empty => String::new(),
+            Value::Text(text) => text.to_owned(),
+            Value::Number(number) => {
+                let entry = self.styles.get(self.style_at(row, column)).format.entry();
+                input::number_input(number, entry, self.date_1904)
+            }
+            Value::Bool(true) => "VERDADERO".to_owned(),
+            Value::Bool(false) => "FALSO".to_owned(),
+            Value::Error(error) => spanish_error(error).to_owned(),
+        }
+    }
+
+    fn has_formulas(&self) -> bool {
+        self.has_formulas
+    }
+
+    /// Si la hoja guarda las horas como texto: hay textos que son una hora y ningún número con
+    /// formato de hora.
+    fn keeps_times_as_text(&self) -> bool {
+        let mut texts = false;
+        for (_, cell) in self.cells() {
+            match cell.value {
+                Value::Number(_) => {
+                    let entry = self.styles.get(cell.style).format.entry();
+                    if matches!(entry, Entry::Time { .. }) {
+                        return false;
+                    }
+                }
+                Value::Text(text) => texts = texts || input::is_time(text),
+                _ => {}
+            }
+        }
+        texts
     }
 
     fn column_span(&self, column: usize) -> Option<&ColumnSpan> {

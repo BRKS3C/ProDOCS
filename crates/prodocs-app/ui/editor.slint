@@ -30,8 +30,8 @@ export component LineEditor inherits Rectangle {
             PrimaryButton {
                 text: "Listo";
                 clicked => {
-                    // El teclado puede tener la última palabra a medias: al soltar el foco, entra
-                    // en el texto.
+                    // Por precaución: lo que un teclado tenga en composición no está en `text`
+                    // hasta que se suelta el foco.
                     input.clear-focus();
                     ViewerData.apply();
                     // No se ha podido: se sigue escribiendo.

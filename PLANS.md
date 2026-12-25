@@ -184,7 +184,8 @@ Hecho el 2026-12-25. La forma de editar se concretó al implementarlo (se puede 
   en pantalla.
 - **Falta** (no pedido todavía): deshacer; «Guardar una copia» para lo que llega de solo lectura;
   conservar los cambios sin guardar si llega otro archivo por «Abrir con» o Android cierra la
-  app (hoy se pierden; ver «autoguardado» en el catálogo); editar binarios.
+  app (hoy se pierden; ver «autoguardado» en el catálogo); avisar antes de guardar si otra app
+  ha cambiado el archivo desde que se abrió (hoy se sobrescribe); editar binarios.
 
 ## Integración con Android
 

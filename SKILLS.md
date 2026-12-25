@@ -350,7 +350,8 @@ Plantilla para cada receta nueva:
   - El selector (`ACTION_OPEN_DOCUMENT`) da permiso de escritura; «Abrir con», según quien envía
     (con `am start`: añadir `--grant-write-uri-permission`).
   - Probarlo: `tests\android\edit-save.ps1`; en `ProDOCS_API37`:
-    `-Button 540,1610 -Line 300,525 -Done 940,205 -Save 910,205 -Delete 173,1442`.
+    `-Button 540,1610 -Line 300,525 -Done 940,205 -Save 910,205 -Delete 173,1442
+    -Keys "325,2025 593,1715 218,2025"`.
   - `adb shell cat` en Windows convierte cada `\n` en `\r\n`: para comparar bytes, `adb pull`.
 - **Comprobado**: 2026-12-25 (emulador API 37, sobre MediaStore).
 
@@ -448,15 +449,17 @@ Plantilla para cada receta nueva:
   (`getWindow().getDecorView().requestApplyInsets()`, `android::refresh_insets`).
 - **Comprobado**: 2026-12-25 (emulador; lo vigila `view-files.ps1`).
 
-### La palabra que el teclado tiene a medias
-- **Síntoma**: se teclea en un `TextInput` con el teclado de Android, se toca un botón y falta la
-  última palabra.
-- **Cómo**: en Android, `TextInput` guarda la composición aparte (`preedit`) y solo la mete en
-  `text` al perder el foco. El botón que lea el texto tiene que llamar antes a
-  `input.clear-focus()` (ver `ui/editor.slint`).
-- **Ojo**: `adb shell input text` manda teclas sueltas y no lo detecta: hay que tocar las teclas
-  en pantalla (en `ProDOCS_API37`: `x` 325,2025, `y` 593,1715, `z` 218,2025).
-- **Comprobado**: 2026-12-25 (emulador, Gboard; visto en `items/text.rs` de Slint 1.19.1).
+### Leer un `TextInput` al tocar un botón
+- **Cuándo**: un botón usa lo que se acaba de teclear con el teclado de Android.
+- **Cómo**: llamar antes a `input.clear-focus()` (ver `ui/editor.slint`). En Android, Slint
+  guarda la composición del teclado aparte (`preedit`) y solo la mete en `text` al perder el
+  foco (`items/text.rs`, 1.19.1).
+- **Ojo**:
+  - Es precaución: en `ProDOCS_API37` (Gboard) **no se ha reproducido** que falte nada sin esa
+    línea.
+  - `adb shell input text` manda teclas sueltas y no pasa por el teclado: para eso hay que
+    tocar las teclas en pantalla (`x` 325,2025, `y` 593,1715, `z` 218,2025).
+- **Comprobado**: 2026-12-25 (lo de Slint, leyendo su código; las teclas, en el emulador).
 
 ### Buscar mientras se escribe
 - **Cuándo**: algo tiene que reaccionar al texto de una caja.

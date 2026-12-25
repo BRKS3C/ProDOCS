@@ -5,7 +5,8 @@ esperado. Tambien comprueba que sin permiso para escribir no se puede editar y n
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tests\android\edit-save.ps1 `
-      -Serial <serie> -Button x,y -Line x,y -Done x,y -Save x,y -Delete x,y [-OutDir <carpeta>]
+      -Serial <serie> -Button x,y -Line x,y -Done x,y -Save x,y -Delete x,y `
+      -Keys "x,y x,y x,y" [-OutDir <carpeta>]
 
 Coordenadas (en el AVD ProDOCS_API37, ver SKILLS.md):
   -Button  "Abrir archivo", en el inicio
@@ -13,6 +14,7 @@ Coordenadas (en el AVD ProDOCS_API37, ver SKILLS.md):
   -Done    "Listo", en el editor
   -Save    "Guardar", en el archivo con cambios
   -Delete  "Borrar linea", en el editor con el teclado puesto
+  -Keys    las teclas x, y, z del teclado de Android en pantalla
 
 Deja en OutDir (por defecto tests\android\out\edit-save-<fecha-hora>) las capturas. El movil es
 personal: no se borra su logcat, solo se captura con la app en primer plano y lo que se sube se
@@ -28,6 +30,7 @@ param(
     [Parameter(Mandatory = $true)][string]$Done,
     [Parameter(Mandatory = $true)][string]$Save,
     [Parameter(Mandatory = $true)][string]$Delete,
+    [Parameter(Mandatory = $true)][string]$Keys,
     [string]$OutDir
 )
 
@@ -75,7 +78,7 @@ $bom16 = [byte[]](0xFF, 0xFE)
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $checks = 0
-$expectedChecks = 8
+$expectedChecks = 9
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -215,6 +218,7 @@ $wide = 'prodocs-utf16.txt'
 $windows = 'prodocs-windows.txt'
 $locked = 'prodocs-protegido.txt'
 $picked = 'prodocs-elegido-editar.txt'
+$typed = 'prodocs-teclado.txt'
 
 $started = Get-Since
 try {
@@ -226,6 +230,7 @@ try {
     $lockedBytes = Join-Bytes @() $utf8 "no se toca`nni esto`n"
     Publish-File $locked $lockedBytes
     Publish-File $picked (Join-Bytes @() $utf8 "uno`ndos`n")
+    Publish-File $typed (Join-Bytes @() $utf8 "hola `nfin`n")
 
     # 1. Escribir al final de una linea: solo cambia esa linea.
     Open-With $mixed -Writable
@@ -278,6 +283,14 @@ try {
     Start-Sleep -Seconds 1
     Tap $doneAt 2
     Save-AndCheck $windows (Join-Bytes @() $ansi "A$($n)o $([char]0x2013) 5 $($euro)ok`r`nfin`r`n") 'Windows-1252'
+
+    # Lo tecleado en el teclado de Android, sin espacio al final, llega al archivo. "input text"
+    # no pasa por el teclado: manda teclas sueltas.
+    Open-With $typed -Writable
+    Open-Line 1
+    foreach ($key in ($Keys.Trim() -split '\s+')) { Tap (Get-Point $key) 1 }
+    Tap $doneAt 2
+    Save-AndCheck $typed (Join-Bytes @() $utf8 "hola xyz`nfin`n") 'teclado en pantalla'
 
     # 6. "Abrir con" sin permiso para escribir: no se edita.
     Open-With $locked

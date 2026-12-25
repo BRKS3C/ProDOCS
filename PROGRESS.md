@@ -5,12 +5,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 3 (núcleo): falta el guardado fiel. El framework de interfaz es **Slint**.
-- **Último hito**: los archivos se ven, como texto o en hexadecimal, con búsqueda con enfoque.
-  En `main`.
-- **Pendiente de probar en el móvil**: el selector y el visor (solo en el emulador). Si
-  conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/07-guardado-fiel.md`. El índice completo está en
+- **Fase**: 3 (núcleo) terminada. Sigue la 4: XLSX y búsqueda con enfoque.
+- **Último hito**: los archivos de texto se editan línea a línea y se guardan sin alterar lo que
+  no se toca. En `main`.
+- **Pendiente de probar en el móvil**: el selector, el visor y la edición (solo en el emulador).
+  Si conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
+- **Siguiente paso**: `prompts/08-xlsx-lectura.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -43,6 +43,21 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 07: editar texto y guardar sin alterar lo que no se toca
+
+- **Hecho**:
+  - `prodocs-core`: edición (`edit.rs`) que solo codifica lo que cambia, partido en filas solo
+    de las líneas tocadas, y restauración si falla la escritura (`save.rs`).
+  - App: tocar una línea abre su editor (`ui/editor.slint`), botón «Guardar», aviso al salir con
+    cambios, y escritura en el archivo si quien lo entrega deja. Cómo se comporta, en
+    `PLANS.md`, «Editar texto y guardar» (la forma de editar se decidió al implementarlo).
+  - Crate `prodocs-tests` con `tests/roundtrip/`, y guion `tests/android/edit-save.ps1`.
+  - Prompts 08 a 11 escritos para la fase 4.
+- **Tests**: `fmt`, `clippy` (PC y Android) y 188 tests en verde. Emulador: `edit-save.ps1` 9 de
+  9, los guiones anteriores bien y archivos de 50 MB y de 5 MB en una línea. El móvil no estaba
+  conectado. Informe en `tests/reports/2026-12-25-feat-guardado-fiel.md`.
+- **Siguiente paso**: `prompts/08-xlsx-lectura.md`.
 
 ### 2026-12-25 — Prompt 06: ver los archivos como texto o en hexadecimal
 

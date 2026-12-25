@@ -263,7 +263,9 @@ Plantilla para cada receta nueva:
 - **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
   `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,
   `jar --no-compress`, `zipalign -P 16` y `apksigner` (clave de depuración en
-  `~\.android\debug.keystore`, que crea si falta).
+  `~\.android\debug.keystore`, que crea si falta). Si la carpeta tiene `java\`, además compila
+  esas clases (`javac` y `d8`) y mete el `classes.dex`; el manifiesto necesita entonces
+  `android:hasCode="true"`.
 - **Por qué así** (2026-12-25): `cargo-apk` no publica desde 2023 y `xbuild`, desde 2022;
   `cargo-apk2` está activo pero es de un solo autor; Gradle obliga a escribir configuración en
   Kotlin o Groovy. `cargo-ndk` se mantiene y ya estaba instalado, y el resto son herramientas
@@ -304,6 +306,19 @@ Plantilla para cada receta nueva:
     `ClassNotFoundException`.
   - `robius-file-picker` 0.3.1 además toma la actividad de `ndk-context`, donde
     `android-activity` 0.6 guarda la `Application`.
+- **Cómo quedó** (selector de archivos, con la subclase):
+  - `java/app/prodocs/MainActivity.java` hace `setIntent(data.setAction(ACTION_OPEN_DOCUMENT))`;
+    la acción distingue lo elegido de lo que llega con «Abrir con».
+  - Rust escucha `MainEvent::Resume` (`slint::android::init_with_event_listener`), lee el
+    *intent* y lo cambia por uno vacío para no abrirlo dos veces. `onActivityResult` llega
+    siempre antes: `android-activity` no deja seguir al hilo de Java hasta que la app procesa
+    cada cambio de estado.
+  - El selector se abre con `startActivityForResult` en el hilo de Java
+    (`run_on_java_main_thread`), limpiando la excepción si falla.
+  - Si Android mata el proceso, la app vuelve recién arrancada: la pantalla necesita el foco
+    desde el principio (`forward-focus`) o Atrás no llega y se cierra.
+  - Probarlo: `tests\android\pick-file.ps1 -Serial <serie> -Button x,y`.
+- **Comprobado**: 2026-12-25 (emulador API 37).
 
 ### «Abrir con» desde Rust (JNI)
 - **Cómo**: `crates/prodocs-app/src/android.rs`. `intent-filter` de `VIEW` para `content://` y

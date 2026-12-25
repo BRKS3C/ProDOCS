@@ -55,6 +55,8 @@ se borra.
 ## Lo que ha decidido o rechazado
 
 - La interfaz es **moderna y se hace con Slint**. (2026-12-25)
+- Para el selector de archivos eligió **una clase Java propia** (opción A): única excepción a
+  "Todo en Rust"; cualquier otra necesita volver a preguntarle. (2026-12-25)
 - **La app no dice en ningún sitio con qué está hecha** (ni Slint ni otras herramientas): ni
   en sus pantallas ni en sus mensajes. Los documentos privados del repositorio sí lo anotan.
   (2026-12-25)

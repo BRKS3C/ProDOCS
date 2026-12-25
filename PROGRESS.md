@@ -24,9 +24,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   y se avisa, porque el test `con_prefijos_de_espacio_de_nombres` espera que esa celda no
   cambie. Si quieres que también quede al día, hay que cambiar lo que espera ese test. En tus
   cuadrantes no hay ninguna.
-- **Los fps bajan al alejar la hoja: lo has dejado** (2026-12-26). Medido y con dos arreglos
-  pequeños sin fusionar, en la rama `fix/fps-al-alejar` (ver el historial). No se retoma si no
-  lo pides.
+- **Los fps bajan al alejar la hoja: lo has dejado** (2026-12-26). Medido; lo averiguado está
+  en el historial. No se retoma si no lo pides.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
 - **Repositorio público** desde el 2026-12-26. Comprobado: no hay en él ni en su historial
@@ -71,10 +70,8 @@ Actualizado el 2026-12-25:
 - **Medido** en el nubia con la hoja grande inventada, lanzando: al 100 %, 99 % de los
   fotogramas a 8 ms (5-6 ms de CPU cada uno); al 50 %, **1,5 %** (58 fps y 19,6 ms). Con el
   cuadrante inventado, 57 % al 50 %.
-- **En la rama `fix/fps-al-alejar`**, sin fusionar: una línea de rejilla por fila y columna y sin
-  recorte por celda (16,4 ms y 24 % a 8 ms) y el guion `tests/android/measure-zoom.ps1`. Los
-  tests del PC pasaron con el primer cambio; el segundo no los ha pasado, y los guiones de
-  Android no se han ejecutado.
+- **Probado y borrado** (a petición tuya, con su rama): una línea de rejilla por fila y columna
+  y sin recorte por celda dejaban el 50 % en 16,4 ms y 24 % a 8 ms.
 - **Causa** (perfil al 50 %): el **61 % es texto**. Cada celda que entra compone su texto y,
   aparte, el «…» de `overflow: elide`. Los rectángulos son un 7 %.
 - **Si se retoma**: no usar `elide` cuando el texto cabe seguro, no crear `Text` en las vacías y,

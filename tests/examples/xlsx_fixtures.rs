@@ -4,12 +4,17 @@
 //!
 //! `cargo run -p prodocs-tests --example xlsx_fixtures`
 //!
+//! Con `-- medir` no escribe nada: mide lo que tarda leer una hoja de 10.000 × 30 (con
+//! `--release`).
+//!
 //! Los tests describen lo que hay en estos archivos: si cambia el contenido, cambian los tests.
 
 use std::collections::BTreeMap;
 use std::io::{Cursor, Write};
 use std::path::Path;
+use std::time::Instant;
 
+use prodocs_core::xlsx;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
@@ -600,7 +605,61 @@ fn zip(parts: &[(String, String)]) -> Vec<u8> {
     zip.finish().expect("cerrar").into_inner()
 }
 
+const LARGE_ROWS: u32 = 10_000;
+const LARGE_COLUMNS: u32 = 30;
+
+/// Una hoja de 10.000 × 30: nombres, horas, códigos, huecos y un total por fila. Con
+/// `as_text`, todo como texto, que es como sale la exportación de una persona.
+fn large(as_text: bool) -> Sheet {
+    let mut sheet = Sheet::new("Grande");
+    for row in 1..=LARGE_ROWS {
+        sheet.text(row, 0, NAME, &format!("PERSONA INVENTADA {}", row % 500));
+        for column in 1..LARGE_COLUMNS - 1 {
+            match (row + column) % 7 {
+                0 => sheet.set(row, column, TIME, Content::Empty),
+                1 => sheet.text(row, column, VACATION, "V"),
+                n if as_text => sheet.text(row, column, TIME, &format!("{:02}:00:00", n + 5)),
+                n => sheet.set(row, column, TIME, Content::Number(day_fraction(n + 5))),
+            }
+        }
+        let total = Content::Formula(format!("SUM(B{row}:AC{row})"), Result_::Number(7.5));
+        sheet.set(row, LARGE_COLUMNS - 1, TOTAL_TIME, total);
+    }
+    sheet
+}
+
+/// La mediana de 5 lecturas de cada una de las dos variantes.
+fn measure() {
+    for (label, as_text) in [
+        ("números y textos compartidos", false),
+        ("todo en línea", true),
+    ] {
+        let bytes = workbook(&[large(as_text)], !as_text);
+        let mut times: Vec<f64> = (0..5)
+            .map(|_| {
+                let start = Instant::now();
+                let book = xlsx::read(&bytes).expect("es un XLSX");
+                let time = start.elapsed().as_secs_f64() * 1000.0;
+                let cells = book.sheets()[0].cells().count();
+                assert_eq!(cells, (LARGE_ROWS * LARGE_COLUMNS) as usize);
+                time
+            })
+            .collect();
+        times.sort_by(f64::total_cmp);
+        println!(
+            "{label}: {:.0} ms (de {:.0} a {:.0}), archivo de {} kB",
+            times[2],
+            times[0],
+            times[4],
+            bytes.len() / 1024
+        );
+    }
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("medir") {
+        return measure();
+    }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/data/xlsx");
     std::fs::create_dir_all(&folder).expect("la carpeta");
     let rosters = [

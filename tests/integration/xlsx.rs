@@ -336,3 +336,19 @@ fn una_hoja_que_no_se_puede_leer_se_nombra() {
         Error::Damaged("xl/worksheets/sheet1.xml".into())
     );
 }
+
+#[test]
+fn un_excel_binario_no_se_da_por_danado() {
+    let rels = concat!(
+        r#"<?xml version="1.0"?><Relationships "#,
+        r#"xmlns="http://schemas.openxmlformats.org/package/2006/relationships">"#,
+        r#"<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/"#,
+        r#"2006/relationships/officeDocument" Target="xl/workbook.bin"/></Relationships>"#,
+    );
+    let xlsb = zip(&[
+        ("_rels/.rels", rels),
+        ("xl/workbook.bin", "\u{83}\u{1}\u{0}"),
+    ]);
+    assert_eq!(refused(&xlsb), Error::Binary);
+    assert!(refused(&xlsb).to_string().contains(".xlsb"));
+}

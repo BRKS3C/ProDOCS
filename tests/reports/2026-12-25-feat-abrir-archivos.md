@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/abrir-archivos`
-- **Commit**: `1d67f43` (código probado; después solo cambian documentos)
+- **Commit**: `af408f6` (código probado; después solo cambian documentos)
 - **Qué cambia**: la app recibe archivos con «Abrir con» y con el selector de Android (botón
   «Abrir archivo» del inicio), los lee enteros y muestra su nombre y tamaño. Entra la única clase
   Java propia, `MainActivity`.

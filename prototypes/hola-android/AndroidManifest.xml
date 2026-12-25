@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="app.prodocs.proto.hola"
+    android:versionCode="1"
+    android:versionName="0.1.0">
+
+    <!-- minSdk provisional, solo para el prototipo (decision abierta en PLANS.md). -->
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37" />
+
+    <!-- Sin codigo Java: hasCode="false". La libreria se carga sin extraerla del APK. -->
+    <application
+        android:label="ProDOCS hola"
+        android:hasCode="false"
+        android:extractNativeLibs="false">
+        <activity
+            android:name="android.app.NativeActivity"
+            android:theme="@android:style/Theme.DeviceDefault.NoActionBar"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|density|uiMode"
+            android:exported="true">
+            <meta-data android:name="android.app.lib_name" android:value="hola_android" />
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

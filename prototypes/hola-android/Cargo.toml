@@ -1,0 +1,22 @@
+[package]
+name = "hola-android"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+# Prototipo suelto: no forma parte del workspace de la app.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+android-activity = { version = "0.6", features = ["native-activity"] }
+android_logger = { version = "0.15", default-features = false }
+log = "0.4"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -646,3 +646,252 @@ fn the_sheet_respects_system_bars_touch_targets_and_says_nothing_of_its_tools() 
         .expect("última fila");
     assert!(last.y + last.height <= HEIGHT - 32.0 + 0.5, "tapada abajo");
 }
+
+// ---- La búsqueda con enfoque sobre la hoja (R2) ----
+
+/// Un turno de la interfaz, como el que pasa entre un toque y el siguiente.
+fn settle() {
+    mock_elapsed_time(Duration::from_millis(16));
+}
+
+/// Toca la caja de búsqueda y escribe.
+fn search(ui: &MainWindow, query: &str) {
+    click(&search_box(ui));
+    type_text(ui, query);
+    settle();
+}
+
+fn clear_search(ui: &MainWindow) {
+    click(&by_label(ui, "Borrar búsqueda").expect("botón de borrar"));
+    settle();
+}
+
+fn total_rows(ui: &MainWindow) -> usize {
+    usize::try_from(ui.global::<SheetData>().get_rows()).expect("filas")
+}
+
+/// Las filas (desde 1) cuyo nombre es exactamente `name`.
+fn rows_of(table: &Table, name: &str) -> Vec<usize> {
+    (0..table.rows())
+        .filter(|&row| table.cell(row, 0) == name)
+        .map(|row| row + 1)
+        .collect()
+}
+
+/// Los números de las filas a la vista. De paso comprueba que en cada hueco a la vista está la
+/// celda de esa fila y esa columna.
+fn shown_rows(ui: &MainWindow, table: &Table, bottom: f32) -> Vec<usize> {
+    let mut headers = placed(ui, "ColumnHeader");
+    let mut numbers = placed(ui, "RowNumber");
+    assert!(!headers.is_empty() && !numbers.is_empty(), "sin filas");
+    let top = headers[0].y + headers[0].height;
+    let left = numbers[0].x + numbers[0].width;
+    headers.retain(|h| h.x < WIDTH && h.x + h.width > left);
+    numbers.retain(|n| n.y < bottom && n.y + n.height > top);
+    numbers.sort_by(|a, b| a.y.total_cmp(&b.y));
+
+    let cells = placed(ui, "GridCell");
+    numbers
+        .iter()
+        .map(|number| {
+            let row: usize = number.label.parse().expect("número de fila");
+            for header in &headers {
+                let column = (0..table.columns())
+                    .find(|&column| table.header(column) == header.label)
+                    .expect("cabecera conocida");
+                let cell = cells
+                    .iter()
+                    .find(|c| (c.x - header.x).abs() < 0.5 && (c.y - number.y).abs() < 0.5)
+                    .unwrap_or_else(|| panic!("celda en blanco: fila {row}, columna {column}"));
+                assert_eq!(cell.label, table.cell(row - 1, column), "fila {row}");
+            }
+            row
+        })
+        .collect()
+}
+
+#[test]
+fn the_sheet_has_a_search_box_between_the_top_bar_and_the_grid() {
+    let ui = window();
+    open_sheet(&ui);
+    let back = by_label(&ui, "Volver").expect("volver");
+    let input = search_box(&ui);
+    assert!(input.absolute_position().y >= back.absolute_position().y + back.size().height);
+    let header_top = placed(&ui, "ColumnHeader")[0].y;
+    assert!(input.absolute_position().y + input.size().height <= header_top);
+}
+
+#[test]
+fn searching_leaves_only_the_matching_rows_with_their_numbers() {
+    let ui = window();
+    let table = sample_table();
+    let expected = rows_of(&table, "Lucía Peña");
+    open_sheet(&ui);
+    search(&ui, "Lucía Peña");
+    let rows = shown_rows(&ui, &table, HEIGHT);
+    assert!(rows.len() > 5, "{rows:?}");
+    assert_eq!(rows[..], expected[..rows.len()]);
+    assert_eq!(total_rows(&ui), expected.len());
+    assert!(by_label(&ui, "Nombre").is_some(), "cabeceras");
+    scroll(&ui, 0.0, -1e7);
+    assert_eq!(shown_rows(&ui, &table, HEIGHT).last(), expected.last());
+    assert_touch_targets(&ui);
+}
+
+#[test]
+fn the_search_on_the_sheet_ignores_case_and_accents() {
+    let ui = window();
+    let table = sample_table();
+    let expected = rows_of(&table, "Lucía Peña");
+    open_sheet(&ui);
+    search(&ui, "lucia pena");
+    let rows = shown_rows(&ui, &table, HEIGHT);
+    assert_eq!(rows[..], expected[..rows.len()]);
+    assert_eq!(total_rows(&ui), expected.len());
+}
+
+#[test]
+fn a_search_without_results_says_so_and_clearing_brings_everything_back() {
+    let ui = window();
+    open_sheet(&ui);
+    assert!(by_label(&ui, "Sin coincidencias").is_none());
+    search(&ui, "zzz");
+    assert!(by_label(&ui, "Sin coincidencias").is_some());
+    assert!(of_type(&ui, "GridCell").is_empty());
+    assert!(of_type(&ui, "RowNumber").is_empty());
+    assert!(by_label(&ui, "Nombre").is_some(), "las cabeceras se quedan");
+    clear_search(&ui);
+    assert!(by_label(&ui, "Sin coincidencias").is_none());
+    assert_eq!(total_rows(&ui), sample::ROWS);
+    let (rows, columns) = assert_no_blank_cells(&ui, &sample_table(), HEIGHT);
+    assert_eq!((rows[0], columns[0]), (1, 0));
+}
+
+#[test]
+fn clearing_the_search_returns_to_the_same_position() {
+    let ui = window();
+    let table = sample_table();
+    open_sheet(&ui);
+    scroll(&ui, -300.0, -5_000.0);
+    let before = assert_no_blank_cells(&ui, &table, HEIGHT);
+    assert!(before.0[0] > 50 && before.1[0] > 0, "{before:?}");
+
+    // Con el botón de borrar.
+    search(&ui, "lucia");
+    scroll(&ui, 0.0, -700.0);
+    clear_search(&ui);
+    assert_eq!(assert_no_blank_cells(&ui, &table, HEIGHT), before);
+
+    // Borrando letra a letra.
+    search(&ui, "ana");
+    for _ in 0..3 {
+        press(&ui, Key::Backspace);
+        settle();
+    }
+    assert_eq!(assert_no_blank_cells(&ui, &table, HEIGHT), before);
+}
+
+#[test]
+fn each_change_of_the_search_starts_at_its_first_match() {
+    let ui = window();
+    let table = sample_table();
+    let expected = rows_of(&table, "Lucía Peña");
+    open_sheet(&ui);
+    scroll(&ui, 0.0, -5_000.0);
+    search(&ui, "lucia pen");
+    assert_eq!(shown_rows(&ui, &table, HEIGHT)[0], expected[0]);
+    scroll(&ui, 0.0, -300.0);
+    assert!(shown_rows(&ui, &table, HEIGHT)[0] > expected[0]);
+    type_text(&ui, "a");
+    settle();
+    assert_eq!(shown_rows(&ui, &table, HEIGHT)[0], expected[0]);
+}
+
+#[test]
+fn back_leaves_the_search_before_leaving_the_sheet() {
+    let ui = window();
+    open_sheet(&ui);
+    search(&ui, "zzz");
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert_eq!(total_rows(&ui), sample::ROWS);
+    assert!(
+        by_label(&ui, "Hoja de ejemplo").is_some(),
+        "sigue en la hoja"
+    );
+    press(&ui, Key::Back);
+    settle();
+    assert!(by_label(&ui, "Ningún archivo abierto").is_some());
+}
+
+// El botón «buscar» del teclado lo cierra; Atrás tiene que seguir siendo de la app.
+#[test]
+fn back_still_leaves_the_search_after_the_search_key_of_the_keyboard() {
+    let ui = window();
+    open_sheet(&ui);
+    search(&ui, "zzz");
+    press(&ui, Key::Return);
+    settle();
+    assert!(
+        accepted(&ui, back_pressed()),
+        "si no, el sistema cierra la app"
+    );
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert_eq!(total_rows(&ui), sample::ROWS);
+}
+
+#[test]
+fn closing_the_sheet_forgets_the_search() {
+    let ui = window();
+    open_sheet(&ui);
+    scroll(&ui, 0.0, -3_000.0);
+    search(&ui, "zzz");
+    click(&by_label(&ui, "Volver").expect("botón de volver"));
+    settle();
+    open_sheet(&ui);
+    settle();
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert_eq!(total_rows(&ui), sample::ROWS);
+    let (rows, columns) = assert_no_blank_cells(&ui, &sample_table(), HEIGHT);
+    assert_eq!((rows[0], columns[0]), (1, 0));
+}
+
+#[test]
+fn the_search_of_the_start_screen_does_not_filter_the_sheet() {
+    let ui = window();
+    search(&ui, "zzz");
+    open_sheet(&ui);
+    settle();
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert_eq!(total_rows(&ui), sample::ROWS);
+}
+
+// El teclado de Android cambia el texto sin pasar por las teclas (y al borrar lo último que
+// queda no avisa de que se ha «editado»): hay que filtrar cambie como cambie.
+#[test]
+fn the_search_follows_the_text_however_it_changes() {
+    let ui = window();
+    open_sheet(&ui);
+    search_box(&ui).set_accessible_value("zzz");
+    settle();
+    assert!(by_label(&ui, "Sin coincidencias").is_some());
+    search_box(&ui).set_accessible_value("");
+    settle();
+    assert_eq!(total_rows(&ui), sample::ROWS);
+}
+
+#[test]
+fn results_are_shown_above_the_keyboard() {
+    let ui = window();
+    let table = sample_table();
+    let expected = rows_of(&table, "Lucía Peña");
+    open_sheet(&ui);
+    ui.set_inset_bottom(360.0);
+    search(&ui, "lucia pena");
+    let rows = shown_rows(&ui, &table, HEIGHT - 360.0);
+    assert!(!rows.is_empty());
+    assert_eq!(rows[..], expected[..rows.len()]);
+}

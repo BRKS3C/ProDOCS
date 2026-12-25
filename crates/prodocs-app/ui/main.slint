@@ -58,11 +58,18 @@ export component MainWindow inherits Window {
     property <bool> menu-open;
     property <bool> about-open;
     property <bool> sheet-open;
+    property <string> sheet-query;
     // Pulsaciones de Atrás que la app ha usado y que aún no se han soltado.
     property <int> back-held;
 
+    // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
+    // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
+    changed sheet-query => { SheetData.search(root.sheet-query); }
+
     function close-sheet() {
+        keys.focus(); // cierra el teclado
         root.sheet-open = false;
+        root.sheet-query = "";
         SheetData.close();
     }
 
@@ -80,6 +87,9 @@ export component MainWindow inherits Window {
                     root.menu-open = false;
                 } else if (root.about-open) {
                     root.about-open = false;
+                } else if (root.sheet-open && root.sheet-query != "") {
+                    keys.focus(); // cierra el teclado
+                    root.sheet-query = "";
                 } else if (root.sheet-open) {
                     root.close-sheet();
                 } else {
@@ -108,6 +118,18 @@ export component MainWindow inherits Window {
                     title: "Hoja de ejemplo";
                     back: true;
                     back-clicked => { root.close-sheet(); }
+                }
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 4px;
+                    padding-bottom: 8px;
+                    SearchBox {
+                        text <=> root.sheet-query;
+                        // Sin foco en ningún sitio, Atrás no llegaría a la app.
+                        accepted => { keys.focus(); }
+                    }
                 }
 
                 Sheet {

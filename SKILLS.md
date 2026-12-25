@@ -617,6 +617,16 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
     `pip install openpyxl`).
 - **Comprobado**: 2026-12-25.
 
+### Comprobar la lógica contra documentos reales sin exponer sus datos
+- **Cuándo**: algo debe valer para los cuadrantes del usuario y los sintéticos no bastan para
+  saberlo (así se vio que solo inmovilizan la primera fila).
+- **Cómo**: una crate suelta en el scratchpad, fuera del repositorio, con `[workspace]` vacío y
+  `prodocs-core = { path = "…/crates/prodocs-core" }`; `cargo run --offline --release -- *.xlsx`.
+  El programa toma del propio archivo lo que vaya a buscar y **solo imprime números** (filas,
+  recuentos, combinadas), nunca textos de celdas. Para la estructura en bruto basta `zipfile` de
+  Python, con la misma regla.
+- **Comprobado**: 2026-12-25 (cuatro libros).
+
 ### Texto: codificación
 - Se decide en `prodocs-core/src/detect.rs` mirando el archivo entero, sin crates.
 - Windows-1252 es Latin-1 salvo de `0x80` a `0x9F`. Un UTF-8 con algún byte roto sigue siendo

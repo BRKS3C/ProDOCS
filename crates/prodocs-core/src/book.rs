@@ -2,7 +2,11 @@
 //! cada columna y cada bloque combinado. Las medidas son las de Excel: un píxel suyo, un punto de
 //! pantalla (dp).
 
+mod focus;
+
 use std::ops::Range;
+
+pub use focus::{Found, SheetIndex};
 
 use crate::document::size_text;
 use crate::grid::Span;
@@ -137,18 +141,19 @@ impl Book {
 
     fn shown(&self, sheet: usize, row: usize, column: usize) -> Shown {
         let sheet = &self.workbook.sheets()[sheet];
-        let text = sheet.text(row, column);
-        // En una fila de una línea no caben los saltos.
-        let text = text
-            .chars()
-            .take(MAX_CELL_TEXT)
-            .map(|c| if c.is_control() { ' ' } else { c })
-            .collect();
         Shown {
-            text,
+            text: one_line(&sheet.text(row, column)),
             look: sheet.look(row, column),
         }
     }
+}
+
+/// El texto de una celda como se enseña: en una fila de una línea no caben los saltos.
+fn one_line(text: &str) -> String {
+    text.chars()
+        .take(MAX_CELL_TEXT)
+        .map(|c| if c.is_control() { ' ' } else { c })
+        .collect()
 }
 
 impl Grid {
@@ -183,11 +188,34 @@ impl Grid {
             .collect();
 
         let frozen = sheet.frozen();
-        let row_at = |row: usize| rows.partition_point(|&shown| (shown as usize) < row);
-        let column_at = |column: usize| columns.partition_point(|shown| shown.index < column);
-        let frozen_rows = row_at(frozen.rows);
-        let frozen_columns = column_at(frozen.columns);
+        let frozen_rows = rows.partition_point(|&shown| (shown as usize) < frozen.rows);
+        let frozen_columns = columns.partition_point(|shown| shown.index < frozen.columns);
 
+        let mut grid = Grid {
+            sheet: number,
+            rows,
+            columns,
+            frozen_rows,
+            frozen_columns,
+            merges: Vec::new(),
+            tallest: 0,
+        };
+        grid.place_merges(sheet);
+        grid
+    }
+
+    /// La misma rejilla con solo `rows` (filas de la hoja, en orden), las primeras `frozen` fijas.
+    fn with_rows(mut self, sheet: &Sheet, rows: Vec<u32>, frozen: usize) -> Grid {
+        self.rows = rows;
+        self.frozen_rows = frozen;
+        self.place_merges(sheet);
+        self
+    }
+
+    /// Coloca los bloques combinados en las filas y columnas que se ven.
+    fn place_merges(&mut self, sheet: &Sheet) {
+        let row_at = |row: usize| self.rows.partition_point(|&shown| (shown as usize) < row);
+        let column_at = |column: usize| self.columns.partition_point(|shown| shown.index < column);
         let mut merges: Vec<Merge> = sheet
             .merges()
             .iter()
@@ -199,17 +227,12 @@ impl Grid {
             .filter(|merge| !merge.rows.is_empty() && !merge.columns.is_empty())
             .collect();
         merges.sort_by_key(|merge| merge.rows.start);
-        let tallest = merges.iter().map(|merge| merge.rows.len()).max();
-
-        Grid {
-            sheet: number,
-            rows,
-            columns,
-            frozen_rows,
-            frozen_columns,
-            merges,
-            tallest: tallest.unwrap_or(0),
-        }
+        self.tallest = merges
+            .iter()
+            .map(|merge| merge.rows.len())
+            .max()
+            .unwrap_or(0);
+        self.merges = merges;
     }
 
     /// Filas a la vista.

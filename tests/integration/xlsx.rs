@@ -4,6 +4,7 @@
 use std::io::{Cursor, Write};
 use std::path::Path;
 
+use prodocs_core::book::Book;
 use prodocs_core::document::Document;
 use prodocs_core::xlsx::{self, CellRange, CellRef, Error, Formula, Sheet, Value, Workbook};
 use zip::ZipWriter;
@@ -351,4 +352,75 @@ fn un_excel_binario_no_se_da_por_danado() {
     ]);
     assert_eq!(refused(&xlsb), Error::Binary);
     assert!(refused(&xlsb).to_string().contains(".xlsb"));
+}
+
+/// Las filas (por su número en la hoja) que quedan a la vista en cada pestaña al buscar, y
+/// cuántas coincidencias tiene cada una.
+fn focused(book: &Book, query: &str) -> Vec<(Vec<usize>, usize)> {
+    (0..book.tabs().count())
+        .map(|tab| {
+            let found = book.index(tab).search(query).expect("se busca algo");
+            let grid = book.focused(tab, &found);
+            let rows = (0..grid.rows()).filter_map(|row| grid.row_number(row));
+            (rows.collect(), found.matches())
+        })
+        .collect()
+}
+
+/// Lo que se lee en la columna `column` (por sus letras) de la fila `number` al buscar.
+fn shown_text(book: &Book, tab: usize, query: &str, column: &str, number: usize) -> String {
+    let found = book.index(tab).search(query).expect("se busca algo");
+    let grid = book.focused(tab, &found);
+    let row = (0..grid.rows())
+        .find(|&row| grid.row_number(row) == Some(number))
+        .expect("la fila se ve");
+    let column = (0..grid.columns())
+        .find(|&at| grid.column_label(at) == column)
+        .expect("la columna se ve");
+    book.cell(&grid, row, column).text
+}
+
+fn roster_book(name: &str) -> Book {
+    Book::new("cuadrante.xlsx".into(), 1, open(name))
+}
+
+#[test]
+fn buscar_a_una_persona_deja_en_cada_hoja_las_cabeceras_y_su_bloque_con_su_total() {
+    let book = roster_book("cuadrante-sintetico");
+    assert_eq!(
+        focused(&book, "estefania"),
+        [
+            (vec![1, 2, 6, 7, 8], 1),
+            (vec![1, 2, 3, 4, 5], 1),
+            (vec![], 0),
+        ]
+    );
+    assert_eq!(shown_text(&book, 0, "estefania", "AH", 8), "168:00");
+    assert_eq!(shown_text(&book, 1, "estefania", "AH", 5), "48:00");
+    // La segunda persona de ALMACÉN, con su bloque de la 6 a la 8.
+    assert_eq!(
+        focused(&book, "rubén"),
+        [(vec![], 0), (vec![1, 2, 6, 7, 8], 1), (vec![], 0)]
+    );
+    assert_eq!(
+        focused(&book, "begoña"),
+        [
+            (vec![1, 2, 9, 10, 11], 1),
+            (vec![], 0),
+            (vec![1, 2, 6, 7, 8], 1),
+        ]
+    );
+}
+
+#[test]
+fn las_filas_sueltas_de_abajo_se_buscan_por_filas() {
+    let book = roster_book("cuadrante-sintetico");
+    assert_eq!(focused(&book, "vacaciones")[0], (vec![1, 2, 16, 21], 2));
+    assert_eq!(focused(&book, "diciembre")[0], (vec![1, 2, 17, 19], 3));
+}
+
+#[test]
+fn las_horas_guardadas_como_texto_tambien_se_encuentran() {
+    let book = roster_book("cuadrante-horas-texto");
+    assert_eq!(focused(&book, "23:00"), [(vec![1, 2, 3, 4, 5], 1)]);
 }

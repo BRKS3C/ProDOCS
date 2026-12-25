@@ -4,21 +4,25 @@
 use std::any::Any;
 use std::cell::RefCell;
 use std::ops::Range;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
-use prodocs_core::book::{Book, Grid, Shown};
+use prodocs_core::book::{Book, Found, Grid, SheetIndex, Shown};
 use prodocs_core::xlsx::{Align, Color};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker, SharedString, VecModel};
 
-use crate::{BookCellData, BookColumn, BookData, BookMerge, MainWindow, Span};
+use crate::{BookCellData, BookColumn, BookData, BookMerge, FoundSheet, MainWindow, Span};
 
 /// El libro abierto y la hoja que se ve.
 struct Open {
     book: Book,
     tab: usize,
     grid: Grid,
-    /// Dónde se dejó cada hoja.
+    /// Dónde se dejó cada hoja con la vista completa.
     places: Vec<(f32, f32)>,
+    /// Cada hoja preparada para buscar. Se hace con la primera búsqueda: abrir no lo paga.
+    index: Vec<SheetIndex>,
+    /// Lo encontrado en cada hoja mientras se busca.
+    found: Option<Vec<Found>>,
 }
 
 /// Las pestañas: los nombres de las hojas. Con ellas va el libro, que se suelta al vaciarlas.
@@ -119,18 +123,26 @@ pub fn connect(ui: &MainWindow) {
             select(&ui, index(tab));
         }
     });
+
+    let weak = ui.as_weak();
+    data.on_search(move |query| {
+        if let Some(ui) = weak.upgrade() {
+            search(&ui, &query);
+        }
+    });
 }
 
 /// Pone el libro en pantalla, por su primera hoja.
 pub fn show(ui: &MainWindow, book: Book) {
     let data = ui.global::<BookData>();
-    data.set_description(book.description().into());
     let names: Vec<SharedString> = book.tabs().map(SharedString::from).collect();
     let open = RefCell::new(Open {
         places: vec![(0.0, 0.0); names.len()],
         grid: grid(&book, 0),
         tab: 0,
         book,
+        index: Vec::new(),
+        found: None,
     });
     data.set_tabs(ModelRc::new(Tabs { names, open }));
     present(ui);
@@ -151,6 +163,14 @@ fn grid(book: &Book, tab: usize) -> Grid {
     grid
 }
 
+/// La rejilla de la pestaña que se ve: entera o, buscando, lo encontrado.
+fn current_grid(open: &Open) -> Grid {
+    match open.found.as_ref().and_then(|found| found.get(open.tab)) {
+        Some(found) => open.book.focused(open.tab, found),
+        None => grid(&open.book, open.tab),
+    }
+}
+
 /// Cambia de hoja, dejando cada una donde estaba.
 fn select(ui: &MainWindow, tab: usize) {
     let data = ui.global::<BookData>();
@@ -160,10 +180,55 @@ fn select(ui: &MainWindow, tab: usize) {
         if tab == open.tab || tab >= open.places.len() {
             return false;
         }
-        let left = open.tab;
-        open.places[left] = place;
-        open.grid = grid(&open.book, tab);
+        // Buscando, lo desplazado es de los resultados y no de la hoja.
+        if open.found.is_none() {
+            let left = open.tab;
+            open.places[left] = place;
+        }
         open.tab = tab;
+        open.grid = current_grid(&open);
+        true
+    });
+    if changed == Some(true) {
+        present(ui);
+    }
+}
+
+/// Busca en todas las hojas. Cada cambio empieza por el primer resultado y, al vaciar la
+/// búsqueda, se vuelve adonde se estaba.
+fn search(ui: &MainWindow, query: &str) {
+    let data = ui.global::<BookData>();
+    let place = (data.get_offset_x(), data.get_offset_y());
+    let changed = shown(&data, |tabs| {
+        let mut open = tabs.open.borrow_mut();
+        if open.index.is_empty() {
+            let started = Instant::now();
+            open.index = (0..open.places.len())
+                .map(|tab| open.book.index(tab))
+                .collect();
+            log::info!("índice de búsqueda en {:.2} ms", millis(started.elapsed()));
+        }
+        // Lo buscado no va al registro: puede ser el nombre de una persona.
+        let started = Instant::now();
+        let found: Option<Vec<Found>> =
+            open.index.iter().map(|index| index.search(query)).collect();
+        match &found {
+            Some(_) => {
+                if open.found.is_none() {
+                    let tab = open.tab;
+                    open.places[tab] = place;
+                }
+            }
+            None if open.found.is_none() => return false,
+            None => {}
+        }
+        open.found = found;
+        open.grid = current_grid(&open);
+        log::info!(
+            "filtro: {} filas en {:.2} ms",
+            open.grid.rows(),
+            millis(started.elapsed())
+        );
         true
     });
     if changed == Some(true) {
@@ -180,6 +245,26 @@ fn present(ui: &MainWindow) {
         let digits = grid
             .row_number(grid.rows().saturating_sub(1))
             .map_or(1, |number| number.to_string().len());
+        let matches: Vec<usize> = open.found.iter().flatten().map(Found::matches).collect();
+        // Desde una hoja sin coincidencias se salta a las que las tienen.
+        let elsewhere: Vec<FoundSheet> = tabs
+            .names
+            .iter()
+            .enumerate()
+            .filter(|&(tab, _)| grid.rows() == 0 && matches.get(tab).is_some_and(|&n| n > 0))
+            .map(|(tab, name)| FoundSheet {
+                tab: int(tab),
+                name: name.clone(),
+            })
+            .collect();
+        let (description, place) = match &open.found {
+            // Los resultados empiezan arriba.
+            Some(_) => (open.book.search_summary(&matches), (0.0, 0.0)),
+            None => (
+                open.book.description(),
+                open.places.get(open.tab).copied().unwrap_or_default(),
+            ),
+        };
         (
             open.tab,
             (grid.rows(), grid.columns()),
@@ -189,12 +274,21 @@ fn present(ui: &MainWindow) {
                 grid.width_of(grid.frozen_columns()),
             ),
             (digits * 8 + 12).max(36) as f32,
-            open.places.get(open.tab).copied().unwrap_or_default(),
+            (open.found.is_some(), matches, elsewhere),
+            description,
+            place,
         )
     });
-    let Some((tab, size, frozen, widths, numbers, place)) = measures else {
+    let Some((tab, size, frozen, widths, numbers, search, description, place)) = measures else {
         return;
     };
+    let (focused, matches, elsewhere) = search;
+    data.set_description(description.into());
+    data.set_tab_matches(ModelRc::new(VecModel::from(
+        matches.into_iter().map(int).collect::<Vec<_>>(),
+    )));
+    data.set_found_sheets(ModelRc::new(VecModel::from(elsewhere)));
+    data.set_focused(focused);
     data.set_tab(int(tab));
     data.set_rows(int(size.0));
     data.set_columns(int(size.1));
@@ -239,6 +333,10 @@ fn color(color: Option<Color>) -> slint::Color {
     color.map_or_else(slint::Color::default, |c| {
         slint::Color::from_rgb_u8(c.red, c.green, c.blue)
     })
+}
+
+fn millis(time: Duration) -> f64 {
+    time.as_secs_f64() * 1_000.0
 }
 
 fn span(first: i32, count: i32) -> Range<usize> {

@@ -4,6 +4,7 @@
 use std::io;
 use std::path::Path;
 
+use prodocs_core::content::{Content, prepare};
 use prodocs_core::document::{Document, MEMORY_LIMIT};
 use prodocs_core::edit::Fragment;
 use prodocs_core::save::replace_content;
@@ -504,4 +505,34 @@ fn if_writing_fails_what_was_there_is_put_back() {
     .expect_err("no se ha guardado");
     assert_eq!(error.kind(), io::ErrorKind::StorageFull);
     assert_same(&file, b"lo de antes");
+}
+
+// R2: el enfoque es solo una vista. Un XLSX todavía no se puede guardar; lo que se comprueba es
+// que abrirlo y buscar en él deja el archivo como estaba.
+#[test]
+fn buscar_con_enfoque_en_un_xlsx_no_cambia_ni_un_byte() {
+    let original = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("fixtures/data/xlsx/cuadrante-sintetico.xlsx");
+    let copy = std::env::temp_dir().join(format!("prodocs-enfoque-{}.xlsx", std::process::id()));
+    std::fs::copy(&original, &copy).expect("copiar");
+
+    let file = std::fs::File::open(&copy).expect("abrir");
+    let document =
+        Document::read("cuadrante.xlsx".into(), file, &std::env::temp_dir()).expect("se lee");
+    let Content::Book(book) = prepare(document, WIDE) else {
+        panic!("es un libro");
+    };
+    for tab in 0..book.tabs().count() {
+        let index = book.index(tab);
+        for query in ["estefania", "rubén", "zzz", "7", ""] {
+            if let Some(found) = index.search(query) {
+                let _ = book.focused(tab, &found);
+            }
+        }
+    }
+
+    let after = std::fs::read(&copy).expect("leer");
+    let before = std::fs::read(&original).expect("leer");
+    std::fs::remove_file(&copy).expect("borrar la copia");
+    assert_eq!(after, before);
 }

@@ -4,10 +4,10 @@ import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Sheet, SheetData, Span } from "sheet.slint";
 import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
-import { BookCellData, BookColumn, BookData, BookMerge, BookView } from "book.slint";
+import { BookCellData, BookColumn, BookData, BookMerge, BookView, FoundSheet } from "book.slint";
 
 export { Theme, SheetData, Span, ViewerData, ViewerRow }
-export { BookCellData, BookColumn, BookData, BookMerge }
+export { BookCellData, BookColumn, BookData, BookMerge, FoundSheet }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
@@ -113,7 +113,13 @@ export component MainWindow inherits Window {
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
     changed sheet-query => { SheetData.search(root.sheet-query); }
-    changed viewer-query => { ViewerData.filter(root.viewer-query); }
+    changed viewer-query => {
+        if (BookData.open) {
+            BookData.search(root.viewer-query);
+        } else {
+            ViewerData.filter(root.viewer-query);
+        }
+    }
     changed viewer-width => { ViewerData.resize(root.viewer-width); }
     // El editor se lleva el foco, y sin foco en ningún sitio Atrás no llega a la app.
     changed editing => {
@@ -250,7 +256,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if OpenedData.viewing && !BookData.open: HorizontalLayout {
+                if OpenedData.viewing: HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 4px;

@@ -427,7 +427,8 @@ impl Sheet {
         self.shown(self.cell(row, column))
     }
 
-    fn shown<'a>(&self, cell: Cell<'a>) -> Cow<'a, str> {
+    /// Lo mismo con una celda ya encontrada.
+    pub(crate) fn shown<'a>(&self, cell: Cell<'a>) -> Cow<'a, str> {
         let format = &self.styles.get(cell.style).format;
         match cell.value {
             Value::Empty => Cow::Borrowed(""),

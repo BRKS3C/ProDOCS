@@ -535,3 +535,226 @@ fn the_workbook_screen_respects_system_bars_and_says_nothing_of_its_tools() {
     assert_touch_targets(&ui);
     assert_no_technology_names(&ui);
 }
+
+// Búsqueda con enfoque (`PLANS.md`, «R2»).
+
+/// La persona B de la primera hoja; en la segunda es la primera.
+const ESTEFANIA: &str = "1002 ESTEFANÍA MUÑOZ LARRAÑAGA";
+
+fn shown_numbers(ui: &MainWindow) -> Vec<String> {
+    numbers(ui).into_iter().map(|number| number.label).collect()
+}
+
+/// Dónde está cada letra de columna y cada número de fila a la vista.
+fn place(ui: &MainWindow) -> Vec<(String, f32, f32)> {
+    headers(ui)
+        .into_iter()
+        .chain(numbers(ui))
+        .map(|at| (at.label, at.x, at.y))
+        .collect()
+}
+
+#[test]
+fn a_workbook_has_a_search_box_between_the_top_bar_and_the_grid() {
+    let ui = window();
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    let back = by_label(&ui, "Volver").expect("volver");
+    let input = search_box(&ui);
+    assert!(input.absolute_position().y >= back.absolute_position().y + back.size().height);
+    assert!(input.absolute_position().y + input.size().height <= headers(&ui)[0].y);
+    assert_touch_targets(&ui);
+}
+
+#[test]
+fn searching_a_person_leaves_the_headers_and_their_block_with_its_total() {
+    let ui = window();
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "estefania");
+    assert_eq!(shown_numbers(&ui), ["1", "2", "6", "7", "8"]);
+    assert!(!has_cell(&ui, ADRIAN));
+    let row = number(&ui, "6").height;
+    let name = only_cell(&ui, ESTEFANIA);
+    assert!((name.height - 3.0 * row).abs() < 0.5, "{}", name.height);
+    scroll_sheet(&ui, -1e7, 0.0);
+    assert_eq!(text_at(&ui, "AH", "8"), "168:00");
+}
+
+#[test]
+fn the_tabs_and_a_summary_say_in_which_sheets_there_are_matches() {
+    let ui = window();
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "estefania");
+    assert_eq!(
+        tab_names(&ui),
+        ["RECEPCIÓN · 1", "ALMACÉN · 1", "NOCHES · 0"]
+    );
+    assert!(by_label(&ui, "Coincidencias en 2 de 3 hojas · Solo lectura").is_some());
+    tap_tab(&ui, "ALMACÉN · 1");
+    assert_eq!(selected_tabs(&ui), ["ALMACÉN · 1"]);
+    assert_eq!(shown_numbers(&ui), ["1", "2", "3", "4", "5"]);
+    tap_tab(&ui, "NOCHES · 0");
+    assert!(cells(&ui).is_empty());
+}
+
+#[test]
+fn a_sheet_without_matches_says_so_and_offers_the_ones_that_have_them() {
+    let ui = window();
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "rubén");
+    assert!(by_label(&ui, "Sin coincidencias en esta hoja").is_some());
+    assert!(by_label(&ui, "Esta hoja está vacía").is_none());
+    assert!(cells(&ui).is_empty() && numbers(&ui).is_empty());
+    assert_touch_targets(&ui);
+    click(&by_label(&ui, "Ver ALMACÉN").expect("el botón de la hoja"));
+    settle();
+    assert_eq!(selected_tabs(&ui), ["ALMACÉN · 1"]);
+    assert_eq!(shown_numbers(&ui), ["1", "2", "6", "7", "8"]);
+    assert!(by_label(&ui, "Sin coincidencias en esta hoja").is_none());
+}
+
+#[test]
+fn a_search_without_any_match_leaves_the_view_empty_and_says_so() {
+    let ui = window();
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "zzz");
+    assert!(by_label(&ui, "Sin coincidencias").is_some());
+    assert!(by_label(&ui, "Sin coincidencias · Solo lectura").is_some());
+    assert!(cells(&ui).is_empty() && numbers(&ui).is_empty());
+    assert!(!any_label_contains(&ui, "Ver "));
+    assert_eq!(
+        tab_names(&ui),
+        ["RECEPCIÓN · 0", "ALMACÉN · 0", "NOCHES · 0"]
+    );
+}
+
+#[test]
+fn clearing_or_back_returns_to_the_same_place() {
+    let ui = window();
+    resize(&ui, WIDTH, 400.0);
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    scroll_sheet(&ui, -300.0, -200.0);
+    let before = place(&ui);
+    assert!(before.iter().all(|(label, ..)| label != "A"), "{before:?}");
+
+    search(&ui, "estefania");
+    clear_search(&ui);
+    assert_eq!(place(&ui), before, "con el botón de borrar");
+    assert_eq!(tab_names(&ui), ["RECEPCIÓN", "ALMACÉN", "NOCHES"]);
+
+    search(&ui, "estefania");
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert_eq!(place(&ui), before, "con Atrás");
+
+    // Tras el botón «buscar» del teclado, Atrás sigue siendo de la app.
+    search(&ui, "zzz");
+    press(&ui, Key::Return);
+    settle();
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert_eq!(place(&ui), before);
+}
+
+#[test]
+fn a_sheet_reached_while_searching_is_left_where_it_was() {
+    let ui = window();
+    resize(&ui, WIDTH, 400.0);
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    tap_tab(&ui, "ALMACÉN");
+    scroll_sheet(&ui, -250.0, -100.0);
+    let warehouse = place(&ui);
+    tap_tab(&ui, "RECEPCIÓN");
+    scroll_sheet(&ui, -300.0, -200.0);
+    let reception = place(&ui);
+
+    search(&ui, "estefania");
+    tap_tab(&ui, "ALMACÉN · 1");
+    clear_search(&ui);
+    assert_eq!(selected_tabs(&ui), ["ALMACÉN"]);
+    assert_eq!(place(&ui), warehouse);
+    tap_tab(&ui, "RECEPCIÓN");
+    assert_eq!(place(&ui), reception);
+}
+
+#[test]
+fn each_change_of_the_search_of_a_workbook_starts_at_its_first_match() {
+    let ui = window();
+    resize(&ui, WIDTH, 400.0);
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    scroll_sheet(&ui, -300.0, 0.0);
+    search(&ui, "e");
+    assert!(shown_numbers(&ui).iter().any(|n| n == "3"));
+    assert!(headers(&ui).iter().any(|h| h.label == "A"));
+    scroll_sheet(&ui, -300.0, -1e7);
+    assert!(shown_numbers(&ui).iter().all(|n| n != "3"));
+    // Las cabeceras de la hoja se quedan arriba.
+    assert_eq!(shown_numbers(&ui)[..2], ["1", "2"]);
+    type_text(&ui, "s");
+    settle();
+    assert!(shown_numbers(&ui).iter().any(|n| n == "3"));
+    assert!(headers(&ui).iter().any(|h| h.label == "A"));
+}
+
+#[test]
+fn a_sheet_without_merged_cells_is_filtered_by_rows() {
+    let ui = window();
+    open_book(&ui, "formatos.xlsx", FORMATS);
+    search(&ui, "hora");
+    assert_eq!(shown_numbers(&ui), ["1", "2", "3", "4", "5", "15"]);
+    assert_eq!(text_at(&ui, "A", "15"), "hora escrita como texto");
+    assert!(by_label(&ui, "5 coincidencias · Solo lectura").is_some());
+}
+
+#[test]
+fn what_is_hidden_is_not_found() {
+    let ui = window();
+    open_book(&ui, "formatos.xlsx", FORMATS);
+    search(&ui, "fila oculta");
+    assert!(by_label(&ui, "Sin coincidencias").is_some());
+    assert!(cells(&ui).is_empty());
+}
+
+#[test]
+fn searching_a_workbook_leaves_nothing_to_save() {
+    let ui = window();
+    let saves = Rc::new(Cell::new(0));
+    let counter = saves.clone();
+    ui.on_save_file(move || counter.set(counter.get() + 1));
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "estefania");
+    assert!(by_label(&ui, "Guardar").is_none());
+    assert!(viewer::save_job(&ui).is_none());
+    clear_search(&ui);
+    assert!(viewer::save_job(&ui).is_none());
+    assert_eq!(saves.get(), 0);
+}
+
+#[test]
+fn another_workbook_starts_without_the_search() {
+    let ui = window();
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "estefania");
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
+    assert_eq!(tab_names(&ui), ["RECEPCIÓN", "ALMACÉN", "NOCHES"]);
+    assert!(has_cell(&ui, ADRIAN));
+    // Y se puede buscar en él.
+    search(&ui, "estefania");
+    assert_eq!(shown_numbers(&ui), ["1", "2", "6", "7", "8"]);
+}
+
+#[test]
+fn the_results_of_a_workbook_are_above_the_keyboard() {
+    let ui = window();
+    ui.set_inset_bottom(320.0);
+    open_book(&ui, "cuadrante.xlsx", ROSTER);
+    search(&ui, "estefania");
+    let last = number(&ui, "8");
+    assert!(last.y + last.height <= HEIGHT - 320.0, "{}", last.y);
+    for tab in tabs(&ui) {
+        assert_inside(&tab, 0.0, HEIGHT - 320.0);
+    }
+}

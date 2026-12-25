@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/esqueleto-slint`
-- **Commit**: `d0caa22` (código probado; después solo cambian el guion de Android y documentos)
+- **Commit**: `e54b03e` (código probado; después solo cambian el guion de Android y documentos)
 - **Qué cambia**: primer workspace de Cargo (`prodocs-core` y `prodocs-app`), pantalla de inicio
   con Slint (barra superior, menú «Acerca de», caja de búsqueda y estado vacío; tema claro y
   oscuro), empaquetado con recursos de Android y compilación rápida para probar.

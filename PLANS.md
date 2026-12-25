@@ -73,10 +73,14 @@ aparece se ocultan o se marcan como "sin coincidencias".
 - **Contexto que siempre se conserva**: cabeceras de hoja (filas superiores o inmovilizadas),
   cabeceras de columna y títulos de sección.
 - **Coincidencias**: sin distinguir mayúsculas ni acentos ("estefania" encuentra
-  "ESTEFANÍA") y por coincidencia parcial. Por decidir: búsqueda de varios términos a la vez.
+  "ESTEFANÍA") y por coincidencia parcial. Tampoco la diéresis ni la virgulilla: "munoz"
+  encuentra "Muñoz" (concretado al implementarlo, 2026-12-25; se puede cambiar). Los espacios
+  de los lados no cuentan y una coincidencia no pasa de una celda a otra. Las cabeceras de
+  columna no se buscan: son contexto. Por decidir: búsqueda de varios términos a la vez.
 - **Varias hojas o páginas**: un resumen indica en cuáles hay coincidencias y permite saltar
   entre ellas.
-- **Salida**: un toque vuelve a la vista completa, en la misma posición.
+- **Salida**: un toque (el botón de borrar, o Atrás) vuelve a la vista completa, en la misma
+  posición. Mientras se busca, cada cambio del texto empieza por el primer resultado.
 - **Rendimiento**: el filtrado debe ser instantáneo mientras se escribe, también en hojas de
   decenas de miles de filas, porque indexar en Rust es barato.
 

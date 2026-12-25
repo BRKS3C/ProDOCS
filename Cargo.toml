@@ -22,3 +22,11 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# Para probar en el móvil mientras se desarrolla (`build-apk.ps1 -Fast`): sin LTO y
+# recompilando solo lo que cambia. Lo que se fusiona, se mide y se publica es `release`.
+[profile.dev-apk]
+inherits = "release"
+lto = false
+codegen-units = 16
+incremental = true

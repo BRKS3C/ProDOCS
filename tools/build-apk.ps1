@@ -8,7 +8,10 @@ android.app.lib_name, y el API minimo, de uses-sdk.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\build-apk.ps1 -CrateDir <carpeta>
-  Opcional: -Abi x86_64,arm64-v8a  -Out <ruta.apk>
+  Opcional: -Abi x86_64,arm64-v8a  -Out <ruta.apk>  -Fast
+
+-Fast compila con el perfil "dev-apk" (mucho antes, para probar; por defecto solo arm64-v8a).
+Lo que se fusiona, se mide y se publica se compila sin -Fast.
 
 Deja el APK en <carpeta>\target\apk\<libreria>.apk y escribe esa ruta como ultima linea.
 #>
@@ -16,7 +19,8 @@ Deja el APK en <carpeta>\target\apk\<libreria>.apk y escribe esa ruta como ultim
 param(
     [Parameter(Mandatory = $true)][string]$CrateDir,
     [string[]]$Abi = @('x86_64'),
-    [string]$Out
+    [string]$Out,
+    [switch]$Fast
 )
 
 # 'Continue': con 'Stop', el stderr de un programa nativo redirigido se vuelve fatal en 5.1.
@@ -38,6 +42,9 @@ foreach ($name in 'ANDROID_HOME', 'ANDROID_NDK_HOME', 'JAVA_HOME') {
 
 # Con "powershell -File", "-Abi x86_64,arm64-v8a" llega como un solo texto.
 $Abi = @($Abi -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+# Para probar deprisa basta con la arquitectura del movil.
+if ($Fast -and -not $PSBoundParameters.ContainsKey('Abi')) { $Abi = @('arm64-v8a') }
+$profileArgs = if ($Fast) { @('--profile', 'dev-apk') } else { @('--release') }
 
 $CrateDir = (Resolve-Path -LiteralPath $CrateDir -ErrorAction Stop).Path
 $manifest = Join-Path $CrateDir 'AndroidManifest.xml'
@@ -71,7 +78,7 @@ foreach ($a in $Abi) { $targets += '-t'; $targets += $a }
 # cargo-ndk busca Cargo.toml en la carpeta actual, aunque se le pase --manifest-path.
 Push-Location -LiteralPath $CrateDir
 try {
-    cargo ndk @targets -P $minSdk -o (Join-Path $staging 'lib') build --release
+    cargo ndk @targets -P $minSdk -o (Join-Path $staging 'lib') build @profileArgs
     Assert-Success 'cargo ndk build'
 }
 finally {

@@ -43,7 +43,27 @@ fn numbers(ui: &MainWindow) -> Vec<Placed> {
 }
 
 fn cells(ui: &MainWindow) -> Vec<Placed> {
-    placed(ui, "BookCell")
+    let mut all = placed(ui, "BookCell");
+    // En las esquinas de un bloque combinado hay dos celdas en el mismo sitio, y los repetidos
+    // de la herramienta de test no quedan seguidos.
+    all.sort_by(|a, b| {
+        (a.y, a.x, &a.label)
+            .partial_cmp(&(b.y, b.x, &b.label))
+            .unwrap()
+    });
+    all.dedup_by(|a, b| a.x == b.x && a.y == b.y && a.label == b.label);
+    all
+}
+
+/// Como `scroll`, pero en el centro de la ventana que haya, que aquí cambia de tamaño.
+fn scroll_sheet(ui: &MainWindow, delta_x: f32, delta_y: f32) {
+    let size = ui.window().size().to_logical(ui.window().scale_factor());
+    ui.window().dispatch_event(WindowEvent::PointerScrolled {
+        position: LogicalPosition::new(size.width / 2.0, size.height / 2.0),
+        delta_x,
+        delta_y,
+    });
+    mock_elapsed_time(Duration::from_secs(2));
 }
 
 fn header(ui: &MainWindow, column: &str) -> Placed {
@@ -100,11 +120,7 @@ fn any_label_contains(ui: &MainWindow, text: &str) -> bool {
 
 fn tabs(ui: &MainWindow) -> Vec<ElementHandle> {
     let mut all = of_type(ui, "BookTab");
-    all.sort_by(|a, b| {
-        a.absolute_position()
-            .x
-            .total_cmp(&b.absolute_position().x)
-    });
+    all.sort_by(|a, b| a.absolute_position().x.total_cmp(&b.absolute_position().x));
     all.dedup_by(|a, b| a.absolute_position() == b.absolute_position());
     all
 }
@@ -182,7 +198,7 @@ fn its_cells_are_shown_as_excel_shows_them() {
         assert_eq!(text_at(&ui, column, row), text, "{column}{row}");
     }
     // El total del mes es el resultado que guardó quien escribió la fórmula.
-    scroll(&ui, -1e7, 0.0);
+    scroll_sheet(&ui, -1e7, 0.0);
     assert_eq!(text_at(&ui, "AH", "5"), "160:00");
 
     open_book(&ui, "formatos.xlsx", FORMATS);
@@ -215,11 +231,11 @@ fn the_cells_keep_their_colours_bold_and_alignment() {
 
     open_book(&ui, "formatos.xlsx", FORMATS);
     // Filas y columnas a la vista: la C y la 17 están ocultas.
-    let blue_on_yellow = look(&ui, 18, 1);
+    let blue_on_yellow = look(&ui, 19, 1);
     assert_eq!(blue_on_yellow.text, "B");
     assert_eq!(blue_on_yellow.fill, rgb(0x00FF_FF00));
     assert_eq!(blue_on_yellow.ink, rgb(0x0000_00FF));
-    assert_eq!(look(&ui, 17, 1).align, 1, "centrada");
+    assert_eq!(look(&ui, 18, 1).align, 1, "centrada");
 }
 
 #[test]
@@ -242,7 +258,8 @@ fn merged_cells_take_their_place() {
     }
 
     // Una leyenda combinada a lo ancho: de la columna C a la G.
-    scroll(&ui, 0.0, -1e7);
+    resize(&ui, 700.0, HEIGHT);
+    scroll_sheet(&ui, 0.0, -1e7);
     let legend = only_cell(&ui, "VACACIONES");
     let (first, last) = (header(&ui, "C"), header(&ui, "G"));
     assert!((legend.x - first.x).abs() < 0.5);
@@ -255,7 +272,7 @@ fn a_merged_block_half_scrolled_away_still_shows_its_text() {
     resize(&ui, WIDTH, 400.0);
     open_book(&ui, "cuadrante.xlsx", ROSTER);
     let row_height = number(&ui, "3").height;
-    scroll(&ui, 0.0, -2.0 * row_height);
+    scroll_sheet(&ui, 0.0, -2.0 * row_height);
     // Las filas 3 y 4 han pasado bajo las inmovilizadas; queda la 5 del bloque.
     let block = only_cell(&ui, ADRIAN);
     let last = number(&ui, "5");
@@ -278,11 +295,11 @@ fn there_are_tabs_to_change_sheet_and_each_keeps_its_place() {
     assert!(has_cell(&ui, RUBEN));
     assert!(!has_cell(&ui, ADRIAN));
 
-    scroll(&ui, -300.0, 0.0);
+    scroll_sheet(&ui, -300.0, 0.0);
     let moved = header(&ui, "H").x;
     tap_tab(&ui, "RECEPCIÓN");
     assert!(has_cell(&ui, ADRIAN), "la primera hoja sigue al principio");
-    scroll(&ui, -100.0, 0.0);
+    scroll_sheet(&ui, -100.0, 0.0);
     let first = header(&ui, "D").x;
     tap_tab(&ui, "ALMACÉN");
     assert!((header(&ui, "H").x - moved).abs() < 0.5);
@@ -293,10 +310,11 @@ fn there_are_tabs_to_change_sheet_and_each_keeps_its_place() {
 #[test]
 fn the_frozen_rows_stay_when_scrolling() {
     let ui = window();
+    resize(&ui, WIDTH, 400.0);
     open_book(&ui, "cuadrante.xlsx", ROSTER);
     let (first, second) = (number(&ui, "1").y, number(&ui, "2").y);
     let row_height = number(&ui, "2").height;
-    scroll(&ui, -400.0, -300.0);
+    scroll_sheet(&ui, -400.0, -300.0);
     assert!((number(&ui, "1").y - first).abs() < 0.5);
     assert!((number(&ui, "2").y - second).abs() < 0.5);
     // Y sus celdas van con las columnas: el día 7 es lunes.
@@ -315,12 +333,12 @@ fn the_frozen_rows_stay_when_scrolling() {
 #[test]
 fn frozen_columns_stay_too_unless_they_leave_no_room() {
     let ui = window();
-    // Formatos inmoviliza la fila 1 y la columna A, y no cabe entera en 320 de ancho.
-    resize(&ui, 320.0, 400.0);
+    // Formatos inmoviliza la fila 1 y la columna A, y no cabe entera en 290 de ancho.
+    resize(&ui, 290.0, 400.0);
     open_book(&ui, "formatos.xlsx", FORMATS);
     let (column_a, row_one) = (header(&ui, "A").x, number(&ui, "1").y);
     let column_b = header(&ui, "B").x;
-    scroll(&ui, -1e7, -1e7);
+    scroll_sheet(&ui, -1e7, -1e7);
     assert!((header(&ui, "A").x - column_a).abs() < 0.5);
     assert!((number(&ui, "1").y - row_one).abs() < 0.5);
     assert!(header(&ui, "B").x < column_b, "lo demás se mueve");
@@ -331,7 +349,7 @@ fn frozen_columns_stay_too_unless_they_leave_no_room() {
     resize(&ui, 240.0, 400.0);
     open_book(&ui, "formatos.xlsx", FORMATS);
     let column_a = header(&ui, "A").x;
-    scroll(&ui, -1e7, 0.0);
+    scroll_sheet(&ui, -1e7, 0.0);
     assert!(
         headers(&ui)
             .iter()
@@ -360,6 +378,7 @@ fn only_what_is_visible_is_drawn() {
         crate::BookCellData::default()
     });
     open_book(&ui, "cuadrante.xlsx", ROSTER);
+    assert!(!cells(&ui).is_empty());
     // La primera hoja tiene 24 filas y 36 columnas; a la vista caben unas pocas columnas.
     assert!(asked.get() > 0 && asked.get() < 300, "{}", asked.get());
 }
@@ -368,9 +387,13 @@ fn only_what_is_visible_is_drawn() {
 fn the_last_row_and_column_can_be_reached() {
     let ui = window();
     open_book(&ui, "cuadrante.xlsx", ROSTER);
-    scroll(&ui, -1e7, -1e7);
+    scroll_sheet(&ui, -1e7, -1e7);
     let column = header(&ui, "AJ");
-    assert!((column.x + column.width - WIDTH).abs() < 1.0, "{}", column.x);
+    assert!(
+        (column.x + column.width - WIDTH).abs() < 1.0,
+        "{}",
+        column.x
+    );
     let tab = tabs(&ui)[0].absolute_position().y;
     let row = number(&ui, "24");
     assert!(row.y + row.height <= tab + 0.5, "tapada por las pestañas");
@@ -489,7 +512,7 @@ fn another_workbook_starts_at_its_first_sheet_and_cell() {
     let ui = window();
     open_book(&ui, "cuadrante.xlsx", ROSTER);
     tap_tab(&ui, "NOCHES");
-    scroll(&ui, -500.0, -200.0);
+    scroll_sheet(&ui, -500.0, -200.0);
     open_book(&ui, "cuadrante.xlsx", ROSTER);
     assert_eq!(selected_tabs(&ui), ["RECEPCIÓN"]);
     assert_eq!(text_at(&ui, "A", "3"), ADRIAN);

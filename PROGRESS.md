@@ -6,12 +6,15 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 4 terminada, con edición de Excel. Toca la fase 5 (CSV primero).
-- **Último hito**: se edita una celda de Excel en la app y se guarda, con los totales al día. En
-  `main`.
+- **Último hito**: lo que no se puede escribir (Proton Drive, «Abrir con» de solo lectura, un
+  guardado que falla) se puede guardar en una copia y seguir editando. En `main`.
 - **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
   ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
 - **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
   toques inyectados que reduce al 50 %; ampliar, con los tests y el emulador.
+- **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (no estaba
+  conectado; en el emulador funciona). Proton Drive no deja escribir desde otras apps: la copia
+  queda en el móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
 - **Pendiente de tu permiso**: `tests/android/view-files.ps1` falla en el móvil («se esperaban
   500 filas y hay 700») aunque la app está bien: cuenta filas de pantalla y da por hecho dos por
   línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
@@ -21,15 +24,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   y se avisa, porque el test `con_prefijos_de_espacio_de_nombres` espera que esa celda no
   cambie. Si quieres que también quede al día, hay que cambiar lo que espera ese test. En tus
   cuadrantes no hay ninguna.
-- **Fallo que has encontrado, sin arreglar** (2026-12-25): no puedes editar documentos `.xlsx`
-  porque da error, y seguramente otros tipos tampoco. Falta saber el mensaje y cómo abres el
-  archivo. Las pruebas con archivos inventados pasan. Está en el prompt 14b.
 - **Pendiente: los fps bajan al alejar la hoja** (lo has visto el 2026-12-25; la app se ve lenta,
   como a 60 fps). Al 100 % pinta a 120 Hz en el nubia (822 de 839 fotogramas a 8 ms al lanzar y
   365 de 383 al arrastrar); alejada no se ha medido. Está en el prompt 14c.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
-- **Siguiente paso**: `prompts/14b-editar-da-error.md`. El índice está en
+- **Siguiente paso**: `prompts/14c-fps-al-alejar.md`. El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -62,6 +62,23 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 14b: editar un XLSX daba error
+
+- **Causa**: Proton Drive solo deja leer a otras apps, pero el selector de Android da permiso de
+  escritura igualmente: la app ponía «Editable» y fallaba al guardar. Tus cuadrantes se cambian
+  sin problema (probado en copias, borradas). Se ha visto en el código público de Proton Drive,
+  no reproducido con su app.
+- **Hecho**:
+  - La app mira lo que declara el proveedor (y lo comprueba sin tocar el archivo) y pone «Solo
+    lectura» cuando toca.
+  - «Guardar una copia» en el aviso de solo lectura y en el de un guardado que falla. Lo
+    decidido, en `PLANS.md`, «Editar texto y guardar».
+  - El registro dice por qué no se puede, sin nombres ni contenido.
+  - 424 tests en verde. En el emulador, los guiones y la copia abriendo de las dos formas. En
+    `main`.
+- **No probado**: en el móvil ni con Proton Drive.
+- **Siguiente**: `prompts/14c-fps-al-alejar.md`.
 
 ### 2026-12-25 — Prompt 14: editar una celda de Excel en la app
 

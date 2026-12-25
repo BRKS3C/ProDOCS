@@ -32,7 +32,7 @@ fn android_main(app: slint::android::AndroidApp) {
     );
     // Android puede recrear la actividad sin cerrar el proceso y volver a llamar aquí.
     if let Err(error) = slint::android::init(app) {
-        log::error!("no se puede iniciar Slint: {error}");
+        log::error!("no se puede iniciar la interfaz: {error}");
         return;
     }
     let ui = match new_window() {

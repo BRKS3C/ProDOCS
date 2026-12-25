@@ -2,7 +2,7 @@
 //! pantalla de inicio: se escribieron antes que la interfaz.
 
 use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
-use slint::platform::{Key, PointerEventButton, WindowEvent};
+use slint::platform::{Key, PointerEventButton, WindowEvent, WindowEventDispatchResult};
 use slint::{ComponentHandle, LogicalSize, SharedString};
 
 use super::{MainWindow, Theme, new_window};
@@ -31,10 +31,28 @@ fn search_box(ui: &MainWindow) -> ElementHandle {
         .expect("hay una caja de búsqueda")
 }
 
-fn attribution(ui: &MainWindow) -> bool {
-    ElementHandle::find_by_element_type_name(ui, "AboutSlint")
-        .next()
-        .is_some()
+fn about_is_open(ui: &MainWindow) -> bool {
+    by_label(ui, "Volver").is_some()
+}
+
+/// Envía una pulsación o una suelta de tecla y dice si la interfaz la ha usado.
+fn accepted(ui: &MainWindow, event: WindowEvent) -> bool {
+    matches!(
+        ui.window().dispatch_event_with_result(event),
+        Ok(WindowEventDispatchResult::Accepted)
+    )
+}
+
+fn back_pressed() -> WindowEvent {
+    WindowEvent::KeyPressed {
+        text: Key::Back.into(),
+    }
+}
+
+fn back_released() -> WindowEvent {
+    WindowEvent::KeyReleased {
+        text: Key::Back.into(),
+    }
 }
 
 fn click(element: &ElementHandle) {
@@ -95,11 +113,36 @@ fn the_clear_button_empties_the_search() {
 }
 
 #[test]
-fn the_slint_attribution_is_reachable_from_the_top_menu() {
+fn about_with_the_version_is_reachable_from_the_top_menu() {
     let ui = window();
-    assert!(!attribution(&ui));
+    assert!(!about_is_open(&ui));
     open_about(&ui);
-    assert!(attribution(&ui), "«Acerca de» muestra AboutSlint");
+    assert!(about_is_open(&ui));
+    let version = concat!("Versión ", env!("CARGO_PKG_VERSION"));
+    assert!(by_label(&ui, version).is_some());
+}
+
+/// Ningún texto de la pantalla actual nombra las herramientas con las que está hecha la app.
+fn assert_no_technology_names(ui: &MainWindow) {
+    for element in ElementQuery::from_root(ui).match_descendants().find_all() {
+        let label = element
+            .accessible_label()
+            .unwrap_or_default()
+            .to_lowercase();
+        for name in ["slint", "rust", "skia"] {
+            assert!(!label.contains(name), "se ve «{label}»");
+        }
+    }
+}
+
+#[test]
+fn the_app_does_not_say_what_it_is_made_with() {
+    let ui = window();
+    assert_no_technology_names(&ui);
+    click(&by_label(&ui, "Menú").expect("botón del menú"));
+    assert_no_technology_names(&ui);
+    click(&by_label(&ui, "Acerca de ProDOCS").expect("opción del menú"));
+    assert_no_technology_names(&ui);
 }
 
 #[test]
@@ -107,7 +150,7 @@ fn back_closes_about_and_returns_to_the_start_screen() {
     let ui = window();
     open_about(&ui);
     press(&ui, Key::Back);
-    assert!(!attribution(&ui));
+    assert!(!about_is_open(&ui));
     assert!(by_label(&ui, "Ningún archivo abierto").is_some());
 }
 
@@ -117,7 +160,34 @@ fn back_closes_the_menu_without_opening_anything() {
     click(&by_label(&ui, "Menú").expect("botón del menú"));
     press(&ui, Key::Back);
     assert!(by_label(&ui, "Acerca de ProDOCS").is_none());
-    assert!(!attribution(&ui));
+    assert!(!about_is_open(&ui));
+}
+
+// En Android, Atrás puede llegar como una tecla. Si la app usa la pulsación pero no la suelta,
+// el sistema la vuelve a entregar como «Atrás» y, ya sin nada que cerrar, se sale de la app.
+#[test]
+fn regresion_back_is_used_both_when_pressed_and_when_released() {
+    let ui = window();
+    click(&by_label(&ui, "Menú").expect("botón del menú"));
+    assert!(accepted(&ui, back_pressed()), "pulsar con el menú abierto");
+    assert!(accepted(&ui, back_released()), "soltar tras cerrar el menú");
+
+    open_about(&ui);
+    assert!(accepted(&ui, back_pressed()), "pulsar en «Acerca de»");
+    assert!(accepted(&ui, back_released()), "soltar tras volver");
+}
+
+#[test]
+fn back_on_the_start_screen_is_left_to_the_system() {
+    let ui = window();
+    assert!(!accepted(&ui, back_pressed()));
+    assert!(!accepted(&ui, back_released()));
+
+    // Tampoco después de haber usado Atrás para volver.
+    open_about(&ui);
+    press(&ui, Key::Back);
+    assert!(!accepted(&ui, back_pressed()));
+    assert!(!accepted(&ui, back_released()));
 }
 
 #[test]
@@ -125,7 +195,7 @@ fn the_back_button_of_about_returns_to_the_start_screen() {
     let ui = window();
     open_about(&ui);
     click(&by_label(&ui, "Volver").expect("botón de volver"));
-    assert!(!attribution(&ui));
+    assert!(!about_is_open(&ui));
     assert!(by_label(&ui, "Ningún archivo abierto").is_some());
 }
 

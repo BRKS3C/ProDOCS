@@ -5,11 +5,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 2 (toolchain y esqueleto). El framework de interfaz es **Slint**.
-- **Último hito**: la rejilla grande («Hoja de ejemplo», 10.000 × 30) está en `main`, fluida en
-  el móvil (120 Hz sin fotogramas perdidos).
+- **Fase**: 2 terminada; sigue la 3 (núcleo). El framework de interfaz es **Slint**.
+- **Último hito**: la búsqueda con enfoque sobre la rejilla (10.000 × 30) está en `main`; en el
+  móvil filtra en 1,6 ms de media.
 - **Pendiente del usuario**: nada.
-- **Siguiente paso**: `prompts/04-busqueda-con-enfoque.md`. El índice completo está en
+- **Siguiente paso**: `prompts/05-abrir-archivos.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -42,6 +42,22 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 04: búsqueda con enfoque sobre la rejilla
+
+- **Hecho**:
+  - `prodocs-core`: índice de búsqueda sin distinguir mayúsculas, acentos, diéresis ni la ñ
+    (`search.rs`; dependencia nueva, `unicode-normalization`).
+  - App: caja de búsqueda en la hoja; quedan las filas que coinciden, con su número, o «Sin
+    coincidencias». El botón de borrar o Atrás vuelven a la vista completa en la misma posición.
+  - `measure-sheet.ps1 -Search` mide el filtrado.
+  - En la raíz de la carpeta local aparecieron cuatro XLSX sin seguimiento (parecen cuadrantes
+    reales). No se han abierto ni subido; `.gitignore` excluye las hojas sueltas de la raíz.
+- **Tests**: `fmt`, `clippy` (PC y Android) y 65 tests en verde. En el móvil: índice en 17-24 ms
+  con la primera letra, filtrado de 1,5-1,6 ms de media (3,4 como mucho), arranque en frío
+  137-153 ms y 0 fotogramas perdidos. Informe en
+  `tests/reports/2026-12-25-feat-enfoque-rejilla.md`.
+- **Siguiente paso**: `prompts/05-abrir-archivos.md`.
 
 ### 2026-12-25 — Prompt 03: rejilla grande y medidas
 

@@ -474,6 +474,28 @@ Plantilla para cada receta nueva:
     tocar las teclas en pantalla (`x` 325,2025, `y` 593,1715, `z` 218,2025).
 - **Comprobado**: 2026-12-25 (lo de Slint, leyendo su código; las teclas, en el emulador).
 
+### Ampliar y reducir con dos dedos
+- **Cuándo**: un pellizco sobre algo que se desplaza (`ui/book.slint`).
+- **Cómo**: `ScaleRotateGestureHandler` como hermano **encima** del `Flickable` (los toques de un
+  dedo pasan de largo hasta él). Las medidas siguen al 100 % en Rust y la vista las multiplica por
+  `zoom`; los sitios guardados van sin escala y, al volver a uno, se recortan a la hoja. En Android
+  los dedos llegan sueltos y el núcleo de Slint saca de ellos el gesto.
+- **Ojo** (Slint 1.19.1):
+  - `scale` **no** es cuánto se han abierto los dedos: acumula `scale *= 1 + delta` con `delta`
+    sumando, así que abrirlos al doble en muchos pasos da unas 2,7 veces. Se reconstruye con
+    `spread += self.scale / anterior - 1`.
+  - Al apoyar el segundo dedo, el núcleo suelta el primero y el `Flickable` puede salir lanzado.
+    Asignar el desplazamiento sobre sí mismo no lo para: `body.scroll-to(…,
+    ScrollBehavior.instant)`.
+  - El gesto se reconoce cuando la distancia cambia 8 dp.
+  - Tests con toques de verdad: `WindowEvent::internal(InternalEvent::Touch { … })` con
+    `i-slint-core` (misma versión exacta, solo de desarrollo). La característica `internal` de
+    `i-slint-backend-testing` cambia la firma de `mock_elapsed_time` y rompe los demás tests.
+  - En Android, `adb input` no pellizca y `sendevent` da `Permission denied` en el móvil (aunque
+    `shell` esté en el grupo `input`). Sirve el `PinchZoom` de un guion de `monkey`, sin root:
+    `tests\android\zoom.ps1 -Serial <serie>`.
+- **Comprobado**: 2026-12-25 (tests; el nubia, con `monkey`).
+
 ### Buscar mientras se escribe
 - **Cuándo**: algo tiene que reaccionar al texto de una caja.
 - **Cómo**: un `changed` sobre la propiedad unida a la caja (`changed sheet-query => { … }`),

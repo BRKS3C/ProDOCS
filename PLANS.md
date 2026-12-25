@@ -257,6 +257,14 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - **Colores**: los del archivo. Sin color propio, los de la app; en el tema oscuro, la letra de
   color sobre celdas sin relleno se aclara para que se lea.
 - **Pestañas** abajo, como en Excel; cada hoja conserva dónde se dejó.
+- **Ampliar y reducir** con dos dedos, del 50 % al 200 % (2026-12-25; se puede cambiar):
+  - Cambian el texto, las columnas, las filas y las letras y números de alrededor; las pestañas,
+    la barra de arriba y la caja de búsqueda, no.
+  - La escala es del libro: vale para todas sus hojas y también al buscar. Otro libro empieza
+    al 100 %.
+  - Lo que hay entre los dedos se queda bajo ellos, salvo que la hoja no tenga más que enseñar
+    por ese lado (no queda hueco) o que lo inmovilizado, al crecer, lo tape.
+  - No se enseña el porcentaje ni hay botón para volver al 100 %: se pellizca.
 - **Solo lectura**, y la pantalla lo dice.
 - **Búsqueda con enfoque** (R2, ver arriba): la misma caja que en el visor de texto.
 

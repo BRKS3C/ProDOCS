@@ -6,11 +6,10 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 2 (toolchain y esqueleto). El framework de interfaz es **Slint**.
-- **Último hito**: la app ProDOCS (pantalla de inicio con Slint: barra, menú «Acerca de»,
-  caja de búsqueda y estado vacío, tema claro y oscuro) está en `main`, probada en el móvil y
-  en el emulador.
+- **Último hito**: la rejilla grande («Hoja de ejemplo», 10.000 × 30) está en `main`, fluida en
+  el móvil (120 Hz sin fotogramas perdidos).
 - **Pendiente del usuario**: nada.
-- **Siguiente paso**: `prompts/03-rejilla.md`. El índice completo está en
+- **Siguiente paso**: `prompts/04-busqueda-con-enfoque.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -43,6 +42,21 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 03: rejilla grande y medidas
+
+- **Hecho**:
+  - `prodocs-core`: tabla compacta en memoria, cuadrante inventado reproducible y cálculo de lo
+    visible.
+  - App: «Hoja de ejemplo» en el menú; rejilla con cabeceras fijas que solo crea las celdas a la
+    vista (`ui/sheet.slint`, `src/sheet.rs`). Todavía sin caja de búsqueda (prompt 04).
+  - Guion `tests/android/measure-sheet.ps1` (arranque, memoria y fotogramas).
+  - El usuario enseñó más cuadrantes reales: lo nuevo de su estructura está en `PLANS.md`, R2.
+- **Tests**: `fmt`, `clippy` (PC y Android) y 40 tests en verde. En el móvil: arranque en frío
+  135-168 ms, 62 MB con la hoja y 82 MB tras desplazar, 0 fotogramas perdidos, APK 25,5 MB.
+  Informe en `tests/reports/2026-12-25-feat-rejilla.md`. El usuario aprobó corregir dos tests
+  nuevos de la rama.
+- **Siguiente paso**: `prompts/04-busqueda-con-enfoque.md`.
 
 ### 2026-12-25 — Prompt 02: la app con Slint en el móvil
 

@@ -60,7 +60,8 @@ Tres repeticiones en el móvil, con `tests/android/measure-sheet.ps1`. Cada tand
   herramientas.
 
 Ningún test que ya estuviera en `main` se ha cambiado. Dos de los nuevos se corrigieron antes de
-estar en verde, porque el error era del test:
+estar en verde, porque el error era del test (**aprobado por el usuario el 2026-12-25**, antes de
+fusionar):
 
 1. La herramienta de test lista cada elemento de la rejilla 7 veces: se quitan los repetidos al
    leer. Para que una duplicación real no pase desapercibida, `only_what_is_visible_is_drawn`

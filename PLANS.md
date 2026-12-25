@@ -188,8 +188,8 @@ comparar antes con otros frameworks.
 - [~] **Fase 1. Requisitos y arquitectura**: requisitos R1–R4 recogidos y framework elegido
       (Slint); quedan las decisiones abiertas.
 - [~] **Fase 2. Toolchain y esqueleto**: toolchain, emulador, empaquetado, workspace de Cargo
-      y esqueleto de la app con Slint, probados en Android. Pendiente: rejilla y búsqueda
-      sobre ella (`prompts/03` y `04`).
+      y esqueleto de la app con Slint y rejilla grande, probados en Android. Pendiente: la
+      búsqueda sobre la rejilla (`prompts/04`).
 - [ ] **Fase 3. Núcleo**: detección del tipo de archivo, apertura desde "Abrir con" y el
       selector del sistema, visor de texto y hexadecimal ("nada deja de abrirse") y guardado
       fiel con tests de ida y vuelta.

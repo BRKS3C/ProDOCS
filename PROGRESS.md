@@ -34,7 +34,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Listo para publicar** (2026-12-26): avisos de terceros, página de descarga (`README.md`) y
   APK sin rutas del PC.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
-- **Siguiente paso**: `prompts/14d2-logo.md` (el logo, que has pedido). El índice está en
+- **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
+  pedir cambios.
+- **Siguiente paso**: `prompts/14e-publicar-versiones.md`. El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -68,6 +70,17 @@ Actualizado el 2026-12-25:
 
 ## Historial
 
+### 2026-12-26 — Prompt 14d2: el logo de la app
+
+- **Logo propio**: una hoja de la que sale, resaltada, la fila que se busca, sobre el azul de la
+  app. Icono adaptativo (con capa monocroma para los iconos temáticos) y el mismo dibujo en
+  `logo.svg`, arriba del `README.md`. Decisión y motivo en `PLANS.md`, «Antes de publicar».
+- **Comprobado** en el emulador en círculo, en cuadrado, en un solo color y al arrancar. En el
+  móvil está instalado y arranca; su lanzador no se ha capturado.
+- **Tests**: dos nuevos (`tests/integration/icon.rs`), 429 en verde; informe en
+  `tests/reports/2026-12-26-feat-logo.md`.
+- **Siguiente**: `prompts/14e-publicar-versiones.md`.
+
 ### 2026-12-26 — Prompt 14d: preparar la app para que se pueda descargar
 
 - **Avisos de terceros** completos en `THIRD_PARTY_NOTICES.md`: crates, biblioteca estándar de
@@ -83,8 +96,8 @@ Actualizado el 2026-12-25:
   `tests/reports/2026-12-26-feat-preparar-publicacion.md`.
 - **Pendiente de ti**: la **licencia del propio proyecto** (`PLANS.md`, «Decisiones abiertas»).
   Sin licencia, el código se puede leer pero nadie puede reutilizarlo.
-- **Pedido por ti**: un logo para la app. Queda en `prompts/14d2-logo.md`, antes de publicar.
-- **Siguiente**: `prompts/14d2-logo.md`.
+- **Pedido por ti**: un logo para la app, antes de publicar.
+- **Siguiente**: el logo (prompt 14d2).
 
 ### 2026-12-26 — Fps al alejar la hoja: medido y dejado a medias
 

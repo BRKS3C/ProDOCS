@@ -16,9 +16,10 @@ se borra.
 - **Un prompt que ya no sirve (terminado u obsoleto) se borra sin dejar rastro**: del PC, de
   GitHub y del historial de git, siempre, aquí y en ReWALL. Solo lo innecesario (regla 6 de
   "Prompts por partes" en `CLAUDE.md`). (2026-12-18)
-- **Todas las búsquedas de vulnerabilidades y auditorías, con la skill `security-audit`** de
-  Cloudflare (`~\.claude\skills\security-audit`), no con `/security-review` ni
-  `cargo audit`. Aquí y en ReWALL. Regla en `CLAUDE.md`, "Herramientas de Claude". (2026-12-20)
+- **En ProDOCS no quiere pruebas de seguridad** (ni revisiones, ni auditorías, ni avisos de
+  dependencias): **solo pruebas de que las funciones de la app funcionan bien**. Regla en
+  `CLAUDE.md`, "Herramientas de Claude". Sustituye aquí a la del 2026-12-20 (que sigue en
+  ReWALL mientras no diga otra cosa). (2026-12-25)
 - **Y se borra en cuanto deja de servir, sin esperar**: aunque su rama no esté fusionada o lo
   que falte pase a otro prompt. Si quedan prompts viejos, el usuario se lía y no sabe cuál
   toca en la siguiente sesión; `prompts/README.md` dice siempre cuál es el siguiente. Aquí y
@@ -42,10 +43,9 @@ se borra.
   un hook `Stop` (receta en `SKILLS.md`). (2026-12-25)
 - Hará más proyectos en Rust en este PC. El otro, por ahora, es **ReWALL** (`..\ReWALL`).
   (2026-12-18)
-- **Se adapta el programa a los tests, no los tests al programa**, para que los tests y las
-  pruebas de seguridad sean efectivos y reales. Si fallan, se arregla el programa; un test
-  solo se cambia con su aprobación. Aquí y en ReWALL. Regla en `CLAUDE.md`, "Regla de oro".
-  (2026-12-19)
+- **Se adapta el programa a los tests, no los tests al programa**, para que los tests sean
+  efectivos y reales. Si fallan, se arregla el programa; un test solo se cambia con su
+  aprobación. Aquí y en ReWALL. Regla en `CLAUDE.md`, "Regla de oro". (2026-12-19)
 
 ## Lo que ha decidido o rechazado
 

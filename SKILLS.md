@@ -76,8 +76,8 @@ Plantilla para cada receta nueva:
   `list_pages` lo vuelva a abrir.
 
 ### Revisión de seguridad con la skill `security-audit`
-- **Cuándo**: toda búsqueda de vulnerabilidades o auditoría (`CLAUDE.md`, "Herramientas de
-  Claude").
+- **Cuándo**: **solo si el usuario la pide**. En ProDOCS no se hacen pruebas de seguridad
+  (`CLAUDE.md`, "Herramientas de Claude").
 - **Cómo**: la receta completa está en el `SKILLS.md` de ReWALL ("Revisión de seguridad con la
   skill `security-audit`"): instalación, *diff review* con `build-packet.cjs` y `gate.cjs`,
   dependencias con `scan-deps.cjs` y auditoría completa. Aquí, con `OUT` en

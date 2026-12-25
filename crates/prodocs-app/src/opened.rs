@@ -6,9 +6,10 @@
 use std::io;
 
 use prodocs_core::document::{Document, failure_text};
+use prodocs_core::view::View;
 use slint::ComponentHandle;
 
-use crate::{MainWindow, OpenedData};
+use crate::{MainWindow, OpenedData, viewer};
 
 /// Se está leyendo un archivo que ha llegado de otra app.
 pub fn opening(ui: &MainWindow) -> i32 {
@@ -22,15 +23,35 @@ pub fn opening_picked(ui: &MainWindow) -> i32 {
 
 /// El archivo pedido con el número `request`, si todavía es el que se espera.
 pub fn show_if_current(ui: &MainWindow, request: i32, result: io::Result<Document>) {
-    if ui.global::<OpenedData>().get_request() == request {
+    if is_current(ui, request) {
         show(ui, result);
+    }
+}
+
+/// Lo mismo con el archivo ya preparado fuera del hilo de la interfaz.
+pub fn show_view_if_current(ui: &MainWindow, request: i32, result: io::Result<View>) {
+    if is_current(ui, request) {
+        show_view(ui, result);
     }
 }
 
 /// El archivo leído, o por qué no se ha podido leer.
 pub fn show(ui: &MainWindow, result: io::Result<Document>) {
+    let result = result.map(|document| View::new(document, viewer::width(ui)));
+    show_view(ui, result);
+}
+
+fn is_current(ui: &MainWindow, request: i32) -> bool {
+    ui.global::<OpenedData>().get_request() == request
+}
+
+fn show_view(ui: &MainWindow, result: io::Result<View>) {
     match result {
-        Ok(document) => set(ui, &document.name, &document.summary()),
+        Ok(view) => {
+            set(ui, view.name(), "");
+            viewer::show(ui, view);
+            ui.global::<OpenedData>().set_viewing(true);
+        }
         Err(error) => set(ui, "No se ha podido abrir el archivo", failure_text(&error)),
     }
 }
@@ -54,8 +75,12 @@ fn start(ui: &MainWindow, picked: bool) -> i32 {
     request
 }
 
+/// Deja la pantalla del archivo sin contenido, con un título y una explicación.
 fn set(ui: &MainWindow, title: &str, detail: &str) {
+    ui.set_viewer_query("".into());
+    viewer::release(ui);
     let data = ui.global::<OpenedData>();
+    data.set_viewing(false);
     data.set_title(title.into());
     data.set_detail(detail.into());
     data.set_open(true);

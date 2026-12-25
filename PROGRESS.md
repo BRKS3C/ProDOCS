@@ -5,12 +5,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 2 terminada; sigue la 3 (núcleo). El framework de interfaz es **Slint**.
-- **Último hito**: la app abre archivos con «Abrir con» y con el selector de Android (botón
-  «Abrir archivo»), y muestra su nombre y tamaño. En `main`.
-- **Pendiente de probar en el móvil**: el selector (solo se ha probado en el emulador). Si
+- **Fase**: 3 (núcleo): falta el guardado fiel. El framework de interfaz es **Slint**.
+- **Último hito**: los archivos se ven, como texto o en hexadecimal, con búsqueda con enfoque.
+  En `main`.
+- **Pendiente de probar en el móvil**: el selector y el visor (solo en el emulador). Si
   conserva `Download/prodocs-pruebas`, borrarla al conectarlo (archivos inventados).
-- **Siguiente paso**: `prompts/06-visor-texto-y-hex.md`. El índice completo está en
+- **Siguiente paso**: `prompts/07-guardado-fiel.md`. El índice completo está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -43,6 +43,22 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-25 — Prompt 06: ver los archivos como texto o en hexadecimal
+
+- **Hecho**:
+  - `prodocs-core`: detección por el contenido (`detect.rs`), texto partido en filas (`text.rs`),
+    hexadecimal (`hex.rs`) y la vista que los une (`view.rs`).
+  - App: visor que solo dibuja lo visible, con búsqueda con enfoque (`ui/viewer.slint`,
+    `src/viewer.rs`). Cómo se comporta, en `PLANS.md`, «Visor de texto y hexadecimal».
+  - Arreglado: un archivo que llegaba con el teclado puesto dejaba su hueco en blanco.
+  - Guion `tests/android/view-files.ps1`.
+  - El usuario aprobó cambiar cuatro tests que describían el estado provisional y corregir dos
+    errores en pruebas nuevas (detalle en el informe).
+- **Tests**: `fmt`, `clippy` (PC y Android) y 151 tests en verde. Emulador: archivos de 50 MB de
+  texto y de binario, `view-files.ps1` 13 de 13, `open-with.ps1` y `pick-file.ps1` bien. El
+  móvil no estaba conectado. Informe en `tests/reports/2026-12-25-feat-visor-basico.md`.
+- **Siguiente paso**: `prompts/07-guardado-fiel.md`.
 
 ### 2026-12-25 — Prompt 05 (parte 2): selector de archivos, y fusión con `main`
 

@@ -9,7 +9,7 @@ pub struct EmptyState {
 
 /// El mensaje según lo que haya escrito en la caja de búsqueda.
 ///
-/// La app todavía no abre archivos, y lo dice: no finge que busca en algo.
+/// Sin un archivo abierto no hay dónde buscar, y lo dice: no finge que busca en algo.
 pub fn empty_state(query: &str) -> EmptyState {
     let query = query.trim();
     if query.is_empty() {
@@ -20,7 +20,7 @@ pub fn empty_state(query: &str) -> EmptyState {
     } else {
         EmptyState {
             title: format!("No hay dónde buscar «{query}»"),
-            detail: "Esta versión todavía no abre archivos para buscar en ellos.".into(),
+            detail: "Abre un archivo para buscar en él.".into(),
         }
     }
 }
@@ -48,12 +48,11 @@ mod tests {
             state.title,
             "No hay dónde buscar «Año señalado: canción, pingüino»"
         );
-        assert!(state.detail.contains("todavía no abre archivos"));
+        assert!(state.detail.contains("Abre un archivo"));
     }
 
     #[test]
-    fn with_a_query_it_does_not_deny_that_files_can_be_opened() {
-        // La app ya abre archivos: lo que no hace todavía es buscar dentro de ellos.
-        assert!(empty_state("x").detail.contains("para buscar en ellos"));
+    fn with_a_query_it_says_to_open_a_file_to_search_in_it() {
+        assert!(empty_state("x").detail.contains("para buscar en él"));
     }
 }

@@ -18,27 +18,41 @@ pub struct SearchIndex {
 
 impl SearchIndex {
     pub fn new(table: &Table) -> Self {
-        let mut text = String::new();
-        let mut row_ends = Vec::with_capacity(table.rows());
+        let mut index = Self::empty(table.rows());
         for row in 0..table.rows() {
-            for column in 0..table.columns() {
-                fold_into(table.cell(row, column), &mut text);
-                text.push(SEPARATOR);
-            }
-            row_ends.push(text.len());
+            index.push((0..table.columns()).map(|column| table.cell(row, column)));
         }
-        SearchIndex { text, row_ends }
+        index
+    }
+
+    /// Un índice de líneas sueltas: cada una es una fila de una sola celda.
+    pub fn from_lines<S: AsRef<str>>(lines: impl Iterator<Item = S>) -> Self {
+        let mut index = Self::empty(lines.size_hint().0);
+        for line in lines {
+            index.push([line.as_ref()]);
+        }
+        index
+    }
+
+    fn empty(rows: usize) -> Self {
+        SearchIndex {
+            text: String::new(),
+            row_ends: Vec::with_capacity(rows),
+        }
+    }
+
+    fn push<'a>(&mut self, cells: impl IntoIterator<Item = &'a str>) {
+        for cell in cells {
+            fold_into(cell, &mut self.text);
+            self.text.push(SEPARATOR);
+        }
+        self.row_ends.push(self.text.len());
     }
 
     /// Las filas (desde 0 y en orden) con alguna celda que contiene `query`, sin distinguir
     /// mayúsculas ni acentos. `None` si no se busca nada: se ve todo.
     pub fn matching_rows(&self, query: &str) -> Option<Vec<usize>> {
-        let mut needle = String::new();
-        fold_into(query.trim(), &mut needle);
-        needle.retain(|c| c != SEPARATOR);
-        if needle.is_empty() {
-            return None;
-        }
+        let needle = needle(query)?;
         let mut rows = Vec::new();
         let (mut row, mut next_row_start) = (0, 0);
         for (at, _) in self.text.match_indices(&needle) {
@@ -53,23 +67,43 @@ impl SearchIndex {
     }
 }
 
+/// Lo que se compara al buscar `query`. `None` si no hay nada que buscar.
+pub(crate) fn needle(query: &str) -> Option<String> {
+    let mut needle = String::new();
+    fold_into(query.trim(), &mut needle);
+    needle.retain(|c| c != SEPARATOR);
+    (!needle.is_empty()).then_some(needle)
+}
+
 /// Añade `text` a `out` tal como se compara: en minúsculas y sin acentos, diéresis ni la
 /// virgulilla de la ñ. Solo se quitan las marcas de las letras latinas, griegas y cirílicas
 /// (U+0300 a U+036F): las de otras escrituras cambian la letra.
-fn fold_into(text: &str, out: &mut String) {
-    if text.is_ascii() {
-        // Casi todas las celdas: sin descomponer nada.
+pub(crate) fn fold_into(text: &str, out: &mut String) {
+    let mut rest = text;
+    while !rest.is_empty() {
+        // Lo ASCII, que es casi todo, no hay que descomponerlo: cortar antes de una letra ASCII no
+        // cambia el resultado, y en un archivo grande ahorra casi todo el trabajo.
+        let plain = rest
+            .bytes()
+            .position(|b| !b.is_ascii())
+            .unwrap_or(rest.len());
         let start = out.len();
-        out.push_str(text);
+        out.push_str(&rest[..plain]);
         out[start..].make_ascii_lowercase();
-        return;
+        rest = &rest[plain..];
+
+        let other = rest
+            .bytes()
+            .position(|b| b.is_ascii())
+            .unwrap_or(rest.len());
+        let letters = rest[..other]
+            .nfd()
+            .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
+            .flat_map(char::to_lowercase);
+        // La sigma del final de palabra es la misma letra.
+        out.extend(letters.map(|c| if c == 'ς' { 'σ' } else { c }));
+        rest = &rest[other..];
     }
-    let letters = text
-        .nfd()
-        .filter(|c| !('\u{300}'..='\u{36f}').contains(c))
-        .flat_map(char::to_lowercase);
-    // La sigma del final de palabra es la misma letra.
-    out.extend(letters.map(|c| if c == 'ς' { 'σ' } else { c }));
 }
 
 #[cfg(test)]

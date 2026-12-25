@@ -2,8 +2,9 @@ import { IconButton, Icons, PrimaryButton, TopBar } from "widgets.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Sheet, SheetData, Span } from "sheet.slint";
+import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
 
-export { Theme, SheetData, Span }
+export { Theme, SheetData, Span, ViewerData, ViewerRow }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
@@ -12,12 +13,17 @@ export global OpenedData {
     in-out property <bool> picked;
     /// Número del último archivo pedido. Lo que llegue de uno anterior ya no se muestra.
     in-out property <int> request;
+    /// El archivo ya está leído y su contenido a la vista.
+    in-out property <bool> viewing;
+    /// El nombre del archivo o, si no se ve, qué le pasa.
     in property <string> title;
     in property <string> detail;
 
     public function close() {
         self.request += 1;
         self.open = false;
+        self.viewing = false;
+        ViewerData.rows = []; // suelta el archivo
     }
 }
 
@@ -80,6 +86,11 @@ export component MainWindow inherits Window {
     property <bool> about-open;
     property <bool> sheet-open;
     property <string> sheet-query;
+    in-out property <string> viewer-query;
+    /// Caracteres de la letra del visor que caben a lo ancho.
+    out property <int> viewer-width:
+        floor((self.width - self.inset-left - self.inset-right - 24px) / self.char-width);
+    property <length> char-width: max(1px, probe.preferred-width / 10);
     // Con poca altura (móvil tumbado o teclado abierto) el inicio prescinde del dibujo, para que
     // el botón de abrir no quede cortado.
     property <bool> low: self.height - self.inset-top - self.inset-bottom < 480px;
@@ -89,6 +100,19 @@ export component MainWindow inherits Window {
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
     changed sheet-query => { SheetData.search(root.sheet-query); }
+    changed viewer-query => { ViewerData.filter(root.viewer-query); }
+    changed viewer-width => { ViewerData.resize(root.viewer-width); }
+
+    // Para medir lo que ocupa una letra del visor.
+    probe := Text {
+        x: 0px;
+        y: 0px;
+        visible: false;
+        text: "MMMMMMMMMM";
+        font-family: Mono.family;
+        font-size: Mono.size;
+        accessible-role: none;
+    }
 
     function close-sheet() {
         keys.focus(); // cierra el teclado
@@ -116,6 +140,9 @@ export component MainWindow inherits Window {
                     root.sheet-query = "";
                 } else if (root.sheet-open) {
                     root.close-sheet();
+                } else if (OpenedData.viewing && root.viewer-query != "") {
+                    keys.focus(); // cierra el teclado
+                    root.viewer-query = "";
                 } else if (OpenedData.open && OpenedData.picked) {
                     OpenedData.close();
                 } else {
@@ -170,12 +197,42 @@ export component MainWindow inherits Window {
             // Si el archivo ha llegado de otra app, Atrás no se usa aquí y se vuelve a ella.
             if OpenedData.open: VerticalLayout {
                 TopBar {
-                    title: "Archivo";
+                    title: OpenedData.viewing ? OpenedData.title : "Archivo";
                     back: true;
-                    back-clicked => { OpenedData.close(); }
+                    back-clicked => {
+                        keys.focus(); // cierra el teclado
+                        OpenedData.close();
+                    }
                 }
 
-                VerticalLayout {
+                if OpenedData.viewing: HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    padding-top: 4px;
+                    padding-bottom: 4px;
+                    SearchBox {
+                        text <=> root.viewer-query;
+                        // Sin foco en ningún sitio, Atrás no llegaría a la app.
+                        accepted => { keys.focus(); }
+                    }
+                }
+
+                if OpenedData.viewing: Text {
+                    height: 24px;
+                    text: ViewerData.description;
+                    color: Theme.muted;
+                    font-size: 13px;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+
+                if OpenedData.viewing: FileView {
+                    vertical-stretch: 1;
+                    char-width: root.char-width;
+                }
+
+                if !OpenedData.viewing: VerticalLayout {
                     vertical-stretch: 1;
                     alignment: center;
                     padding: 32px;

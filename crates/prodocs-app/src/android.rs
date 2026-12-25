@@ -52,6 +52,46 @@ pub fn replace_previous_activity(app: &AndroidApp) {
     }
 }
 
+/// Pide a Android que vuelva a decir cuánto ocupan las barras y el teclado. La interfaz manda esos
+/// avisos a la última ventana creada: si un archivo llega con el teclado puesto, la nueva se queda
+/// con un hueco que ya no existe.
+pub fn refresh_insets(app: &AndroidApp) {
+    let activity_app = app.clone();
+    app.run_on_java_main_thread(Box::new(move || {
+        let asked = with_activity(&activity_app, |env, activity| {
+            let asked = request_insets(env, activity);
+            if asked.is_err() {
+                env.exception_clear();
+            }
+            asked
+        });
+        if let Err(error) = asked {
+            log::warn!("no se pueden pedir los márgenes: {error}");
+        }
+    }));
+}
+
+fn request_insets(env: &mut Env, activity: &JObject) -> jni::errors::Result<()> {
+    let window = env
+        .call_method(
+            activity,
+            jni_str!("getWindow"),
+            jni_sig!("()Landroid/view/Window;"),
+            &[],
+        )?
+        .l()?;
+    let view = env
+        .call_method(
+            &window,
+            jni_str!("getDecorView"),
+            jni_sig!("()Landroid/view/View;"),
+            &[],
+        )?
+        .l()?;
+    env.call_method(&view, jni_str!("requestApplyInsets"), jni_sig!("()V"), &[])?;
+    Ok(())
+}
+
 /// Un archivo entregado a la actividad.
 pub struct Incoming {
     pub uri: String,

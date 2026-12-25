@@ -279,6 +279,24 @@ Plantilla para cada receta nueva:
 - **Ojo**: al acabar, borrar `p.data` e instalar otra vez la app normal.
 - **Comprobado**: 2026-12-26 (nubia).
 
+### Ver el icono en el lanzador del emulador
+- **Cuándo**: al cambiar el icono (`crates/prodocs-app/res/`). Además, `aapt2 dump badging <apk>`
+  debe nombrarlo.
+- **Cómo** (Git Bash, con `export MSYS_NO_PATHCONV=1` y siempre `adb -s emulator-5554`):
+  - Cajón de apps: `adb shell am start -a android.intent.action.ALL_APPS` (el gesto de deslizar
+    con `input swipe` no lo abre).
+  - Ponerlo en inicio: `adb shell input draganddrop <desde> <hasta> 2500`.
+  - Forma e iconos temáticos, como root (`adb root`, luego `adb unroot`), con
+    `G=content://com.google.android.apps.nexuslauncher.grid_control`:
+    `content update --uri $G/shape --bind shape_key:s:square` (o `circle`) y
+    `content update --uri $G/icon_themed --bind boolean_value:b:true`; después
+    `am force-stop com.google.android.apps.nexuslauncher`. Se ven en la pantalla de inicio. Al
+    acabar, dejarlo como estaba.
+  - Pantalla de arranque: poner a 10 las tres `settings put global *_animation_scale` /
+    `animator_duration_scale`, y `adb shell "input tap <icono>; sleep 0.7; screencap -p …"`.
+    Después, a 1.
+- **Comprobado**: 2026-12-26 (`ProDOCS_API37`).
+
 ### Empaquetar un APK sin Gradle
 - **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
   `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,

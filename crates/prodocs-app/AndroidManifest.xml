@@ -12,6 +12,8 @@
          sin extraerla del APK. -->
     <application
         android:label="ProDOCS"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:extractNativeLibs="false"
         android:allowBackup="false">

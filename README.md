@@ -1,3 +1,5 @@
+<p align="center"><img src="logo.svg" width="128" alt="Logo de ProDOCS"></p>
+
 # ProDOCS
 
 Una app para Android que abre y edita archivos en el propio móvil.

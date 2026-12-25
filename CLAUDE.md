@@ -249,6 +249,7 @@ Se mantienen salvo que el usuario diga lo contrario.
 ProDOCS/
 ├── CLAUDE.md  MEMORY.md  PROGRESS.md  PLANS.md  SKILLS.md
 ├── README.md              La página pública de descarga (con la insignia que pide Slint)
+├── logo.svg               El logo del README; el mismo dibujo que el icono de la app
 ├── THIRD_PARTY_NOTICES.md Avisos y licencias de lo que va dentro del APK
 ├── .gitignore  .gitattributes
 ├── Cargo.toml             Workspace de Cargo

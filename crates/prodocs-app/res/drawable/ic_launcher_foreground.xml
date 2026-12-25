@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- El logo: una hoja de la que sale, resaltada, la fila que se busca. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#a5b4ff"
+        android:pathData="M34,29 H55 L66,40 V44 H30 V33 A4,4 0 0 1 34,29 Z" />
+    <path
+        android:fillColor="#a5b4ff"
+        android:pathData="M30,64 H66 V75 A4,4 0 0 1 62,79 H34 A4,4 0 0 1 30,75 Z" />
+    <path
+        android:fillColor="#e3e8ff"
+        android:pathData="M55,29 V37 A3,3 0 0 0 58,40 H66 Z" />
+    <path
+        android:fillColor="#5a70d8"
+        android:pathData="M37.5,35 H47.5 A1.5,1.5 0 0 1 47.5,38 H37.5 A1.5,1.5 0 0 1 37.5,35 Z" />
+    <path
+        android:fillColor="#5a70d8"
+        android:pathData="M37.5,67.5 H58.5 A1.5,1.5 0 0 1 58.5,70.5 H37.5 A1.5,1.5 0 0 1 37.5,67.5 Z" />
+    <path
+        android:fillColor="#5a70d8"
+        android:pathData="M37.5,73 H50.5 A1.5,1.5 0 0 1 50.5,76 H37.5 A1.5,1.5 0 0 1 37.5,73 Z" />
+    <path
+        android:fillColor="#ffffff"
+        android:pathData="M40,46.5 H79 A4,4 0 0 1 83,50.5 V57.5 A4,4 0 0 1 79,61.5 H40 A4,4 0 0 1 36,57.5 V50.5 A4,4 0 0 1 40,46.5 Z" />
+    <path
+        android:fillColor="#3451d1"
+        android:pathData="M44,52 H55 A2,2 0 0 1 55,56 H44 A2,2 0 0 1 44,52 Z" />
+    <path
+        android:fillColor="#a5b4ff"
+        android:pathData="M63,52 H75 A2,2 0 0 1 75,56 H63 A2,2 0 0 1 63,52 Z" />
+</vector>

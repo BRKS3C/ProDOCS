@@ -5,11 +5,11 @@
 
 use std::io;
 
+use prodocs_core::content::{Content, prepare};
 use prodocs_core::document::{Document, failure_text};
-use prodocs_core::view::View;
 use slint::ComponentHandle;
 
-use crate::{MainWindow, OpenedData, viewer};
+use crate::{BookData, MainWindow, OpenedData, book, viewer};
 
 /// Se está leyendo un archivo que ha llegado de otra app.
 pub fn opening(ui: &MainWindow) -> i32 {
@@ -29,27 +29,32 @@ pub fn show_if_current(ui: &MainWindow, request: i32, result: io::Result<Documen
 }
 
 /// Lo mismo con el archivo ya preparado fuera del hilo de la interfaz.
-pub fn show_view_if_current(ui: &MainWindow, request: i32, result: io::Result<View>) {
+pub fn show_view_if_current(ui: &MainWindow, request: i32, result: io::Result<impl Into<Content>>) {
     if is_current(ui, request) {
-        show_view(ui, result);
+        show_content(ui, result.map(Into::into));
     }
 }
 
 /// El archivo leído, o por qué no se ha podido leer.
 pub fn show(ui: &MainWindow, result: io::Result<Document>) {
-    let result = result.map(|document| View::new(document, viewer::width(ui)));
-    show_view(ui, result);
+    let result = result.map(|document| prepare(document, viewer::width(ui)));
+    show_content(ui, result);
 }
 
 fn is_current(ui: &MainWindow, request: i32) -> bool {
     ui.global::<OpenedData>().get_request() == request
 }
 
-fn show_view(ui: &MainWindow, result: io::Result<View>) {
+fn show_content(ui: &MainWindow, result: io::Result<Content>) {
     match result {
-        Ok(view) => {
+        Ok(Content::Rows(view)) => {
             set(ui, view.name(), "");
             viewer::show(ui, view);
+            ui.global::<OpenedData>().set_viewing(true);
+        }
+        Ok(Content::Book(found)) => {
+            set(ui, found.name(), "");
+            book::show(ui, found);
             ui.global::<OpenedData>().set_viewing(true);
         }
         Err(error) => set(ui, "No se ha podido abrir el archivo", failure_text(&error)),
@@ -79,6 +84,7 @@ fn start(ui: &MainWindow, picked: bool) -> i32 {
 fn set(ui: &MainWindow, title: &str, detail: &str) {
     ui.set_viewer_query("".into());
     viewer::release(ui);
+    ui.global::<BookData>().invoke_close();
     let data = ui.global::<OpenedData>();
     data.set_viewing(false);
     data.set_title(title.into());

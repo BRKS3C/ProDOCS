@@ -1,0 +1,499 @@
+import { Theme } from "theme.slint";
+import { SheetData, Span } from "sheet.slint";
+
+/// Lo que se pinta en una celda. Un color transparente es que no tiene: va el de la app.
+export struct BookCellData {
+    text: string,
+    fill: color,
+    ink: color,
+    bold: bool,
+    /// 0 a la izquierda, 1 centrado y 2 a la derecha.
+    align: int,
+}
+
+/// Una columna a la vista: dónde empieza, lo que mide y sus letras.
+export struct BookColumn {
+    x: length,
+    width: length,
+    label: string,
+}
+
+/// Un bloque de celdas combinadas.
+export struct BookMerge {
+    /// Su primera fila a la vista y cuántas ocupa.
+    row: int,
+    rows: int,
+    x: length,
+    width: length,
+    cell: BookCellData,
+}
+
+/// El libro abierto. Lo rellena la lógica en Rust. Filas y columnas son las que se ven, contando
+/// desde 0.
+export global BookData {
+    in-out property <bool> open;
+    in-out property <[string]> tabs;
+    in property <int> tab;
+    /// Cambia con cada libro y cada hoja: así se vuelve a preguntar lo que va en pantalla.
+    in property <int> revision;
+    in property <string> description;
+
+    in-out property <int> rows;
+    in-out property <int> columns;
+    in property <int> frozen-rows;
+    in property <int> frozen-columns;
+    in property <length> total-width;
+    in property <length> frozen-width;
+    /// Lo que ocupa la columna de los números de fila.
+    in property <length> number-width;
+    in-out property <length> offset-x;
+    in-out property <length> offset-y;
+    out property <length> row-height: 28px;
+
+    /// Las columnas que hay que dibujar: revisión, desplazamiento, ancho de la vista y entre qué
+    /// columnas.
+    pure callback column-span(int, length, length, int, int) -> Span;
+    pure callback column(int, int) -> BookColumn;
+    pure callback cell(int, int, int) -> BookCellData;
+    pure callback row-label(int, int) -> string;
+    /// Los bloques combinados de esas filas (primera y cuántas) y columnas.
+    pure callback merges(int, int, int, int, int) -> [BookMerge];
+    callback select(int);
+
+    /// La fila o columna que le toca al hueco `slot` de un tramo: solo cambia cuando sale.
+    public pure function index-of(slot: int, span: Span) -> int {
+        return span.first + Math.mod(slot - span.first, span.count);
+    }
+
+    /// Suelta el libro: va con sus pestañas.
+    public function close() {
+        self.open = false;
+        self.rows = 0;
+        self.columns = 0;
+        self.tabs = [];
+    }
+}
+
+component BookCell inherits Rectangle {
+    in property <BookCellData> cell;
+
+    clip: true;
+    background: root.cell.fill.alpha > 0 ? root.cell.fill : Theme.background;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.cell.text;
+
+    Text {
+        x: 4px;
+        width: parent.width - 8px;
+        height: parent.height;
+        text: root.cell.text;
+        // Sobre el fondo oscuro, los colores del archivo se aclaran para que se lean.
+        color: root.cell.ink.alpha == 0 ? Theme.text
+            : Theme.dark && root.cell.fill.alpha == 0 ? root.cell.ink.mix(white, 0.5)
+            : root.cell.ink;
+        font-size: 14px;
+        font-weight: root.cell.bold ? 700 : 400;
+        horizontal-alignment: root.cell.align == 2 ? right
+            : root.cell.align == 1 ? center
+            : left;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.line;
+    }
+}
+
+component BookColumnHeader inherits Rectangle {
+    in property <string> text;
+
+    background: Theme.field;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Theme.text;
+        font-size: 13px;
+        font-weight: 700;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.line;
+    }
+}
+
+component BookRowNumber inherits Rectangle {
+    in property <string> text;
+
+    background: Theme.field;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: Theme.muted;
+        font-size: 12px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+/// Un trozo de la rejilla: las filas y columnas entre dos límites, desplazadas lo que toque. Solo
+/// existen las celdas que caben en él.
+component Pane inherits Rectangle {
+    in property <int> first-row;
+    in property <int> end-row;
+    in property <int> first-column;
+    in property <int> end-column;
+    in property <length> scroll-x;
+    in property <length> scroll-y;
+
+    property <length> row-height: BookData.row-height;
+    // Lo que ocupan las columnas que quedan a la izquierda de este trozo.
+    property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width;
+    property <Span> shown-rows:
+        SheetData.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
+    property <Span> shown-columns: BookData.column-span(
+        BookData.revision, -root.scroll-x, root.width, root.first-column, root.end-column);
+    // Dónde cae la primera fila dibujada: así las filas no se separan por lejos que estén.
+    property <length> first-y: root.shown-rows.first * root.row-height + root.scroll-y;
+
+    clip: true;
+
+    for slot in root.shown-rows.count * root.shown-columns.count: BookCell {
+        property <int> at-row: root.first-row
+            + BookData.index-of(floor(slot / root.shown-columns.count), root.shown-rows);
+        property <int> at-column:
+            BookData.index-of(Math.mod(slot, root.shown-columns.count), root.shown-columns);
+        property <BookColumn> place: BookData.column(BookData.revision, self.at-column);
+
+        x: self.place.x - root.origin + root.scroll-x;
+        y: (self.at-row - root.first-row - root.shown-rows.first) * root.row-height + root.first-y;
+        width: self.place.width;
+        height: root.row-height;
+        cell: BookData.cell(BookData.revision, self.at-row, self.at-column);
+    }
+
+    for merge in BookData.merges(BookData.revision, root.first-row + root.shown-rows.first,
+            root.shown-rows.count, root.shown-columns.first, root.shown-columns.count): BookCell {
+        x: merge.x - root.origin + root.scroll-x;
+        y: (merge.row - root.first-row - root.shown-rows.first) * root.row-height + root.first-y;
+        width: merge.width;
+        height: merge.rows * root.row-height;
+        cell: merge.cell;
+    }
+}
+
+/// Las letras de unas columnas, que se mueven con ellas.
+component ColumnStrip inherits Rectangle {
+    in property <int> first-column;
+    in property <int> end-column;
+    in property <length> scroll-x;
+
+    property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width;
+    property <Span> shown: BookData.column-span(
+        BookData.revision, -root.scroll-x, root.width, root.first-column, root.end-column);
+
+    clip: true;
+
+    for slot in root.shown.count: BookColumnHeader {
+        property <BookColumn> place:
+            BookData.column(BookData.revision, BookData.index-of(slot, root.shown));
+
+        x: self.place.x - root.origin + root.scroll-x;
+        y: 0px;
+        width: self.place.width;
+        height: root.height;
+        text: self.place.label;
+    }
+}
+
+/// Los números de unas filas, que se mueven con ellas.
+component RowStrip inherits Rectangle {
+    in property <int> first-row;
+    in property <int> end-row;
+    in property <length> scroll-y;
+
+    property <length> row-height: BookData.row-height;
+    property <Span> shown:
+        SheetData.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
+    property <length> first-y: root.shown.first * root.row-height + root.scroll-y;
+
+    clip: true;
+
+    for slot in root.shown.count: BookRowNumber {
+        property <int> at-row: BookData.index-of(slot, root.shown);
+
+        x: 0px;
+        y: (self.at-row - root.shown.first) * root.row-height + root.first-y;
+        width: root.width;
+        height: root.row-height;
+        text: BookData.row-label(BookData.revision, root.first-row + self.at-row);
+    }
+}
+
+component BookTab inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked;
+
+    min-width: max(72px, label.preferred-width + 32px);
+    height: 48px;
+    background: touch.pressed ? Theme.pressed : transparent;
+    accessible-role: AccessibleRole.tab;
+    accessible-label: root.text;
+    accessible-item-selectable: true;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    touch := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    label := Text {
+        width: parent.width;
+        height: parent.height;
+        text: root.text;
+        color: root.selected ? Theme.accent : Theme.muted;
+        font-size: 15px;
+        font-weight: root.selected ? 700 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+
+    if root.selected: Rectangle {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        height: 3px;
+        background: Theme.accent;
+    }
+}
+
+/// La hoja de un libro, con las letras de las columnas, los números de las filas y las pestañas.
+export component BookView inherits Rectangle {
+    property <length> header-height: 28px;
+    property <length> tabs-height: 48px;
+    property <length> row-height: BookData.row-height;
+    property <length> number-width: BookData.number-width;
+    property <length> grid-width: max(0px, root.width - root.number-width);
+    property <length> grid-height: max(0px, root.height - root.header-height - root.tabs-height);
+
+    // Lo inmovilizado no se mueve, salvo que ocupe tanto que no deje ver lo demás.
+    property <int> pinned-columns:
+        BookData.frozen-width + 80px <= root.grid-width ? BookData.frozen-columns : 0;
+    property <int> pinned-rows:
+        (BookData.frozen-rows + 3) * root.row-height <= root.grid-height ? BookData.frozen-rows : 0;
+    property <length> fixed-width: root.pinned-columns > 0 ? BookData.frozen-width : 0px;
+    property <length> fixed-height: root.pinned-rows * root.row-height;
+
+    clip: true;
+
+    // Recibe los gestos; las celdas van fuera, colocadas respecto a la vista.
+    body := Flickable {
+        x: root.number-width;
+        y: root.header-height;
+        width: root.grid-width;
+        height: root.grid-height;
+        content-width: BookData.total-width;
+        content-height: BookData.rows * root.row-height;
+        content-x <=> BookData.offset-x;
+        content-y <=> BookData.offset-y;
+    }
+
+    // Lo que se mueve en los dos sentidos.
+    Pane {
+        x: body.x + root.fixed-width;
+        y: body.y + root.fixed-height;
+        width: max(0px, body.width - root.fixed-width);
+        height: max(0px, body.height - root.fixed-height);
+        first-row: root.pinned-rows;
+        end-row: BookData.rows;
+        first-column: root.pinned-columns;
+        end-column: BookData.columns;
+        scroll-x: body.content-x;
+        scroll-y: body.content-y;
+    }
+
+    // Las filas inmovilizadas: solo en horizontal.
+    if root.pinned-rows > 0: Pane {
+        x: body.x + root.fixed-width;
+        y: body.y;
+        width: max(0px, body.width - root.fixed-width);
+        height: root.fixed-height;
+        first-row: 0;
+        end-row: root.pinned-rows;
+        first-column: root.pinned-columns;
+        end-column: BookData.columns;
+        scroll-x: body.content-x;
+        scroll-y: 0px;
+    }
+
+    // Las columnas inmovilizadas: solo en vertical.
+    if root.pinned-columns > 0: Pane {
+        x: body.x;
+        y: body.y + root.fixed-height;
+        width: root.fixed-width;
+        height: max(0px, body.height - root.fixed-height);
+        first-row: root.pinned-rows;
+        end-row: BookData.rows;
+        first-column: 0;
+        end-column: root.pinned-columns;
+        scroll-x: 0px;
+        scroll-y: body.content-y;
+    }
+
+    // La esquina: no se mueve.
+    if root.pinned-rows > 0 && root.pinned-columns > 0: Pane {
+        x: body.x;
+        y: body.y;
+        width: root.fixed-width;
+        height: root.fixed-height;
+        first-row: 0;
+        end-row: root.pinned-rows;
+        first-column: 0;
+        end-column: root.pinned-columns;
+        scroll-x: 0px;
+        scroll-y: 0px;
+    }
+
+    // Las letras de las columnas.
+    Rectangle {
+        x: 0px;
+        y: 0px;
+        width: root.width;
+        height: root.header-height;
+        background: Theme.field;
+    }
+
+    ColumnStrip {
+        x: body.x + root.fixed-width;
+        y: 0px;
+        width: max(0px, body.width - root.fixed-width);
+        height: root.header-height;
+        first-column: root.pinned-columns;
+        end-column: BookData.columns;
+        scroll-x: body.content-x;
+    }
+
+    if root.pinned-columns > 0: ColumnStrip {
+        x: body.x;
+        y: 0px;
+        width: root.fixed-width;
+        height: root.header-height;
+        first-column: 0;
+        end-column: root.pinned-columns;
+        scroll-x: 0px;
+    }
+
+    // Los números de las filas.
+    Rectangle {
+        x: 0px;
+        y: body.y;
+        width: root.number-width;
+        height: body.height;
+        background: Theme.field;
+    }
+
+    RowStrip {
+        x: 0px;
+        y: body.y + root.fixed-height;
+        width: root.number-width;
+        height: max(0px, body.height - root.fixed-height);
+        first-row: root.pinned-rows;
+        end-row: BookData.rows;
+        scroll-y: body.content-y;
+    }
+
+    if root.pinned-rows > 0: RowStrip {
+        x: 0px;
+        y: body.y;
+        width: root.number-width;
+        height: root.fixed-height;
+        first-row: 0;
+        end-row: root.pinned-rows;
+        scroll-y: 0px;
+    }
+
+    // Dónde acaba lo que no se mueve.
+    if root.pinned-rows > 0: Rectangle {
+        x: 0px;
+        y: body.y + root.fixed-height - 1px;
+        width: root.width;
+        height: 2px;
+        background: Theme.muted;
+    }
+
+    if root.pinned-columns > 0: Rectangle {
+        x: body.x + root.fixed-width - 1px;
+        y: 0px;
+        width: 2px;
+        height: body.y + body.height;
+        background: Theme.muted;
+    }
+
+    if BookData.rows == 0 || BookData.columns == 0: Text {
+        x: 0px;
+        y: body.y;
+        width: root.width;
+        height: body.height;
+        text: "Esta hoja está vacía";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+
+    // Las pestañas, abajo.
+    Rectangle {
+        x: 0px;
+        y: root.height - root.tabs-height;
+        width: root.width;
+        height: root.tabs-height;
+        background: Theme.surface;
+
+        Flickable {
+            width: parent.width;
+            height: parent.height;
+            content-width: max(self.width, strip.preferred-width);
+            content-height: self.height;
+
+            strip := HorizontalLayout {
+                alignment: start;
+                for name[index] in BookData.tabs: BookTab {
+                    text: name;
+                    selected: index == BookData.tab;
+                    clicked => { BookData.select(index); }
+                }
+            }
+        }
+    }
+}

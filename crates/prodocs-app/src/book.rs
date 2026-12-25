@@ -1,0 +1,254 @@
+//! Une la vista de un libro con la de `prodocs-core`: la hoja que se ve, sus celdas y las
+//! pestañas.
+
+use std::any::Any;
+use std::cell::RefCell;
+use std::ops::Range;
+use std::time::Instant;
+
+use prodocs_core::book::{Book, Grid, Shown};
+use prodocs_core::xlsx::{Align, Color};
+use slint::{ComponentHandle, Model, ModelRc, ModelTracker, SharedString, VecModel};
+
+use crate::{BookCellData, BookColumn, BookData, BookMerge, MainWindow, Span};
+
+/// El libro abierto y la hoja que se ve.
+struct Open {
+    book: Book,
+    tab: usize,
+    grid: Grid,
+    /// Dónde se dejó cada hoja.
+    places: Vec<(f32, f32)>,
+}
+
+/// Las pestañas: los nombres de las hojas. Con ellas va el libro, que se suelta al vaciarlas.
+struct Tabs {
+    names: Vec<SharedString>,
+    open: RefCell<Open>,
+}
+
+impl Model for Tabs {
+    type Data = SharedString;
+
+    fn row_count(&self) -> usize {
+        self.names.len()
+    }
+
+    fn row_data(&self, row: usize) -> Option<SharedString> {
+        self.names.get(row).cloned()
+    }
+
+    fn model_tracker(&self) -> &dyn ModelTracker {
+        &()
+    }
+
+    fn as_any(&self) -> &dyn Any {
+        self
+    }
+}
+
+pub fn connect(ui: &MainWindow) {
+    let data = ui.global::<BookData>();
+
+    let weak = ui.as_weak();
+    data.on_column_span(move |_, offset, view, first, end| {
+        let span = with(&weak, |open| {
+            let range = index(first)..index(end);
+            open.grid.column_span(offset, view, range)
+        });
+        span.map_or_else(Span::default, |span| Span {
+            first: int(span.first),
+            count: int(span.count),
+        })
+    });
+
+    let weak = ui.as_weak();
+    data.on_column(move |_, column| {
+        with(&weak, |open| {
+            let at = open.grid.column(index(column))?;
+            Some(BookColumn {
+                x: at.left,
+                width: at.width,
+                label: open.grid.column_label(index(column)).into(),
+            })
+        })
+        .flatten()
+        .unwrap_or_default()
+    });
+
+    let weak = ui.as_weak();
+    data.on_cell(move |_, row, column| {
+        with(&weak, |open| {
+            cell(open.book.cell(&open.grid, index(row), index(column)))
+        })
+        .unwrap_or_default()
+    });
+
+    let weak = ui.as_weak();
+    data.on_row_label(move |_, row| {
+        with(&weak, |open| open.grid.row_number(index(row)))
+            .flatten()
+            .map_or_else(SharedString::default, |number| number.to_string().into())
+    });
+
+    let weak = ui.as_weak();
+    data.on_merges(move |_, row, rows, column, columns| {
+        let rows = span(row, rows);
+        let columns = span(column, columns);
+        let merges = with(&weak, |open| {
+            open.grid
+                .merges_in(rows, columns)
+                .map(|merge| {
+                    let x = open.grid.width_of(merge.columns.start);
+                    BookMerge {
+                        row: int(merge.rows.start),
+                        rows: int(merge.rows.len()),
+                        x,
+                        width: open.grid.width_of(merge.columns.end) - x,
+                        cell: cell(open.book.merged(&open.grid, merge)),
+                    }
+                })
+                .collect::<Vec<_>>()
+        });
+        ModelRc::new(VecModel::from(merges.unwrap_or_default()))
+    });
+
+    let weak = ui.as_weak();
+    data.on_select(move |tab| {
+        if let Some(ui) = weak.upgrade() {
+            select(&ui, index(tab));
+        }
+    });
+}
+
+/// Pone el libro en pantalla, por su primera hoja.
+pub fn show(ui: &MainWindow, book: Book) {
+    let data = ui.global::<BookData>();
+    data.set_description(book.description().into());
+    let names: Vec<SharedString> = book.tabs().map(SharedString::from).collect();
+    let open = RefCell::new(Open {
+        places: vec![(0.0, 0.0); names.len()],
+        grid: grid(&book, 0),
+        tab: 0,
+        book,
+    });
+    data.set_tabs(ModelRc::new(Tabs { names, open }));
+    present(ui);
+    data.set_open(true);
+}
+
+/// La rejilla de una pestaña.
+fn grid(book: &Book, tab: usize) -> Grid {
+    let started = Instant::now();
+    let grid = book.grid(tab);
+    // Lo que dice la hoja no va al registro: puede ser de una persona.
+    log::info!(
+        "hoja preparada: {} filas x {} columnas en {} ms",
+        grid.rows(),
+        grid.columns(),
+        started.elapsed().as_millis()
+    );
+    grid
+}
+
+/// Cambia de hoja, dejando cada una donde estaba.
+fn select(ui: &MainWindow, tab: usize) {
+    let data = ui.global::<BookData>();
+    let place = (data.get_offset_x(), data.get_offset_y());
+    let changed = shown(&data, |tabs| {
+        let mut open = tabs.open.borrow_mut();
+        if tab == open.tab || tab >= open.places.len() {
+            return false;
+        }
+        let left = open.tab;
+        open.places[left] = place;
+        open.grid = grid(&open.book, tab);
+        open.tab = tab;
+        true
+    });
+    if changed == Some(true) {
+        present(ui);
+    }
+}
+
+/// Pasa a la interfaz las medidas de la hoja que toca, y dónde se dejó.
+fn present(ui: &MainWindow) {
+    let data = ui.global::<BookData>();
+    let measures = shown(&data, |tabs| {
+        let open = tabs.open.borrow();
+        let grid = &open.grid;
+        let digits = grid
+            .row_number(grid.rows().saturating_sub(1))
+            .map_or(1, |number| number.to_string().len());
+        (
+            open.tab,
+            (grid.rows(), grid.columns()),
+            (grid.frozen_rows(), grid.frozen_columns()),
+            (
+                grid.width_of(grid.columns()),
+                grid.width_of(grid.frozen_columns()),
+            ),
+            (digits * 8 + 12).max(36) as f32,
+            open.places.get(open.tab).copied().unwrap_or_default(),
+        )
+    });
+    let Some((tab, size, frozen, widths, numbers, place)) = measures else {
+        return;
+    };
+    data.set_tab(int(tab));
+    data.set_rows(int(size.0));
+    data.set_columns(int(size.1));
+    data.set_frozen_rows(int(frozen.0));
+    data.set_frozen_columns(int(frozen.1));
+    data.set_total_width(widths.0);
+    data.set_frozen_width(widths.1);
+    data.set_number_width(numbers);
+    // Con las medidas ya puestas, se vuelve a preguntar todo.
+    data.set_revision(data.get_revision().wrapping_add(1));
+    data.set_offset_x(place.0);
+    data.set_offset_y(place.1);
+}
+
+/// Lee el libro que hay abierto, si hay alguno.
+fn shown<T>(data: &BookData, read: impl FnOnce(&Tabs) -> T) -> Option<T> {
+    let model = data.get_tabs();
+    model.as_any().downcast_ref::<Tabs>().map(read)
+}
+
+fn with<T>(ui: &slint::Weak<MainWindow>, read: impl FnOnce(&Open) -> T) -> Option<T> {
+    let ui = ui.upgrade()?;
+    shown(&ui.global::<BookData>(), |tabs| read(&tabs.open.borrow()))
+}
+
+fn cell(shown: Shown) -> BookCellData {
+    BookCellData {
+        text: shown.text.into(),
+        fill: color(shown.look.fill),
+        ink: color(shown.look.color),
+        bold: shown.look.bold,
+        align: match shown.look.align {
+            Align::Left => 0,
+            Align::Center => 1,
+            Align::Right => 2,
+        },
+    }
+}
+
+/// El color del archivo o, si no tiene, uno transparente.
+fn color(color: Option<Color>) -> slint::Color {
+    color.map_or_else(slint::Color::default, |c| {
+        slint::Color::from_rgb_u8(c.red, c.green, c.blue)
+    })
+}
+
+fn span(first: i32, count: i32) -> Range<usize> {
+    index(first)..index(first) + index(count)
+}
+
+fn index(value: i32) -> usize {
+    usize::try_from(value).unwrap_or(0)
+}
+
+fn int(value: usize) -> i32 {
+    i32::try_from(value).unwrap_or(i32::MAX)
+}

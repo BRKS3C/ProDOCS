@@ -111,8 +111,12 @@ impl Book {
     /// nada: lo dice el bloque.
     pub fn cell(&self, grid: &Grid, row: usize, column: usize) -> Shown {
         match (grid.rows.get(row), grid.columns.get(column)) {
-            (Some(&at_row), Some(at)) if !grid.covered(row, column) => {
-                self.shown(grid.sheet, at_row as usize, at.index)
+            (Some(&at_row), Some(at)) => {
+                let mut shown = self.shown(grid.sheet, at_row as usize, at.index);
+                if grid.covered(row, column) {
+                    shown.text.clear();
+                }
+                shown
             }
             _ => Shown {
                 text: String::new(),
@@ -346,7 +350,10 @@ mod tests {
 
     #[test]
     fn si_todas_estan_ocultas_se_ensenan() {
-        let book = books(&[("A", " state=\"hidden\"", ""), ("B", " state=\"hidden\"", "")]);
+        let book = books(&[
+            ("A", " state=\"hidden\"", ""),
+            ("B", " state=\"hidden\"", ""),
+        ]);
         assert_eq!(book.tabs().count(), 2);
     }
 
@@ -411,7 +418,10 @@ mod tests {
         assert_eq!((grid.rows(), grid.columns()), (4, 3));
         let merges: Vec<&Merge> = grid.merges_in(0..4, 0..3).collect();
         assert_eq!(merges.len(), 1);
-        assert_eq!((merges[0].rows.clone(), merges[0].columns.clone()), (1..4, 1..3));
+        assert_eq!(
+            (merges[0].rows.clone(), merges[0].columns.clone()),
+            (1..4, 1..3)
+        );
         assert_eq!(book.merged(&grid, merges[0]).text, "nombre");
         for (row, column) in [(1, 1), (2, 1), (3, 2)] {
             assert_eq!(book.cell(&grid, row, column).text, "", "{row} {column}");

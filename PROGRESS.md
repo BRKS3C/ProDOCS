@@ -6,16 +6,16 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos, y los Markdown se ven con formato y se editan; lo siguiente es el botón de
-  actualizar y el mensaje de novedades.
-- **Último hito**: **publicada la 0.9.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): Markdown con formato. Cada cambio de la
-  app que llegue a `main` se publica como versión nueva.
+  busca en ellos, y los Markdown se ven con formato y se editan. La app tiene botón para
+  actualizarse y cuenta las novedades; lo siguiente es ver imágenes.
+- **Último hito**: **publicada la 0.10.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): botón «Actualizar» y novedades. Cada
+  cambio de la app que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.9.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.10.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
-  al salir de la app.
+  al salir de la app. Al abrir la 0.10.0 saldrán sus novedades.
 - **Por probar por ti**:
   - **Ver un Markdown** (`.md`) en tu móvil: el formato, el botón `< >` de arriba para pasar al
     texto y buscar (el móvil no estaba conectado: probado en el emulador con archivos inventados).
@@ -26,7 +26,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
     dónde está cada letra, y los inventados son más ordenados que los reales.
   - **Ver un PDF** en tu móvil: desplazar, ampliar con los dedos y que la letra salga nítida (el
     móvil no estaba conectado: probado en el emulador). Con esto la app pasa de 14 a 20 MB.
-  - La actualización en tu móvil (comprobada entera en el emulador, no en el móvil).
+  - La actualización, el botón «Actualizar» y el mensaje de novedades en tu móvil (comprobado
+    entero en el emulador, no en el móvil). El botón lo verás cuando haya una versión posterior a
+    la 0.10.0.
   - **Editar un CSV** y guardarlo (el móvil no estaba conectado: probado en el emulador).
   - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
     Mira si se abre en la propia app de Proton Drive y, si es así, márcalo disponible sin
@@ -38,6 +40,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
   emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
   móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
+- **Pendiente de tu permiso** (si lo quieres): tras actualizarse la app **no se vuelve a abrir
+  sola**; hacerlo exige una clase Java más, otra excepción a «Todo en Rust».
 - **Pendiente de tu permiso**: un `.doc` antiguo se ve como bytes sin decir que es un Word
   antiguo. Decirlo cambia lo que espera el test `los_de_office_antiguo_solo_avisan_si_son_de_excel_o_van_cifrados`
   (y `a_zip_or_an_old_file_that_is_not_a_workbook_...`), que piden que no avise. Si quieres el
@@ -65,8 +69,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/20-actualizar-boton-y-novedades.md`. El índice está en
-  `prompts/README.md`.
+- **Siguiente paso**: `prompts/21-ver-imagenes.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -99,6 +102,26 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 20: botón de actualizar y novedades
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.10.0** (`ProDOCS.apk` de
+`arm64-v8a`, 21,3 MB, SHA-256 `8ff0e736…`).
+
+- **Botón «Actualizar»** (`feat/actualizar-boton`): sale junto a los tres puntos solo si hay una
+  versión mayor, e instala al tocarlo aunque antes se rechazara; dice si aún se descarga o si
+  falla. La actualización automática no cambia.
+- **Novedades**: van en `crates/prodocs-app/novedades.md`, se cuentan una vez al abrir tras
+  actualizarse y son también las notas de la *release* (ya no existe `-Notes`; sin apartado no se
+  publica). Lo elegido sin preguntarte, en `PLANS.md`, «Actualizaciones».
+- **Probado con lo publicado**: la 0.9.0 publicada se actualiza sola y enseña las novedades; una
+  anterior con el botón se actualiza al tocarlo, las enseña (las dos versiones saltadas) y no las
+  repite. Antes de fusionar, también sin red y rechazando la pregunta de Android.
+- **Tests**: 697 en verde. Informe `tests/reports/2026-12-26-feat-actualizar-boton.md`. No se ha
+  cambiado ningún test que ya existiera.
+- **Prompts**: hechos los de lo que recomiendo después: 21 (imágenes), 22 (`.xls`) y 23 (ZIP). El
+  20 se borró también del historial.
+- **Siguiente**: `prompts/21-ver-imagenes.md`.
 
 ### 2026-12-26 — Prompt 19: ver Markdown
 

@@ -496,6 +496,9 @@ Plantilla para cada receta nueva:
     instala al pulsar Inicio. Con confirmación, sin esa orden.
   - Volver a empezar: `adb shell pm clear app.prodocs` (olvida lo rechazado y lo pedido).
   - Sin red: `adb shell cmd connectivity airplane-mode enable`.
+  - El botón «Actualizar» (`ProDOCS_API37`: `input tap 773 205`) instala aunque el permiso ya esté
+    dado y la app a la vista, donde la actualización sola no hace nada. Las novedades salen al
+    instalar encima (`install -r`) un APK de versión mayor.
 - **Ojo** (visto en Android 17):
   - Al dar el permiso en Ajustes, Android sigue solo con «¿Actualizar?»: un «atrás» de más la
     cancela y la versión queda rechazada.
@@ -539,6 +542,8 @@ Plantilla para cada receta nueva:
   `ElementQuery`), se tocan con `mock_single_click` y se miden con `size()` y
   `absolute_position()`.
 - **Ojo**:
+  - `init_no_event_loop()` falla la segunda vez en el mismo test: para «reabrir» la app, se crea
+    otra ventana sin volver a llamarlo (`ui_tests/update.rs`).
   - `dispatch_event_with_result` dice si la interfaz ha usado una tecla.
   - Para simular barras del sistema y teclado, la ventana expone `inset-top`, `inset-bottom`…
     como propiedades propias (las de Slint son de solo lectura).

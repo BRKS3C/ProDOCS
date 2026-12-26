@@ -463,6 +463,42 @@ Hecho el 2026-12-26 (`prodocs-core`, `pdf.rs` y `pdf/layout.rs`; en la app, `pdf
   curvas, 27 ms; un escaneo a 300 puntos por pulgada, 13 ms. En el emulador, un PDF de 300 páginas se
   prepara en menos de 10 ms y la memoria no pasa de 90 MB, ampliado incluido.
 
+## Ver Word (DOCX)
+
+Hecho el 2026-12-26 (`prodocs-core`: `docx.rs`, `docx/` y `rich.rs`; en la app, `doc.rs` y
+`doc.slint`). Lo decidido al implementarlo (se puede cambiar):
+
+- **Con qué se lee**: un lector propio sobre `zip` y `quick-xml`, como el de XLSX. Se reconoce
+  por dentro, se llame como se llame. Lo cortado o dañado se ve como bytes y dice por qué.
+- **Solo lectura**, y lo dice: «Word · 12,3 kB · Solo lectura». No hay «Guardar».
+- **Qué se ve**:
+  - Títulos (estilo «Title» o «heading N», en cualquier idioma, o nivel de esquema) y párrafos,
+    con negrita, cursiva, mayúsculas y alineación.
+  - Listas con viñetas y números: varios niveles, reinicios y estilos de numeración. También los
+    títulos numerados.
+  - Tablas al ancho de la pantalla, con las proporciones de Word y las celdas combinadas. Las
+    filas que Word marca como cabecera tienen fondo.
+  - El texto de los cuadros de texto, detrás de su párrafo; cada imagen, como «[Imagen]».
+  - Con control de cambios, lo insertado sí y lo borrado no; lo oculto, no; de los campos (un
+    índice, un enlace), el resultado.
+- **No se ve**: colores, fuentes y tamaños propios, subrayado, tachado, sangrías y espaciado,
+  encabezados y pies de página, notas al pie, comentarios ni el diseño de la página. De las
+  ecuaciones, solo sus letras; de los símbolos de fuentes de símbolos, «□»; una tabla dentro de
+  otra, como párrafos.
+- **Buscar** (R2): la caja está siempre puesta, como en el texto y las hojas.
+  - La unidad es el párrafo o la fila de tabla. Se ven además **todos los títulos** de su sección
+    y, en una tabla, la cabecera (las filas marcadas en Word; si no hay, la primera). Si la
+    primera columna tiene celdas combinadas, el bloque entero, como en Excel.
+  - No se buscan las viñetas ni los números de las listas. Una raya separa lo que no va seguido,
+    salvo entre filas de una misma tabla.
+  - Cada búsqueda empieza por su primer resultado; borrar o Atrás vuelven al documento donde
+    estaba.
+- **Vista**: una lista que solo coloca lo que se ve. La letra es la del sistema; la de las
+  tablas, algo menor.
+- **Límites**: un `.doc` antiguo se ve como bytes sin decir que es un Word antiguo (decirlo
+  cambia lo que espera un test que ya existe: pendiente de permiso). Una tabla de muchas
+  columnas las estrecha; no se desplaza a lo ancho ni se amplía con dos dedos.
+
 ## Integración con Android
 
 - "Abrir con", el selector de archivos y (cuando llegue) compartir se hacen **desde Rust con
@@ -599,5 +635,6 @@ Falta:
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el
-      orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/18` y `19`):
-      CSV (hecho: verlo y editarlo), PDF (hecho: verlo y buscar), DOCX y Markdown.
+      orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/19`):
+      CSV (hecho: verlo y editarlo), PDF (hecho: verlo y buscar), DOCX (hecho: verlo y buscar) y
+      Markdown.

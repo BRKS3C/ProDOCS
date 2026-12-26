@@ -5,17 +5,19 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan y en los PDF se ve y se busca; lo
-  siguiente es ver DOCX.
-- **Último hito**: **publicada la 0.7.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se busca en los PDF. Cada cambio de la
-  app que llegue a `main` se publica como versión nueva.
+- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
+  busca en ellos; lo siguiente es Markdown.
+- **Último hito**: **publicada la 0.8.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se ven los documentos de Word. Cada
+  cambio de la app que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.7.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.8.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app.
 - **Por probar por ti**:
+  - **Ver un Word** en tu móvil, sobre todo uno tuyo de verdad (el móvil no estaba conectado:
+    probado en el emulador con documentos inventados).
   - **Buscar en un PDF** en tu móvil (la lupa, arriba): el móvil no estaba conectado, probado en
     el emulador. Sobre todo con uno tuyo de verdad: qué es un párrafo o una fila se deduce de
     dónde está cada letra, y los inventados son más ordenados que los reales.
@@ -33,6 +35,10 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
   emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
   móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
+- **Pendiente de tu permiso**: un `.doc` antiguo se ve como bytes sin decir que es un Word
+  antiguo. Decirlo cambia lo que espera el test `los_de_office_antiguo_solo_avisan_si_son_de_excel_o_van_cifrados`
+  (y `a_zip_or_an_old_file_that_is_not_a_workbook_...`), que piden que no avise. Si quieres el
+  aviso, hay que cambiarlos.
 - **Pendiente de tu permiso**: en un PDF la búsqueda se abre con una **lupa** y no está siempre
   puesta como en las demás vistas, porque un test que ya había exige que al abrir un PDF no haya
   caja. Con la lupa las páginas tienen más sitio y el test sigue valiendo; si la prefieres
@@ -56,7 +62,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/18-docx-ver.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/19-markdown-ver.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -89,6 +95,26 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 18: ver DOCX
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.8.0**.
+
+- **Ver Word** (`feat/docx-ver`): se reconoce por dentro y se ven títulos, párrafos con negrita,
+  cursiva y alineación, listas con viñetas y números, y tablas con celdas combinadas; solo
+  lectura. Al buscar quedan los párrafos y filas que coinciden, con los títulos de su sección y,
+  en una tabla, la cabecera y su bloque combinado. Lo que no se ve (colores, encabezados,
+  notas, imágenes…) y lo elegido sin preguntarte, en `PLANS.md`, «Ver Word (DOCX)».
+- **Visto en el emulador y arreglado antes de fusionar**: salían las barras de desplazamiento
+  del estilo (una de lado), las líneas de las tablas se doblaban y la raya de «aquí falta algo»
+  partía la tabla.
+- **Medido** (emulador, x86_64): un documento de 5.100 piezas se lee en 45 ms y se prepara en
+  60 ms, con 57 MB de memoria; la letra más lenta al buscar, 7 ms.
+- **Tests**: 625 en verde; `view-docx.ps1` (nuevo), 6 de 6. Informe
+  `tests/reports/2026-12-26-feat-docx-ver.md`. Ningún test que existiera cambia lo que espera
+  (cuatro ayudas tienen un caso más para compilar). Dos tests nuevos se corrigieron mientras se
+  escribían; el informe dice cuáles y por qué.
+- **Siguiente**: `prompts/19-markdown-ver.md`.
 
 ### 2026-12-26 — Prompt 17b: buscar en los PDF
 

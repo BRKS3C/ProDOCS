@@ -50,6 +50,15 @@ Los de `documents/pdf/` los genera `cargo run -p prodocs-tests --example pdf_fix
 | `documents/pdf/busqueda.pdf` | Del proyecto | Del proyecto | Para buscar: títulos, párrafos y una tabla; palabras partidas y dos columnas; una página girada y un escaneo con su texto oculto |
 | `documents/pdf/sin-texto.pdf` | Del proyecto | Del proyecto | Dos páginas sin ninguna letra: un escaneo y un rectángulo |
 
+Los de `documents/docx/` los genera `cargo run -p prodocs-tests --example docx_fixtures`
+(`examples/docx_fixtures.rs`), con textos y nombres inventados. Sirven a `integration/` y a los
+tests de la interfaz.
+
+| Archivo | Origen | Licencia | Qué caso cubre |
+| --- | --- | --- | --- |
+| `documents/docx/informe-sintetico.docx` | Del proyecto | Del proyecto | Título y títulos de sección por el nombre del estilo, negrita y cursiva, una tabla con cabecera, una lista con viñetas y otra numerada, y párrafos para desplazarse |
+| `documents/docx/danado.docx` | Del proyecto | Del proyecto | El mismo, con `word/document.xml` cortado a la mitad |
+
 Los de `data/csv/` son datos inventados, escritos byte a byte con un script. Sirven a
 `integration/`.
 

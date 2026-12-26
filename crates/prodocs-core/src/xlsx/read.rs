@@ -103,7 +103,7 @@ struct Context {
 }
 
 /// El ZIP del libro.
-pub(super) struct Package<'a> {
+pub(crate) struct Package<'a> {
     archive: ZipArchive<Cursor<&'a [u8]>>,
 }
 
@@ -146,7 +146,7 @@ impl<'a> Package<'a> {
     }
 
     /// El texto de una parte que tiene que estar, con su número de entrada y su codificación.
-    pub fn text(&mut self, part: &str) -> Result<(usize, Encoding, String), Error> {
+    pub(super) fn text(&mut self, part: &str) -> Result<(usize, Encoding, String), Error> {
         let damaged = || Error::Damaged(part.to_owned());
         let (index, bytes) = self.bytes(part)?.ok_or_else(damaged)?;
         let (encoding, text) = decode(bytes).ok_or_else(damaged)?;
@@ -154,7 +154,7 @@ impl<'a> Package<'a> {
     }
 
     /// El texto de una parte, o `None` si no está.
-    fn part(&mut self, part: &str) -> Result<Option<String>, Error> {
+    pub fn part(&mut self, part: &str) -> Result<Option<String>, Error> {
         match self.bytes(part)? {
             Some((_, bytes)) => decode(bytes)
                 .map(|(_, text)| Some(text))
@@ -169,7 +169,7 @@ impl<'a> Package<'a> {
     }
 
     /// Una parte que solo cambia el aspecto: si falta o está dañada, el libro se abre sin ella.
-    fn optional<T>(
+    pub fn optional<T>(
         &mut self,
         links: &[Relation],
         kind: &str,
@@ -287,14 +287,14 @@ fn decode(mut bytes: Vec<u8>) -> Option<(Encoding, String)> {
 }
 
 /// Un enlace de una parte del paquete a otra.
-struct Relation {
-    id: String,
-    kind: String,
-    target: String,
+pub(crate) struct Relation {
+    pub id: String,
+    pub kind: String,
+    pub target: String,
 }
 
 /// Dónde están los enlaces que salen de `part`.
-fn relations_part(part: &str) -> String {
+pub(crate) fn relations_part(part: &str) -> String {
     match part.rsplit_once('/') {
         Some((folder, file)) => format!("{folder}/_rels/{file}.rels"),
         None => format!("_rels/{part}.rels"),
@@ -320,7 +320,7 @@ fn resolve(from: &str, target: &str) -> String {
     path.join("/")
 }
 
-fn relations(xml: &str, part: &str, from: &str) -> Result<Vec<Relation>, Error> {
+pub(crate) fn relations(xml: &str, part: &str, from: &str) -> Result<Vec<Relation>, Error> {
     let mut xml = Xml::new(xml, part);
     xml.root()?;
     let mut relations = Vec::new();

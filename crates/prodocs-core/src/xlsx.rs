@@ -10,12 +10,12 @@ mod edit;
 mod format;
 mod formula;
 mod input;
-mod read;
+pub(crate) mod read;
 mod styles;
 #[cfg(test)]
 pub(crate) mod testing;
 mod write;
-mod xml;
+pub(crate) mod xml;
 
 use std::borrow::Cow;
 use std::fmt;

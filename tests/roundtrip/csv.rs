@@ -34,6 +34,7 @@ fn read(name: &str, bytes: &[u8]) -> Book {
         }
         Content::Rows(view) => panic!("{name} se ve como texto: {:?}", view.notice()),
         Content::Pdf(_) => panic!("{name} se ve como PDF"),
+        Content::Rich(_) => panic!("{name} se ve como documento"),
     }
 }
 

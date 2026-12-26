@@ -10,6 +10,7 @@ use prodocs_core::recent::{Recent, Source};
 #[cfg(target_os = "android")]
 mod android;
 mod book;
+mod doc;
 mod grid;
 pub mod opened;
 pub mod pdf;
@@ -35,6 +36,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
     viewer::connect(&ui);
     book::connect(&ui);
     pdf::connect(&ui);
+    doc::connect(&ui);
     Ok(ui)
 }
 
@@ -432,6 +434,13 @@ fn read_in_background(
                     log::info!(
                         "PDF preparado: {} páginas en {} ms",
                         file.page_count(),
+                        started.elapsed().as_millis()
+                    );
+                }
+                Content::Rich(file) => {
+                    log::info!(
+                        "documento preparado: {} piezas en {} ms",
+                        file.doc().len(),
                         started.elapsed().as_millis()
                     );
                 }

@@ -3,6 +3,7 @@
 //! (`icon`).
 
 mod csv;
+mod docx;
 mod formats;
 mod icon;
 mod notices;

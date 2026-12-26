@@ -23,13 +23,15 @@ Plantilla para cada receta nueva:
   estructura ("¿dónde se define X?", "¿quién llama a Y?", "¿cómo fluye Z?").
 - **Cómo**:
   - Primera vez: `/graphify .` genera `graphify-out/` con `graph.json`, un informe y un HTML.
-  - Consultas: `/graphify query "<pregunta>"`, `/graphify path "A" "B"` y
-    `/graphify explain "X"`.
-  - Tras cambios grandes: `/graphify . --update`, que solo reprocesa lo modificado.
+  - Consultas, en la terminal (no cargan la skill, que es larga):
+    `graphify query "<pregunta>" --budget 1500`, `graphify path "A" "B"` y
+    `graphify explain "X"`.
+  - Tras cambiar código: `graphify update . --no-label` (solo código, sin modelo). Los documentos
+    solo se releen con `/graphify . --update`, que sí gasta.
 - **Ojo**: si existe `graphify-out/graph.json`, se consulta el grafo **antes** de leer
   archivos a mano. Para una búsqueda puntual en poco código, `grep` sale más barato.
   `graphify-out/` está en `.gitignore` porque se puede regenerar.
-- **Comprobado**: ⚠️ pendiente; todavía no hay código que indexar.
+- **Comprobado**: ⚠️ pendiente; el grafo aún no se ha construido.
 
 ### Comandos de shell a segundo plano sin pulsar Ctrl+B
 - **Cuándo**: siempre (preferencia del usuario).
@@ -259,7 +261,8 @@ Plantilla para cada receta nueva:
   - En `ProDOCS_API37` (1080 × 2400): `view-xlsx.ps1` `-Tab 378,2230 -Search 500,357`;
     `edit-xlsx.ps1` `-CellOne 840,756 -CellTwo 840,903 -Done 940,205 -Save 910,205
     -Total 640,903`; `view-files.ps1` `-Search 500,330`; `view-csv.ps1`
-    `-Search 500,357 -Cell 250,683`.
+    `-Search 500,357 -Cell 250,683`; `edit-csv.ps1` `-CellHours 692,683 -CellShift 535,756
+    -CellNote 900,830 -CellShort 692,903 -CellStock 398,756 -Done 940,205 -Save 910,205`.
   - Pasan uno detrás de otro, nunca a la vez: todos usan la pantalla y la misma carpeta del
     móvil, y la borran al acabar.
 - **Comprobado**: 2026-12-25 (los cinco guiones).

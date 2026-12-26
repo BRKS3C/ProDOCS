@@ -6,5 +6,6 @@ mod csv;
 mod formats;
 mod icon;
 mod notices;
+mod pdf;
 mod version;
 mod xlsx;

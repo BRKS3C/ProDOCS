@@ -499,6 +499,33 @@ Hecho el 2026-12-26 (`prodocs-core`: `docx.rs`, `docx/` y `rich.rs`; en la app, 
   cambia lo que espera un test que ya existe: pendiente de permiso). Una tabla de muchas
   columnas las estrecha; no se desplaza a lo ancho ni se amplía con dos dedos.
 
+## Ver Markdown
+
+Hecho el 2026-12-26 (`prodocs-core`: `markdown.rs` y `rich.rs`; en la app, `doc.rs` y
+`doc.slint`). Lo decidido al implementarlo (se puede cambiar):
+
+- **Con qué se lee**: `pulldown-cmark` (CommonMark con tablas, tachado, tareas, notas al pie,
+  avisos de GitHub y cabecera de metadatos). La app ya lo llevaba dentro.
+- **Qué es un Markdown**: un texto cuyo nombre acaba en `.md`, `.markdown`, `.mdown`, `.mkd` o
+  `.mkdn`, o que llega como `text/markdown`. Lo que no es texto se ve como bytes.
+- **Se abre con formato.** El botón de arriba pasa al texto, que se edita y se guarda como
+  cualquier otro; Atrás vuelve al formato (la flecha de arriba cierra el archivo). El formato se
+  vuelve a leer si el texto ha cambiado. Uno que no dice nada se abre como texto.
+- **Qué se ve**: títulos, párrafos, negrita, cursiva, tachado y código; listas (también de
+  tareas), citas, rayas, tablas y bloques de código línea a línea.
+- **Enlaces**: se ven como enlaces y no se abren. La dirección se ve en el texto.
+- **Imágenes**: «[Imagen: descripción]».
+- **HTML dentro del Markdown**: los comentarios no se ven; de las etiquetas conocidas queda su
+  efecto (saltos, negrita, imágenes, títulos) y lo que no se reconoce se ve tal cual.
+- **Buscar** (R2): como en Word, se ven el párrafo o la fila de tabla con los títulos de su
+  sección y la cabecera de la tabla. En un bloque de código, la línea con **2** antes y después.
+  Se busca lo que se ve. Al cambiar de vista, la búsqueda sigue.
+- **Archivos enormes**: se colocan solo las piezas que se ven; un párrafo de más de 4.000 letras
+  se parte; una tabla de más de 32 columnas se ve línea a línea; uno de más de 8 MB se ve como
+  texto, y lo dice.
+- **Falta** (no pedido): abrir enlaces, ver las imágenes, colorear el código, saltar de un
+  índice a su sección, seleccionar y copiar.
+
 ## Integración con Android
 
 - "Abrir con", el selector de archivos y (cuando llegue) compartir se hacen **desde Rust con

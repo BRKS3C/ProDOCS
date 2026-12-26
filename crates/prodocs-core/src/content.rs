@@ -1,12 +1,13 @@
 //! Qué se enseña de un archivo, mirando lo que lleva dentro: un libro de Excel como hoja de
 //! cálculo, un documento de Word con su formato, un PDF por sus páginas y lo demás, como texto o
-//! en hexadecimal. Solo un CSV o un TSV
-//! necesita además que el nombre o el tipo lo sugieran: por dentro es un texto como otro.
+//! en hexadecimal. Solo un CSV, un TSV o un Markdown necesitan además que el nombre o el tipo lo
+//! sugieran: por dentro son un texto como otro.
 
 use crate::book::Book;
 use crate::csv::{self, CsvTable};
 use crate::document::Document;
 use crate::docx;
+use crate::markdown;
 use crate::pdf::{self, PdfFile, Sniff};
 use crate::rich::{RichDoc, RichFile};
 use crate::view::View;
@@ -58,6 +59,9 @@ pub fn prepare(document: Document, width: usize) -> Content {
         Found::Broken(why) => Some(why),
         Found::Nothing => None,
     };
+    if why.is_none() && markdown::suggested(&document.name, document.mime.as_deref()) {
+        return formatted(document, width);
+    }
     if why.is_none()
         && let Some(hint) = csv::hint(&document.name, document.mime.as_deref())
     {
@@ -77,6 +81,22 @@ fn rows(document: Document, width: usize, why: Option<String>) -> Content {
     if let Some(why) = why {
         view.set_notice(why);
     }
+    Content::Rows(view)
+}
+
+/// Un Markdown: con formato si es un texto y no es demasiado grande.
+fn formatted(document: Document, width: usize) -> Content {
+    let size = document.bytes.len();
+    let mut view = View::new(document, width);
+    if !view.is_text() {
+        return Content::Rows(view);
+    }
+    if size > markdown::MAX_BYTES {
+        view.set_notice("Es demasiado grande para verlo con formato: se ve como texto.".to_owned());
+        return Content::Rows(view);
+    }
+    let doc = markdown::read(&view.text().unwrap_or_default());
+    view.set_formatted(doc);
     Content::Rows(view)
 }
 
@@ -294,6 +314,72 @@ mod tests {
         let broken = zip_of(&[("word/document.xml", "<w:document><w:body>")]);
         let why = notice(&broken).expect("un aviso");
         assert!(why.contains("dañado"), "{why}");
+    }
+
+    fn is_markdown(content: &Content) -> bool {
+        matches!(content, Content::Rows(view) if view.formatted().is_some())
+    }
+
+    fn is_plain_text(content: &Content) -> bool {
+        matches!(content, Content::Rows(view) if view.formatted().is_none())
+    }
+
+    #[test]
+    fn un_markdown_lo_dicen_el_nombre_o_el_tipo() {
+        const TEXT: &[u8] = b"# Uno\n\ntexto\n";
+        for name in [
+            "notas.md",
+            "NOTAS.MD",
+            "a.markdown",
+            "a.mdown",
+            "a.mkd",
+            "a.mkdn",
+        ] {
+            assert!(is_markdown(&prepared(name, TEXT)), "{name}");
+        }
+        for mime in [
+            "text/markdown",
+            "text/x-markdown",
+            "Text/Markdown; charset=utf-8",
+        ] {
+            assert!(is_markdown(&delivered("sin nombre", mime, TEXT)), "{mime}");
+        }
+        for name in ["notas.txt", "notas", "notas.mdx.txt", "md"] {
+            assert!(is_plain_text(&prepared(name, TEXT)), "{name}");
+        }
+        // En UTF-16 también es un texto.
+        let wide: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain("# Año\n".encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        let Content::Rows(view) = prepared("a.md", &wide) else {
+            panic!("no es un texto");
+        };
+        assert_eq!(view.formatted().expect("un Markdown").len(), 1);
+    }
+
+    #[test]
+    fn un_binario_con_nombre_de_markdown_se_ve_como_bytes() {
+        assert!(is_plain_text(&prepared(
+            "x.md",
+            b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"
+        )));
+        // Y lo que lleva dentro manda: un libro sigue siendo un libro.
+        assert!(matches!(
+            prepared("x.md", &book_of(&[("Uno", "", "")])),
+            Content::Book(_)
+        ));
+    }
+
+    #[test]
+    fn un_markdown_demasiado_grande_se_ve_como_texto_y_lo_dice() {
+        let bytes = b"# a\n\n".repeat(crate::markdown::MAX_BYTES / 5 + 1);
+        let Content::Rows(view) = prepared("enorme.md", &bytes) else {
+            panic!("se prepara con formato");
+        };
+        assert!(view.formatted().is_none());
+        let notice = view.notice().expect("un aviso");
+        assert!(notice.contains("grande"), "{notice}");
     }
 
     #[test]

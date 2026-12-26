@@ -748,6 +748,22 @@ Plantilla para cada receta nueva:
     las barras (`match_type_name("ScrollBar")`).
 - **Comprobado**: 2026-12-26 (tests).
 
+### Un Markdown con formato (`pulldown-cmark`)
+- **Cuándo**: `prodocs-core/src/markdown.rs` (lector) y `src/doc.rs` (marcas de `StyledText`).
+- **Cómo**: es un `Content::Rows` cuyo `View` lleva además la vista con formato
+  (`take_formatted`): así se edita y se guarda como cualquier texto, y los `match` sobre `Content`
+  no cambian. `pulldown-cmark` ya venía con Slint: no suma nada al APK ni a los avisos.
+- **Ojo** (Slint 1.19.1):
+  - El código va entre comillas invertidas **sin escapar**; los enlaces, como `[texto](#)`: se ven
+    como enlaces y, sin `link-clicked`, no hacen nada. Entre marcas distintas va U+034F.
+  - Si `from_markdown` no entiende una mezcla, el párrafo sale sin aspecto y sin avisar: lo cubre
+    el test que cruza todos los aspectos.
+  - La letra de Android no tiene «☑ ☐» (salen como cuadros vacíos): las casillas se dibujan. Los
+    tests del PC no lo ven, solo las capturas.
+  - En los tests, `match_inherits` devuelve cada elemento varias veces: para contarlos, quitar los
+    repetidos por su posición.
+- **Comprobado**: 2026-12-26 (tests y emulador).
+
 ## Git y GitHub
 
 ### Flujo de trabajo de una función nueva (regla de oro)

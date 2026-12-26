@@ -59,6 +59,13 @@ tests de la interfaz.
 | `documents/docx/informe-sintetico.docx` | Del proyecto | Del proyecto | Título y títulos de sección por el nombre del estilo, negrita y cursiva, una tabla con cabecera, una lista con viñetas y otra numerada, y párrafos para desplazarse |
 | `documents/docx/danado.docx` | Del proyecto | Del proyecto | El mismo, con `word/document.xml` cortado a la mitad |
 
+El de `documents/markdown/` está escrito a mano, con textos y nombres inventados. Sirve a
+`integration/` y a los tests de la interfaz.
+
+| Archivo | Origen | Licencia | Qué prueba |
+| --- | --- | --- | --- |
+| `documents/markdown/notas-sinteticas.md` | Del proyecto | Del proyecto | Títulos, negrita, cursiva, código, un enlace, una tabla, listas (viñetas, números y tareas), una cita, un comentario HTML, una raya, un bloque de código y una imagen |
+
 Los de `data/csv/` son datos inventados, escritos byte a byte con un script. Sirven a
 `integration/`.
 

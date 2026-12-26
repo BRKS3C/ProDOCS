@@ -10,6 +10,7 @@ pub mod edit;
 pub mod grid;
 pub mod hex;
 pub mod home;
+pub mod markdown;
 pub mod pdf;
 pub mod recent;
 pub mod rich;

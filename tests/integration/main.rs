@@ -6,6 +6,7 @@ mod csv;
 mod docx;
 mod formats;
 mod icon;
+mod markdown;
 mod notices;
 mod pdf;
 mod version;

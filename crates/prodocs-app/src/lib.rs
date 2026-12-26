@@ -448,11 +448,19 @@ fn read_in_background(
                     if writable {
                         view.allow_saving();
                     }
-                    log::info!(
-                        "vista preparada: {} filas en {} ms",
-                        view.rows(),
-                        started.elapsed().as_millis()
-                    );
+                    match view.formatted() {
+                        Some(doc) => log::info!(
+                            "Markdown preparado: {} piezas y {} filas en {} ms",
+                            doc.len(),
+                            view.rows(),
+                            started.elapsed().as_millis()
+                        ),
+                        None => log::info!(
+                            "vista preparada: {} filas en {} ms",
+                            view.rows(),
+                            started.elapsed().as_millis()
+                        ),
+                    }
                 }
                 Content::Book(book) => {
                     if writable {

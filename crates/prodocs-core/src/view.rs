@@ -7,7 +7,8 @@ use crate::detect::{Encoding, Kind, detect};
 use crate::document::{Bytes, Document, size_text};
 use crate::edit::{EditError, Fragment, encode_change};
 use crate::hex;
-use crate::text::{Place, TextLayout};
+use crate::rich::RichDoc;
+use crate::text::{Place, TextLayout, decode};
 
 /// Una fila de la vista: lo que va al margen (número de línea o posición) y su contenido.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -30,6 +31,8 @@ pub struct View {
     on_disk: Bytes,
     /// Por qué no se enseña de otra manera.
     notice: Option<String>,
+    /// El mismo texto con formato, si lo tiene: un Markdown.
+    formatted: Option<RichDoc>,
 }
 
 /// El contenido en un momento dado, para guardarlo mientras se sigue usando.
@@ -85,7 +88,22 @@ impl View {
             saved: 0,
             on_disk,
             notice: None,
+            formatted: None,
         }
+    }
+
+    /// Este texto se ve además así, con formato.
+    pub fn set_formatted(&mut self, doc: RichDoc) {
+        self.formatted = Some(doc);
+    }
+
+    pub fn formatted(&self) -> Option<&RichDoc> {
+        self.formatted.as_ref()
+    }
+
+    /// Entrega la vista con formato: desde ahora la tiene quien la enseña.
+    pub fn take_formatted(&mut self) -> Option<RichDoc> {
+        self.formatted.take()
     }
 
     /// Se puede escribir en el archivo: si es texto, se puede editar.
@@ -220,6 +238,11 @@ impl View {
                 format!("Texto · {}{mark}", encoding.name())
             }
         };
+        self.summary(&kind)
+    }
+
+    /// Lo mismo para quien lo enseña de otra manera y lo llama `kind`: «Markdown».
+    pub fn summary(&self, kind: &str) -> String {
         let size = size_text(self.document.bytes.len() as u64);
         let state = if !self.is_editable() {
             "Solo lectura"
@@ -231,6 +254,34 @@ impl View {
             "Editable"
         };
         format!("{kind} · {size} · {state}")
+    }
+
+    pub fn is_text(&self) -> bool {
+        matches!(self.kind, Kind::Text { .. })
+    }
+
+    /// Todo el texto, sin la marca de orden. `None` si es un binario.
+    pub fn text(&self) -> Option<String> {
+        let Kind::Text { encoding, .. } = self.kind else {
+            return None;
+        };
+        let bytes = &self.document.bytes[self.kind.bom_length()..];
+        if encoding == Encoding::Utf8 {
+            return Some(String::from_utf8_lossy(bytes).into_owned());
+        }
+        let mut text = String::with_capacity(bytes.len());
+        let mut at = 0;
+        while at < bytes.len() {
+            let (letter, length) = decode(bytes, at, encoding);
+            text.push(letter);
+            at += length;
+        }
+        Some(text)
+    }
+
+    /// Cuántos cambios lleva: cambia con cada uno.
+    pub fn changes(&self) -> u64 {
+        self.changes
     }
 
     /// Cuántos caracteres necesita el margen.

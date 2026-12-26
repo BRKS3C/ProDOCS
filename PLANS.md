@@ -441,7 +441,8 @@ Hecho el 2026-12-26 (`prodocs-core`, `pdf.rs` y `pdf/layout.rs`; en la app, `pdf
   variantes estropeadas al azar no encontraron ninguno). Compilar para tamaño (`opt-level = "s"`)
   ahorraba 1 MB dibujando un 10-20 % más despacio: descartado.
 - **Tiempo por página** a 1116 píxeles de ancho, en el PC: texto, 4-10 ms; un dibujo de 4.000
-  curvas, 27 ms; un escaneo a 300 puntos por pulgada, 13 ms.
+  curvas, 27 ms; un escaneo a 300 puntos por pulgada, 13 ms. En el emulador, un PDF de 300 páginas se
+  prepara en menos de 10 ms y la memoria no pasa de 90 MB, ampliado incluido.
 
 ## Integración con Android
 

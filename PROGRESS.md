@@ -7,12 +7,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan y los PDF se ven; lo siguiente es buscar
   en los PDF.
-- **Último hito**: **publicada la 0.5.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se editan las celdas de los CSV y TSV.
-  Cada cambio de la app que llegue a `main` se publica como versión nueva.
+- **Último hito**: **publicada la 0.6.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se ven los PDF. Cada cambio de la app
+  que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.5.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.6.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app.
 - **Por probar por ti**:
@@ -85,7 +85,8 @@ Actualizado el 2026-12-25:
 
 ### 2026-12-26 — Prompt 17: ver PDF
 
-Sin el móvil conectado: probado en el emulador.
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.6.0** (`ProDOCS.apk` de
+`arm64-v8a`, SHA-256 `4ad06d97…`).
 
 - **Ver PDF** (`feat/pdf-ver`): página a página, con dos dedos hasta cinco veces, «Página 3 de 20»
   y «Solo lectura». Con contraseña o dañado se ve como bytes y dice por qué. Lo dibuja `hayro`

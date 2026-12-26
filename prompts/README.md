@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`23-actualizar-solo-con-boton.md`](23-actualizar-solo-con-boton.md).
+**Siguiente**: [`24-ver-zip.md`](24-ver-zip.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,5 +16,4 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
-| 23 | [Actualizar solo al tocar el botón](23-actualizar-solo-con-boton.md) | pendiente |
 | 24 | [Ver lo que hay dentro de un ZIP](24-ver-zip.md) | pendiente |

@@ -86,7 +86,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/25-buscar-movil-logica.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/26-buscar-movil-android.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -120,6 +120,21 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 25: buscar en el teléfono, la lógica
+
+- Rama `feat/buscar-movil` subida y **sin fusionar**: todavía no se ve nada en la app (lo hace
+  el prompt 26).
+- `prodocs_core::finder`: lo que se escribe (palabras en cualquier orden y extensiones), el
+  orden, los trozos del nombre que se resaltan y el recorrido de las carpetas por tandas,
+  cancelable. Lo que he decidido por ti (se puede cambiar) está en `PLANS.md`, «Buscar en todo
+  el teléfono», en la rama.
+- **Tests**: 823 pasan, 28 de ellos nuevos; `fmt` y `clippy`, en verde. Informe en la rama,
+  `tests/reports/2026-12-26-feat-buscar-movil.md`.
+- **Medido en el PC**: con 100.000 nombres inventados, la letra más lenta tarda 8 ms;
+  recorrer una carpeta real de 90.657 archivos, 1,1 s, con el mismo recuento que otro método.
+  En el móvil está por medir.
+- **Siguiente**: `prompts/26-buscar-movil-android.md`.
 
 ### 2026-12-26 — Prompt 24: ver lo que hay dentro de un ZIP
 

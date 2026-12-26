@@ -6,20 +6,23 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos, y los Markdown se ven con formato y se editan. La app se actualiza con un botón
-  que brilla y una barra de progreso, y cuenta las novedades.
-- **Último hito**: **publicada la 0.11.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): botón animado y barra de progreso. Cada
-  cambio de la app que llegue a `main` se publica como versión nueva.
+  busca en ellos, los Markdown se ven con formato y se editan, y las imágenes se ven. La app se
+  actualiza con un botón que brilla y una barra de progreso, y cuenta las novedades.
+- **Último hito**: **publicada la 0.12.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): ver imágenes. Cada cambio de la app que
+  llegue a `main` se publica como versión nueva.
 - **No se ha podido cumplir**: que la app **se vuelva a abrir sola** tras actualizarse. Android 16
   (el de tu móvil) no deja; solo lo hace Android 17. Ver «Pendiente de tu permiso».
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.11.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.12.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app. Al abrirla ya actualizada saldrán las novedades. **La barra de progreso la
-  verás en la actualización siguiente**: la que te lleve a la 0.11.0 la hace la versión que tienes.
+  verás en la actualización siguiente**: la que te lleve a la 0.12.0 la hace la versión que tienes.
 - **Por probar por ti**:
+  - **Ver una foto tuya** en tu móvil, desde la galería con «Abrir con» y desde «Abrir archivo»:
+    que salga derecha, se amplíe con los dedos y vaya fluida (el móvil no estaba conectado:
+    probado en el emulador con imágenes inventadas). Las fotos HEIC todavía no se ven.
   - **Ver un Markdown** (`.md`) en tu móvil: el formato, el botón `< >` de arriba para pasar al
     texto y buscar (el móvil no estaba conectado: probado en el emulador con archivos inventados).
   - **Ver un Word** en tu móvil, sobre todo uno tuyo de verdad (el móvil no estaba conectado:
@@ -110,6 +113,20 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 21: ver imágenes
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.12.0** (`ProDOCS.apk` de
+`arm64-v8a`, 21,9 MB, SHA-256 `13bea5d0…`).
+
+- **Se ven** PNG, JPEG, GIF, WebP y BMP, reconocidos por dentro: enteras al abrirlas, con dos
+  dedos se amplían y las fotos salen derechas. Solo lectura. La rota y la demasiado grande se
+  quedan en bytes y dicen por qué. Lo decidido, en `PLANS.md`, «Ver imágenes».
+- **Medido**: una foto de 50 megapíxeles se abre en 785 ms y la app queda en unos 115 MB; el APK
+  engorda 0,53 MB, sin ninguna crate nueva.
+- **Tests**: 728 en verde. Informe `tests/reports/2026-12-26-feat-imagen-ver.md`. No se ha cambiado
+  lo que espera ningún test que ya existiera.
+- **Siguiente**: `prompts/22-ver-excel-antiguo.md`.
 
 ### 2026-12-26 — Prompt 20b: actualizar con animaciones, barra y reapertura
 

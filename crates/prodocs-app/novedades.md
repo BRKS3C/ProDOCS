@@ -4,6 +4,11 @@
 actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
 quien usa la app, sin decir con qué está hecha. -->
 
+## 0.13.0
+
+- Los Excel antiguos (`.xls`) se ven como hojas de cálculo, con sus colores, celdas combinadas y
+  pestañas, y se busca en ellos igual que en los nuevos. Solo se ven, no se cambian.
+
 ## 0.12.0
 
 - Las imágenes (PNG, JPEG, GIF, WebP y BMP) se ven como imágenes: enteras al abrirlas, con dos

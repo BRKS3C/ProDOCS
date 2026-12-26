@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/docx-ver`
-- **Commit**: PENDIENTE
+- **Commit**: `504c950`
 - **Qué cambia**: un DOCX se ve con sus títulos, párrafos, listas y tablas, de solo lectura, y
   se busca en él con enfoque.
 
@@ -10,11 +10,11 @@
 
 | Comprobación | Resultado | Notas |
 | --- | --- | --- |
-| `cargo fmt --all -- --check` | PENDIENTE | |
-| `cargo clippy --workspace --all-targets -- -D warnings` | PENDIENTE | |
-| `cargo test --workspace` | PENDIENTE | |
-| Tests en Android (`tests/android/`) | PENDIENTE | |
-| Prueba manual en la app | PENDIENTE | |
+| `cargo fmt --all -- --check` | ✅ | |
+| `cargo clippy --workspace --all-targets -- -D warnings` | ✅ | también para `x86_64-linux-android` |
+| `cargo test --workspace` | ✅ | 625 tests, 625 pasan, 0 fallan |
+| Tests en Android (`tests/android/`) | ✅ | `view-docx.ps1`, 6 de 6, en el emulador `ProDOCS_API37` (el móvil no estaba conectado) |
+| Prueba manual en la app | ✅ | capturas revisadas: documento, búsqueda, tema oscuro, uno dañado y uno de 5.100 piezas |
 
 ## Tests nuevos o modificados
 
@@ -27,6 +27,9 @@
   su negrita y su cursiva.
 - `ui_tests/docx.rs`: la pantalla, la búsqueda, volver al mismo sitio y el archivo dañado.
 - `integration/docx.rs`: los fixtures sintéticos de principio a fin.
+- `regresion_al_buscar_una_tabla_no_se_parte_con_una_raya` y
+  `regresion_un_documento_no_saca_barras_de_desplazamiento`: lo visto en el emulador; fallaron
+  antes del arreglo.
 - `android/view-docx.ps1`: en el dispositivo.
 
 **Tests que ya existían**: ninguno cambia lo que espera. Cuatro ayudas suyas hacen `match` sobre
@@ -45,7 +48,12 @@
   sin cuerpo (`<document/>`) y pide verlo como bytes: sin `body` no se trata como documento.
 - Las líneas vacías y los finales de línea cambiaban al pasar por las marcas de `StyledText`:
   arreglado en `doc.rs`.
+- En el emulador: barras de desplazamiento del estilo (una de lado), líneas de tabla dobladas y
+  una raya que partía la tabla al buscar. Arreglado y repetida la prueba.
+- Con un DOCX escrito por otro programa (`python-docx`, fuera del repositorio) se lee lo
+  esperado. Un estilo de lista de segundo nivel («List Bullet 2») se ve con la sangría del
+  primero: las sangrías propias no se leen.
 
 ## Veredicto
 
-PENDIENTE
+✅ Se fusiona con `main`.

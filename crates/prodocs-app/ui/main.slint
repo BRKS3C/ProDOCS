@@ -97,6 +97,8 @@ export component MainWindow inherits Window {
     callback save-copy();
     /// Salir de la app, hacia la que envió el archivo.
     callback leave();
+    /// Se ha cerrado el archivo: se vuelve a estar en el inicio.
+    callback returned-home();
 
     property <string> query;
     property <bool> menu-open;
@@ -115,6 +117,12 @@ export component MainWindow inherits Window {
     property <bool> leaving-app;
     property <bool> editing: ViewerData.editing;
     property <string> dialog: ViewerData.dialog;
+    property <bool> file-open: OpenedData.open;
+    changed file-open => {
+        if (!self.file-open) {
+            root.returned-home();
+        }
+    }
     // Lo que está en la nube puede tardar mucho en llegar: pasado un rato, se explica.
     property <bool> slow;
     property <int> asked: OpenedData.request;
@@ -446,6 +454,12 @@ export component MainWindow inherits Window {
                     Text {
                         text: "Tus archivos no salen de tu dispositivo: sin cuenta, sin anuncios y sin rastreo.";
                         color: Theme.text;
+                        wrap: word-wrap;
+                    }
+
+                    Text {
+                        text: "Solo usa Internet para buscar versiones nuevas de la app y descargarlas.";
+                        color: Theme.muted;
                         wrap: word-wrap;
                     }
 

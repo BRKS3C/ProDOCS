@@ -1,0 +1,476 @@
+//! La app se actualiza sola desde las versiones publicadas: qué versión hay, qué se descarga y
+//! cuándo se puede instalar. Lo que necesita Android (la red y el instalador) está en la app.
+
+use serde_json::{Value, json};
+
+/// El único archivo que se instala de una versión publicada.
+pub const ASSET: &str = "ProDOCS.apk";
+/// De dónde se pregunta cuál es la última.
+pub const LATEST_URL: &str = "https://api.github.com/repos/BRKS3C/ProDOCS/releases/latest";
+/// De dónde se admite descargar.
+const DOWNLOADS: &str = "https://github.com/BRKS3C/ProDOCS/releases/download/";
+/// Ningún APK razonable pasa de aquí.
+const MAX_SIZE: u64 = 200_000_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Version {
+    major: u32,
+    minor: u32,
+    patch: u32,
+}
+
+impl Version {
+    /// `1.2.3` o `v1.2.3`.
+    pub fn parse(text: &str) -> Option<Version> {
+        let mut parts = text.strip_prefix('v').unwrap_or(text).split('.');
+        let mut number = || {
+            let part = parts.next()?;
+            // `parse` admite un «+» delante.
+            part.bytes()
+                .all(|byte| byte.is_ascii_digit())
+                .then(|| part.parse().ok())?
+        };
+        let version = Version {
+            major: number()?,
+            minor: number()?,
+            patch: number()?,
+        };
+        parts.next().is_none().then_some(version)
+    }
+}
+
+impl std::fmt::Display for Version {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}.{}.{}", self.major, self.minor, self.patch)
+    }
+}
+
+/// Una versión publicada con su APK.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Release {
+    pub version: Version,
+    pub url: String,
+    pub size: u64,
+    /// SHA-256 en hexadecimal y en minúsculas.
+    pub sha256: String,
+}
+
+impl Release {
+    /// Lo descargado es lo publicado.
+    pub fn matches(&self, size: u64, sha256: &[u8]) -> bool {
+        let hex: String = sha256.iter().map(|byte| format!("{byte:02x}")).collect();
+        size == self.size && hex == self.sha256
+    }
+}
+
+/// La versión que describe la respuesta de GitHub. `None` si no es una que se pueda instalar.
+pub fn read_release(json: &str) -> Option<Release> {
+    let reply: Value = serde_json::from_str(json).ok()?;
+    let no = |key| reply.get(key).and_then(Value::as_bool) == Some(false);
+    if !no("draft") || !no("prerelease") {
+        return None;
+    }
+    let version = Version::parse(reply.get("tag_name")?.as_str()?)?;
+    let asset = reply
+        .get("assets")?
+        .as_array()?
+        .iter()
+        .find(|asset| asset.get("name").and_then(Value::as_str) == Some(ASSET))?;
+    let url = asset.get("browser_download_url")?.as_str()?;
+    let size = asset.get("size")?.as_u64()?;
+    let sha256 = asset
+        .get("digest")?
+        .as_str()?
+        .strip_prefix("sha256:")?
+        .to_ascii_lowercase();
+    let trusted = url.starts_with(DOWNLOADS)
+        && (1..=MAX_SIZE).contains(&size)
+        && sha256.len() == 64
+        && sha256.bytes().all(|byte| byte.is_ascii_hexdigit());
+    trusted.then(|| Release {
+        version,
+        url: url.to_owned(),
+        size,
+        sha256,
+    })
+}
+
+/// Lo que ya se ha intentado, para no insistir.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct History {
+    /// El usuario rechazó instalar esta versión.
+    pub declined: Option<Version>,
+    /// Ya se le ha pedido confirmar esta.
+    pub asked: Option<Version>,
+    /// Se intentó instalar sin preguntar.
+    pub silent: Option<Version>,
+}
+
+impl History {
+    pub fn to_json(&self) -> String {
+        let text = |version: Option<Version>| version.map(|version| version.to_string());
+        json!({
+            "declined": text(self.declined),
+            "asked": text(self.asked),
+            "silent": text(self.silent),
+        })
+        .to_string()
+    }
+
+    pub fn from_json(text: &str) -> History {
+        let saved: Value = serde_json::from_str(text).unwrap_or_default();
+        let version = |key| Version::parse(saved.get(key)?.as_str()?);
+        History {
+            declined: version("declined"),
+            asked: version("asked"),
+            silent: version("silent"),
+        }
+    }
+}
+
+/// Cómo está la app y el teléfono.
+#[derive(Debug, Clone, Copy)]
+pub struct Situation {
+    /// Android deja que la app se actualice sin preguntar.
+    pub silent_allowed: bool,
+    /// La app está a la vista.
+    pub foreground: bool,
+    /// No hay ningún archivo abierto, abriéndose ni eligiéndose, ni nada guardándose: instalar
+    /// cierra la app y no se pierde nada.
+    pub idle: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Step {
+    /// Todavía no.
+    Wait,
+    /// Instalar ya, sin preguntar.
+    InstallSilently,
+    /// Instalar y que Android pida confirmación.
+    AskToInstall,
+    /// Esta versión no se instala.
+    Nothing,
+}
+
+/// Qué hacer con la versión `found` cuando la app es la `current`.
+///
+/// Sin preguntar se instala al salir de la app, para que no se cierre en la cara de quien la usa.
+/// Si hay que confirmar, se pide con la app a la vista, una sola vez por versión.
+pub fn next_step(current: Version, found: Version, history: &History, now: Situation) -> Step {
+    let found_is = |version: Option<Version>| version == Some(found);
+    if found <= current || found_is(history.declined) {
+        return Step::Nothing;
+    }
+    if !now.idle {
+        return Step::Wait;
+    }
+    // Si ya se intentó sin preguntar y aquí sigue la de antes, algo lo impide: se pide.
+    if now.silent_allowed && !found_is(history.silent) {
+        return if now.foreground {
+            Step::Wait
+        } else {
+            Step::InstallSilently
+        };
+    }
+    if now.foreground && !found_is(history.asked) {
+        Step::AskToInstall
+    } else {
+        Step::Wait
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn v(text: &str) -> Version {
+        Version::parse(text).unwrap()
+    }
+
+    #[test]
+    fn versions_are_compared_by_their_numbers_not_as_text() {
+        assert!(v("0.10.0") > v("0.9.9"));
+        assert!(v("1.0.0") > v("0.99.99"));
+        assert!(v("0.2.1") > v("0.2.0"));
+        assert_eq!(v("v0.2.0"), v("0.2.0"));
+        assert_eq!(v("v1.2.3").to_string(), "1.2.3");
+    }
+
+    #[test]
+    fn what_is_not_a_version_is_not_read_as_one() {
+        for text in [
+            "",
+            "v",
+            "1.2",
+            "1.2.3.4",
+            "1.2.x",
+            "1..3",
+            "-1.0.0",
+            "1.0.0-beta",
+            " 1.0.0",
+        ] {
+            assert_eq!(Version::parse(text), None, "«{text}»");
+        }
+    }
+
+    const HASH: &str = "42896cdee89d6d3498329c3d84e1955073f0017a816b7d6ee85119e68e1240d0";
+
+    /// Lo que contesta GitHub, con solo lo que importa y algo de lo que sobra.
+    fn reply(tag: &str, draft: bool, pre: bool, name: &str, url: &str, digest: &str) -> String {
+        format!(
+            r#"{{"tag_name":"{tag}","draft":{draft},"prerelease":{pre},"body":"notas",
+            "assets":[
+              {{"name":"THIRD_PARTY_NOTICES.md","size":10,"digest":"sha256:{HASH}",
+                "browser_download_url":"https://github.com/BRKS3C/ProDOCS/releases/download/{tag}/THIRD_PARTY_NOTICES.md"}},
+              {{"name":"{name}","size":14004958,"digest":"{digest}","browser_download_url":"{url}"}}
+            ]}}"#
+        )
+    }
+
+    const URL: &str = "https://github.com/BRKS3C/ProDOCS/releases/download/v0.3.0/ProDOCS.apk";
+
+    fn good() -> String {
+        reply(
+            "v0.3.0",
+            false,
+            false,
+            ASSET,
+            URL,
+            &format!("sha256:{HASH}"),
+        )
+    }
+
+    #[test]
+    fn the_apk_of_the_latest_release_is_read() {
+        assert_eq!(
+            read_release(&good()),
+            Some(Release {
+                version: v("0.3.0"),
+                url: URL.into(),
+                size: 14_004_958,
+                sha256: HASH.into(),
+            })
+        );
+    }
+
+    #[test]
+    fn a_release_that_cannot_be_trusted_or_installed_is_ignored() {
+        let digest = format!("sha256:{HASH}");
+        for (why, text) in [
+            (
+                "borrador",
+                reply("v0.3.0", true, false, ASSET, URL, &digest),
+            ),
+            ("previa", reply("v0.3.0", false, true, ASSET, URL, &digest)),
+            (
+                "etiqueta",
+                reply("latest", false, false, ASSET, URL, &digest),
+            ),
+            (
+                "sin APK",
+                reply("v0.3.0", false, false, "otro.apk", URL, &digest),
+            ),
+            (
+                "de otro sitio",
+                reply(
+                    "v0.3.0",
+                    false,
+                    false,
+                    ASSET,
+                    "https://example.com/ProDOCS.apk",
+                    &digest,
+                ),
+            ),
+            (
+                "sin cifrar",
+                reply(
+                    "v0.3.0",
+                    false,
+                    false,
+                    ASSET,
+                    &URL.replace("https", "http"),
+                    &digest,
+                ),
+            ),
+            ("sin huella", reply("v0.3.0", false, false, ASSET, URL, "")),
+            (
+                "otra huella",
+                reply("v0.3.0", false, false, ASSET, URL, "md5:abc"),
+            ),
+            (
+                "huella corta",
+                reply("v0.3.0", false, false, ASSET, URL, "sha256:abc"),
+            ),
+            ("error de GitHub", r#"{"message":"Not Found"}"#.to_owned()),
+            ("no es json", "<html>".to_owned()),
+        ] {
+            assert_eq!(read_release(&text), None, "{why}");
+        }
+    }
+
+    #[test]
+    fn an_absurd_size_is_ignored() {
+        for size in ["0", "999999999999", "-5", "\"14\""] {
+            let text = good().replace("14004958", size);
+            assert_eq!(read_release(&text), None, "{size}");
+        }
+    }
+
+    #[test]
+    fn only_the_published_bytes_are_accepted() {
+        let release = read_release(&good()).unwrap();
+        let hash: Vec<u8> = (0..32)
+            .map(|at| u8::from_str_radix(&HASH[2 * at..2 * at + 2], 16).unwrap())
+            .collect();
+        assert!(release.matches(14_004_958, &hash));
+        assert!(!release.matches(14_004_957, &hash), "cortado");
+        let mut other = hash.clone();
+        other[31] ^= 1;
+        assert!(!release.matches(14_004_958, &other), "cambiado");
+        assert!(!release.matches(14_004_958, &[]), "sin huella");
+    }
+
+    const HOME: Situation = Situation {
+        silent_allowed: false,
+        foreground: true,
+        idle: true,
+    };
+
+    fn step(history: &History, now: Situation) -> Step {
+        next_step(v("0.2.0"), v("0.3.0"), history, now)
+    }
+
+    #[test]
+    fn the_same_or_an_older_version_is_never_installed() {
+        for found in ["0.2.0", "0.1.9"] {
+            for silent_allowed in [false, true] {
+                for foreground in [false, true] {
+                    let now = Situation {
+                        silent_allowed,
+                        foreground,
+                        idle: true,
+                    };
+                    assert_eq!(
+                        next_step(v("0.2.0"), v(found), &History::default(), now),
+                        Step::Nothing
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_is_installed_while_something_could_be_lost() {
+        for silent_allowed in [false, true] {
+            for foreground in [false, true] {
+                let now = Situation {
+                    silent_allowed,
+                    foreground,
+                    idle: false,
+                };
+                assert_eq!(step(&History::default(), now), Step::Wait);
+            }
+        }
+    }
+
+    #[test]
+    fn when_android_must_ask_it_asks_with_the_app_in_view() {
+        assert_eq!(step(&History::default(), HOME), Step::AskToInstall);
+        let away = Situation {
+            foreground: false,
+            ..HOME
+        };
+        assert_eq!(step(&History::default(), away), Step::Wait);
+    }
+
+    #[test]
+    fn when_it_needs_not_ask_it_waits_until_the_app_is_left() {
+        let using = Situation {
+            silent_allowed: true,
+            ..HOME
+        };
+        assert_eq!(step(&History::default(), using), Step::Wait);
+        let left = Situation {
+            foreground: false,
+            ..using
+        };
+        assert_eq!(step(&History::default(), left), Step::InstallSilently);
+    }
+
+    #[test]
+    fn a_declined_version_is_not_offered_again_but_the_next_one_is() {
+        let history = History {
+            declined: Some(v("0.3.0")),
+            ..History::default()
+        };
+        for silent_allowed in [false, true] {
+            for foreground in [false, true] {
+                let now = Situation {
+                    silent_allowed,
+                    foreground,
+                    idle: true,
+                };
+                assert_eq!(step(&history, now), Step::Nothing);
+            }
+        }
+        assert_eq!(
+            next_step(v("0.2.0"), v("0.3.1"), &history, HOME),
+            Step::AskToInstall
+        );
+    }
+
+    #[test]
+    fn it_asks_only_once_per_version() {
+        let history = History {
+            asked: Some(v("0.3.0")),
+            ..History::default()
+        };
+        assert_eq!(step(&history, HOME), Step::Wait);
+        // Si después se da el permiso, ya no hace falta preguntar.
+        let left = Situation {
+            silent_allowed: true,
+            foreground: false,
+            idle: true,
+        };
+        assert_eq!(step(&history, left), Step::InstallSilently);
+        assert_eq!(
+            next_step(v("0.2.0"), v("0.4.0"), &history, HOME),
+            Step::AskToInstall
+        );
+    }
+
+    #[test]
+    fn if_installing_without_asking_did_not_work_it_asks() {
+        let history = History {
+            silent: Some(v("0.3.0")),
+            ..History::default()
+        };
+        let using = Situation {
+            silent_allowed: true,
+            ..HOME
+        };
+        assert_eq!(step(&history, using), Step::AskToInstall);
+        let left = Situation {
+            foreground: false,
+            ..using
+        };
+        assert_eq!(
+            step(&history, left),
+            Step::Wait,
+            "no se repite a escondidas"
+        );
+    }
+
+    #[test]
+    fn what_was_tried_is_remembered() {
+        let history = History {
+            declined: Some(v("0.3.0")),
+            asked: Some(v("1.2.3")),
+            silent: None,
+        };
+        assert_eq!(History::from_json(&history.to_json()), history);
+        for text in ["", "no", "[]", "{}", r#"{"declined":"x"}"#] {
+            assert_eq!(History::from_json(text), History::default(), "{text}");
+        }
+    }
+}

@@ -6,17 +6,19 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos, y los Markdown se ven con formato y se editan. La app tiene botón para
-  actualizarse y cuenta las novedades; lo siguiente son las animaciones, la barra de progreso y
-  que se vuelva a abrir sola.
-- **Último hito**: **publicada la 0.10.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): botón «Actualizar» y novedades. Cada
+  busca en ellos, y los Markdown se ven con formato y se editan. La app se actualiza con un botón
+  que brilla y una barra de progreso, y cuenta las novedades.
+- **Último hito**: **publicada la 0.11.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): botón animado y barra de progreso. Cada
   cambio de la app que llegue a `main` se publica como versión nueva.
+- **No se ha podido cumplir**: que la app **se vuelva a abrir sola** tras actualizarse. Android 16
+  (el de tu móvil) no deja; solo lo hace Android 17. Ver «Pendiente de tu permiso».
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.10.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.11.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
-  al salir de la app. Al abrir la 0.10.0 saldrán sus novedades.
+  al salir de la app. Al abrirla ya actualizada saldrán las novedades. **La barra de progreso la
+  verás en la actualización siguiente**: la que te lleve a la 0.11.0 la hace la versión que tienes.
 - **Por probar por ti**:
   - **Ver un Markdown** (`.md`) en tu móvil: el formato, el botón `< >` de arriba para pasar al
     texto y buscar (el móvil no estaba conectado: probado en el emulador con archivos inventados).
@@ -27,9 +29,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
     dónde está cada letra, y los inventados son más ordenados que los reales.
   - **Ver un PDF** en tu móvil: desplazar, ampliar con los dedos y que la letra salga nítida (el
     móvil no estaba conectado: probado en el emulador). Con esto la app pasa de 14 a 20 MB.
-  - La actualización, el botón «Actualizar» y el mensaje de novedades en tu móvil (comprobado
-    entero en el emulador, no en el móvil). El botón lo verás cuando haya una versión posterior a
-    la 0.10.0.
+  - La actualización, el botón «Actualizar», la barra y el mensaje de novedades en tu móvil
+    (comprobado entero en el emulador, no en el móvil). El botón lo verás cuando haya una versión
+    posterior a la que tengas.
   - **Editar un CSV** y guardarlo (el móvil no estaba conectado: probado en el emulador).
   - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
     Mira si se abre en la propia app de Proton Drive y, si es así, márcalo disponible sin
@@ -41,6 +43,12 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
   emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
   móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
+- **Pendiente de tu permiso**: **volver a abrirse sola en Android 16** (tu móvil). Android
+  bloquea que una app cerrada por su actualización se abra sola. La única forma es pedirte el
+  permiso «Mostrar sobre otras apps», que se activa a mano en Ajustes y sirve para mucho más que
+  esto; no lo he añadido. El código ya pide reabrirse, así que con ese permiso solo faltaría
+  declararlo y pedírtelo (sin probar). Si no te compensa, se queda así: la abres tú y salen las
+  novedades.
 - **Pendiente de tu permiso**: un `.doc` antiguo se ve como bytes sin decir que es un Word
   antiguo. Decirlo cambia lo que espera el test `los_de_office_antiguo_solo_avisan_si_son_de_excel_o_van_cifrados`
   (y `a_zip_or_an_old_file_that_is_not_a_workbook_...`), que piden que no avise. Si quieres el
@@ -68,8 +76,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/20b-actualizar-animaciones-y-reinicio.md` (pedido el
-  2026-12-26). El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/21-ver-imagenes.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -88,6 +95,7 @@ Actualizado el 2026-12-25:
 | platform-tools 37.0.3 (`adb` 1.0.41), emulador 37.3.10, plataforma `android-37.2`, build-tools 37.0.0 | ✅ | `ANDROID_HOME` |
 | NDK r30 (30.0.16248370) | ✅ | `ANDROID_NDK_HOME` |
 | Imagen `android-37.0;google_apis;x86_64` y AVD `ProDOCS_API37` (Pixel 8, 4 GB de RAM, teclado del PC) | ✅ arranca (2026-12-25) | `%USERPROFILE%\.android\avd` |
+| Imagen `android-36;google_apis;x86_64` y AVD `ProDOCS_API36` (Android 16, como el móvil) | ✅ arranca (2026-12-26) | `%USERPROFILE%\.android\avd` |
 | Plataforma del hipervisor de Windows (WHPX) | ✅ instalada y usable | — |
 | Clave de depuración de Android (la crea `tools\build-apk.ps1`) | ✅ | `%USERPROFILE%\.android\debug.keystore` |
 | Clave de firma de las versiones publicadas (creada el 2026-12-26) | ✅ falta una copia fuera del PC | `%USERPROFILE%\.prodocs\` |
@@ -102,6 +110,25 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 20b: actualizar con animaciones, barra y reapertura
+
+Sin el móvil conectado: probado en emuladores. **Publicada la 0.11.0** (`ProDOCS.apk` de
+`arm64-v8a`, 21,4 MB, SHA-256 `7b8ec51f…`).
+
+- **Botón animado**: franja de luz y aro al salir, cada 5 s y al tocarlo; entre medias no se
+  redibuja nada.
+- **Barra de progreso** en el aviso: porcentaje de la descarga y de la entrega al instalador, y
+  sin porcentaje mientras instala Android.
+- **Reapertura: no conseguida en Android 16.** Se creó el emulador `ProDOCS_API36` porque el de
+  Android 17 relanza él mismo la app actualizada y lo ocultaba (de ahí el «vuelve a abrirse» del
+  informe de `feat-actualizarse-sola`). El aviso ya no la promete.
+- **Probado con lo publicado**: una 0.10.9 se actualiza a la 0.11.0. En Android 16 las novedades
+  salen una sola vez al abrirla; en Android 17 se abre sola con ellas.
+- **Tests**: 709 en verde. Informe `tests/reports/2026-12-26-feat-actualizar-vistoso.md`. No se ha
+  cambiado ningún test que ya existiera.
+- **Instalado en el PC**: la imagen de Android 16 del emulador (`ProDOCS_API36`).
+- **Siguiente**: `prompts/21-ver-imagenes.md`.
 
 ### 2026-12-26 — Prompt 20: botón de actualizar y novedades
 

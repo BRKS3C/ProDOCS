@@ -217,7 +217,8 @@ Plantilla para cada receta nueva:
   - `emulator -accel-check` dice "hypervisor driver is not installed" hasta reiniciar tras
     activar WHPX.
 - **Comprobado**: 2026-12-18. Instalados la plataforma 37.2, build-tools 37.0.0, el NDK
-  30.0.16248370, la imagen `android-37.0;google_apis;x86_64` y el AVD `ProDOCS_API37`.
+  30.0.16248370, la imagen `android-37.0;google_apis;x86_64` y el AVD `ProDOCS_API37`. El
+  2026-12-26 se añadieron la imagen `android-36;google_apis;x86_64` y el AVD `ProDOCS_API36`.
 
 ### Emulador y adb
 - **Requisito**: la "Plataforma del hipervisor de Windows" (WHPX) activada. Se comprueba con
@@ -496,17 +497,27 @@ Plantilla para cada receta nueva:
     instala al pulsar Inicio. Con confirmación, sin esa orden.
   - Volver a empezar: `adb shell pm clear app.prodocs` (olvida lo rechazado y lo pedido).
   - Sin red: `adb shell cmd connectivity airplane-mode enable`.
-  - El botón «Actualizar» (`ProDOCS_API37`: `input tap 773 205`) instala aunque el permiso ya esté
-    dado y la app a la vista, donde la actualización sola no hace nada. Las novedades salen al
-    instalar encima (`install -r`) un APK de versión mayor.
-- **Ojo** (visto en Android 17):
+  - El botón «Actualizar» (`ProDOCS_API36` y `37`: `input tap 773 205`) instala aunque el permiso
+    ya esté dado y la app a la vista, donde la actualización sola no hace nada. Las novedades
+    salen al instalar encima (`install -r`) un APK de versión mayor.
+  - **Capturar la barra**: la descarga dura unos 4 s. Todo en una sola orden en el aparato
+    (`am start …; sleep 2; input tap 773 205;` y un bucle de `screencap -p` sin esperas hasta que
+    cambie el `pidof app.prodocs`). El freno de red del emulador no sirve: con wifi no actúa y con
+    datos móviles casi no pasa nada.
+- **Ojo** (visto en Android 16 y 17):
+  - **La reapertura se prueba en Android 16** (`ProDOCS_API36`): Android 17 relanza él mismo
+    cualquier app actualizada a la vista (`PackageUpdateActivity`) y parece que funciona lo que en
+    el móvil no. En el 16 el registro dice «Background activity launch blocked».
+  - `appops set app.prodocs SYSTEM_ALERT_WINDOW allow` no vale para probar: al actualizarse vuelve
+    a `default` porque la app no declara ese permiso.
+  - En Git Bash, las órdenes con rutas `/sdcard/…` necesitan `MSYS_NO_PATHCONV=1`.
   - Al dar el permiso en Ajustes, Android sigue solo con «¿Actualizar?»: un «atrás» de más la
     cancela y la versión queda rechazada.
   - El `PendingIntent` del instalador necesita, desde Android 14,
     `setPendingIntentCreatorBackgroundActivityStartMode`: sin él, sale «BAL blocked».
   - Con un «Abrir con», la actividad anterior se detiene **después** de que la nueva esté a la
     vista: ningún aviso de una que ya no manda puede contar (`prodocs_core::update::Front`).
-- **Comprobado**: 2026-12-26 (emulador API 37).
+- **Comprobado**: 2026-12-26 (emuladores API 36 y 37).
 
 ## Slint en Android
 

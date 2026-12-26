@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/imagen-ver`
-- **Commit**: el de la rama al fusionar
+- **Commit**: `6c49022`
 - **Qué cambia**: PNG, JPEG, GIF, WebP y BMP se ven como imágenes (antes, en hexadecimal), de
   solo lectura.
 

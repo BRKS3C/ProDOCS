@@ -6,20 +6,23 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos, los Markdown se ven con formato y se editan, y las imágenes se ven. La app se
-  actualiza con un botón que brilla y una barra de progreso, y cuenta las novedades.
-- **Último hito**: **publicada la 0.12.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): ver imágenes. Cada cambio de la app que
+  busca en ellos, los Markdown se ven con formato y se editan, las imágenes se ven y los Excel
+  antiguos (`.xls`) se ven y se busca en ellos. La app se actualiza sola (lo vas a cambiar:
+  `prompts/23`), enseña una barra de progreso y cuenta las novedades.
+- **Último hito**: **publicada la 0.13.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): ver Excel antiguos. Cada cambio de la app que
   llegue a `main` se publica como versión nueva.
 - **No se ha podido cumplir**: que la app **se vuelva a abrir sola** tras actualizarse. Android 16
   (el de tu móvil) no deja; solo lo hace Android 17. Ver «Pendiente de tu permiso».
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.12.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.13.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app. Al abrirla ya actualizada saldrán las novedades. **La barra de progreso la
-  verás en la actualización siguiente**: la que te lleve a la 0.12.0 la hace la versión que tienes.
+  verás en la actualización siguiente**: la que te lleve a la 0.13.0 la hace la versión que tienes.
 - **Por probar por ti**:
+  - **Ver un Excel antiguo** (`.xls`) tuyo, si tienes alguno (el móvil no estaba conectado:
+    probado en el emulador, con archivos inventados y con `.xls` reales de Internet).
   - **Ver una foto tuya** en tu móvil, desde la galería con «Abrir con» y desde «Abrir archivo»:
     que salga derecha, se amplíe con los dedos y vaya fluida (el móvil no estaba conectado:
     probado en el emulador con imágenes inventadas). Las fotos HEIC todavía no se ven.
@@ -79,7 +82,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/22-ver-excel-antiguo.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/23-actualizar-solo-con-boton.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -113,6 +116,25 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 22: ver Excel antiguo (`.xls`)
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.13.0** (`ProDOCS.apk` de
+`arm64-v8a`, 22,0 MB, SHA-256 `0ceccb76…`).
+
+- **Se ven como libros** los `.xls` de Excel 97-2003, con colores, combinadas, anchos e
+  inmovilizadas, y se busca en ellos como en un `.xlsx`. Solo lectura, y la app lo dice. Lector
+  propio sobre `cfb` (`calamine` no da los formatos de las celdas). Lo decidido, en `PLANS.md`,
+  «Ver Excel antiguo».
+- **Comprobado** contra lectores independientes: 21 `.xls` reales de Internet y tus cuadrantes
+  convertidos a `.xls` (solo recuentos; copias borradas), sin ninguna diferencia.
+- **Medido**: un libro de 82.576 celdas se lee en 29 ms; el APK engorda 86 kB.
+- **Tests**: 755 en verde. Informe `tests/reports/2026-12-26-feat-xls-ver.md`. No se ha cambiado
+  lo que espera ningún test que ya existiera.
+- **Pedido tuyo** durante la sesión: probar la app también con archivos reales buscados con
+  *dorks* (receta en `SKILLS.md`; Google pide CAPTCHA al navegador, así que se usa Startpage) y
+  que la app no se actualice sola (nuevo `prompts/23`; el del ZIP pasa a ser el 24).
+- **Siguiente**: `prompts/23-actualizar-solo-con-boton.md`.
 
 ### 2026-12-26 — Prompt 21: ver imágenes
 

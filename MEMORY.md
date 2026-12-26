@@ -84,8 +84,10 @@ se borra.
 - Sus documentos reales (cuadrantes de trabajo con nombres de personas) **nunca se suben ni se
   copian**; en los tests se usan fixtures sintéticos. (2026-12-18)
 
-- **La app se actualiza sola** cuando haya una versión nueva, desde las *releases* del
-  repositorio; para instalarla se puede ampliar `MainActivity.java` lo mínimo. (2026-12-26)
+- **La app no debe actualizarse sola**: enseña el botón «Actualizar» y solo al tocarlo se
+  descarga e instala, desde las *releases* del repositorio (cambia lo que pidió antes ese día;
+  pendiente en `prompts/23`). Para instalarla se puede ampliar `MainActivity.java` lo mínimo.
+  (2026-12-26)
 
 ## Datos fijos
 

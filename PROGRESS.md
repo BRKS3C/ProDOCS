@@ -5,13 +5,14 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos, los Markdown se ven con formato y se editan, las imágenes se ven, los Excel
-  antiguos (`.xls`) se ven y se busca en ellos, y los ZIP enseñan lo que llevan. La app **solo se
-  actualiza cuando tocas «Actualizar»**, con su barra de progreso y las novedades.
-- **Último hito**: **publicada la 0.15.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): ver lo que hay dentro de un ZIP. Cada
-  cambio de la app que llegue a `main` se publica como versión nueva.
+- **Fase**: 5 en marcha. La lupa del inicio **busca en todo el móvil** y abre lo encontrado. Los
+  CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se busca en ellos, los Markdown
+  se ven con formato y se editan, las imágenes se ven, los Excel antiguos (`.xls`) se ven y se
+  busca en ellos, y los ZIP enseñan lo que llevan. La app **solo se actualiza cuando tocas
+  «Actualizar»**, con su barra de progreso y las novedades.
+- **Último hito**: **publicada la 0.16.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): buscar en todo el teléfono. Cada cambio
+  de la app que llegue a `main` se publica como versión nueva.
 - **No se ha podido cumplir**: que la app **se vuelva a abrir sola** tras actualizarse. Android 16
   (el de tu móvil) no deja; solo lo hace Android 17. Ver «Pendiente de tu permiso».
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
@@ -20,6 +21,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   una última vez**, hasta la 0.14.0 (la primera vez pide permiso para «instalar apps
   desconocidas»). Desde ahí, solo con el botón.
 - **Por probar por ti**:
+  - **Buscar en todo el móvil**, sobre todo en el tuyo (no estaba conectado: probado en el
+    emulador): toca «Buscar en todo el teléfono», activa el permiso, escribe un trozo de un nombre
+    o `.xlsx`, abre alguno y vuelve con Atrás. Allí falta medir cuánto tarda en recorrerlo.
   - **Ver un ZIP** en tu móvil: la lista, buscar por nombre, abrir algo de dentro y Atrás (el
     móvil no estaba conectado: probado en el emulador con ZIP inventados). Con la 0.15.0 sale el
     botón «Actualizar».
@@ -86,7 +90,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/26-buscar-movil-android.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/27-buscador-moderno.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -120,6 +124,25 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 26: buscar en todo el teléfono, en la app
+
+- **Publicada la 0.16.0**. Bajo la lupa del inicio, «Buscar en todo el teléfono» explica para qué
+  es el permiso y lleva a concederlo. Con él, lo que escribes enseña «Recientes» y debajo «En el
+  teléfono», que se va llenando; se abre por su ruta, se puede editar y guardar, Atrás vuelve a
+  los resultados y queda en «Recientes». Lo que he decidido por ti está en `PLANS.md`, «Buscar en
+  todo el teléfono».
+- **Tests**: 852 pasan (29 nuevos); `fmt` y `clippy`, en verde.
+  `tests/android/view-phone-search.ps1`, 25 de 25 en `ProDOCS_API37`, con archivos inventados y
+  reales. En Android 10, a mano: el aviso, negar dos veces y darlo desde los ajustes, abrir,
+  editar y guardar byte a byte.
+- **Medido en el emulador**: 30.000 archivos se recorren en 1,5 s; la primera letra, 30.003
+  resultados en 2,6 ms; 57 MB. En tu móvil, por medir.
+- **Para el prompt 27**: con el teclado abierto y varios recientes que coinciden, «En el teléfono»
+  queda debajo y hay que desplazar.
+- **Visto y sin tocar**: en las novedades de versiones antiguas la app enseña las comillas
+  invertidas tal cual (`` `.zip` ``).
+- **Siguiente**: `prompts/27-buscador-moderno.md`.
 
 ### 2026-12-26 — Prompt 25: buscar en el teléfono, la lógica
 

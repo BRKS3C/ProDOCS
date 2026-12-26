@@ -6,11 +6,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos, los Markdown se ven con formato y se editan, las imágenes se ven y los Excel
-  antiguos (`.xls`) se ven y se busca en ellos. La app **solo se actualiza cuando tocas
-  «Actualizar»**, con su barra de progreso y las novedades.
-- **Último hito**: **publicada la 0.14.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): la app ya no se actualiza sola. Cada
+  busca en ellos, los Markdown se ven con formato y se editan, las imágenes se ven, los Excel
+  antiguos (`.xls`) se ven y se busca en ellos, y los ZIP enseñan lo que llevan. La app **solo se
+  actualiza cuando tocas «Actualizar»**, con su barra de progreso y las novedades.
+- **Último hito**: **publicada la 0.15.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): ver lo que hay dentro de un ZIP. Cada
   cambio de la app que llegue a `main` se publica como versión nueva.
 - **No se ha podido cumplir**: que la app **se vuelva a abrir sola** tras actualizarse. Android 16
   (el de tu móvil) no deja; solo lo hace Android 17. Ver «Pendiente de tu permiso».
@@ -20,6 +20,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   una última vez**, hasta la 0.14.0 (la primera vez pide permiso para «instalar apps
   desconocidas»). Desde ahí, solo con el botón.
 - **Por probar por ti**:
+  - **Ver un ZIP** en tu móvil: la lista, buscar por nombre, abrir algo de dentro y Atrás (el
+    móvil no estaba conectado: probado en el emulador con ZIP inventados). Con la 0.15.0 sale el
+    botón «Actualizar».
   - **Ver un Excel antiguo** (`.xls`) tuyo, si tienes alguno (el móvil no estaba conectado:
     probado en el emulador, con archivos inventados y con `.xls` reales de Internet).
   - **Ver una foto tuya** en tu móvil, desde la galería con «Abrir con» y desde «Abrir archivo»:
@@ -53,6 +56,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   esto; no lo he añadido. El código ya pide reabrirse, así que con ese permiso solo faltaría
   declararlo y pedírtelo (sin probar). Si no te compensa, se queda así: la abres tú y salen las
   novedades.
+- **Pendiente de tu permiso**: el paso 7 de `tests/android/view-xlsx.ps1` abre un `.zip` y
+  espera verlo como bytes, como antes. Desde la 0.15.0 enseña su lista, así que ese paso falla.
+  Propuesta: que espere «ZIP preparado».
 - **Pendiente de tu permiso**: un `.doc` antiguo se ve como bytes sin decir que es un Word
   antiguo. Decirlo cambia lo que espera el test `los_de_office_antiguo_solo_avisan_si_son_de_excel_o_van_cifrados`
   (y `a_zip_or_an_old_file_that_is_not_a_workbook_...`), que piden que no avise. Si quieres el
@@ -80,7 +86,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/24-ver-zip.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/25-buscar-movil-logica.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -114,6 +120,18 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 24: ver lo que hay dentro de un ZIP
+
+- Rama `feat/zip-ver` fusionada y **publicada la 0.15.0**.
+- Un `.zip` enseña la lista de sus archivos (nombre, carpeta y tamaño), se busca por nombre, cada
+  uno se abre con su vista y Atrás vuelve a la lista. Todo de solo lectura. Con contraseña,
+  dañado o demasiado grande, se dice. Lo decidido está en `PLANS.md`, «Ver lo que hay en un ZIP».
+- **Tests**: 795 pasan. En el emulador, `tests/android/view-zip.ps1`, 17 de 17. Detalle en
+  `tests/reports/2026-12-26-feat-zip-ver.md`.
+- **A petición tuya** se escribieron los prompts 25 a 27: la lupa del inicio buscando en todo el
+  teléfono, con un buscador moderno (`PLANS.md`, «Buscar en todo el teléfono»).
+- **Siguiente**: `prompts/25-buscar-movil-logica.md`.
 
 ### 2026-12-26 — Prompt 23: actualizar solo al tocar el botón
 

@@ -136,7 +136,8 @@ function Search-For([string]$Text, [int]$Seconds = 30) {
     $since = Get-Since
     Send-Input tap $searchX $searchY
     Start-Sleep -Seconds 2
-    Send-Input text $Text
+    # "input text" corta en los espacios: se escriben como %s.
+    Send-Input text ($Text -replace ' ', '%s')
     Wait-Log $since 'filtro:' $Seconds | Out-Null
     Start-Sleep -Seconds 2
     return @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
@@ -153,10 +154,10 @@ try {
     # \`" : PowerShell 5.1 se come las comillas de los argumentos si no van escapadas asi.
     $script:rows = & $adb -s $Serial shell "content query --uri content://media/external/file --projection _id:_data --where \`"_data LIKE '%/prodocs-pruebas/%'\`""
 
-    # 1. El CSV se ve como tabla: 6 filas y 6 columnas.
+    # 1. El CSV se ve como tabla: 6 filas y 5 columnas.
     $lines = Open-With $turnos 'text/comma-separated-values' 'tabla preparada'
     if ($lines) {
-        if ($lines -match 'hoja preparada: 6 filas x 6 columnas') {
+        if ($lines -match 'hoja preparada: 6 filas x 5 columnas') {
             $script:checks++
             Write-Output "Turnos: tabla en $(Get-Match $lines 'tabla preparada en (\d+) ms') ms, tipo $(Get-Match $lines 'tipo ([\w./+-]+)')"
         }
@@ -179,10 +180,13 @@ try {
         else { $failures += "buscar: se esperaban 2 filas ($($lines -join ' | '))" }
         Save-Screen '3-enfoque'
         # El primer Atras cierra el teclado y el segundo, la busqueda.
+        $since = Get-Since
         Send-Input keyevent KEYCODE_BACK
         Start-Sleep -Seconds 1
         Send-Input keyevent KEYCODE_BACK
-        Start-Sleep -Seconds 2
+        $lines = Wait-Log $since 'filtro: 6 filas' 15
+        if ($lines -match 'filtro: 6 filas') { $script:checks++; Write-Output 'Atras: quita la busqueda y vuelve la tabla entera' }
+        else { $failures += "Atras no quita la busqueda ($($lines -join ' | '))" }
         Save-Screen '4-sin-busqueda'
     }
 
@@ -214,7 +218,7 @@ try {
         Save-Screen '8-grande-desplazada'
         $lines = Search-For 'persona 19999' 60
         $times = @($lines -match 'filtro: \d+ filas' | ForEach-Object { if ($_ -match 'en ([\d.]+) ms') { [double]$Matches[1] } })
-        # «persona 19999» y las diez que empiezan por ella (199990 a 199999), mas la cabecera.
+        # "persona 19999" y las diez que empiezan por ella (199990 a 199999), mas la cabecera.
         if ($times.Count -gt 0 -and ($lines -match 'filtro: 12 filas')) {
             $script:checks++
             Write-Output "Filtrar 200.000 x 5: indice en $(Get-Match $lines 'ndice de b\S+squeda en ([\d.]+) ms') ms, la letra mas lenta $(($times | Measure-Object -Maximum).Maximum) ms, memoria $(Get-Memory)"

@@ -14,6 +14,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en el visor de texto y hexadecimal (2026-12-25), en las tablas CSV y TSV, por filas, y en los PDF, por párrafos (2026-12-26) |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
+| R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/25` a `27`) |
 
 Prioridades: P0 imprescindible para la v1, P1 importante, P2 deseable.
 
@@ -607,6 +608,22 @@ Elegido por Claude (se puede cambiar):
 - De «Abrir con», quien envía no suele dejar volver a leer: la app guarda una **copia en su
   carpeta privada** (hasta 64 MB por archivo) y la lista lo dice («copia guardada en la app»).
 - Cada uno se puede **quitar** con su ✕; se borra su copia o se devuelve el permiso.
+
+## Buscar en todo el teléfono
+
+Pedido por el usuario el 2026-12-26 (R5):
+
+- La lupa del inicio busca también en **todo el teléfono** por el nombre de los archivos.
+- Vale escribir el nombre, un trozo o la extensión con su punto (`.xlsx`).
+- El buscador tiene que ser **muy moderno**.
+
+Propuesta de Claude (se puede cambiar):
+
+- Android solo deja ver los documentos de otras apps con el permiso **«Acceso a todos los
+  archivos»**, que se activa en los ajustes. Se pide al tocar un botón que lo explica, nunca al
+  arrancar. Sin él, la app sigue como ahora.
+- Nada sale del móvil y los nombres de los archivos no van al registro.
+- Las carpetas privadas de otras apps (`Android/data`) no se ven: Android no lo permite.
 
 ## Actualizaciones
 

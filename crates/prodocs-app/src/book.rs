@@ -297,7 +297,7 @@ fn edit(ui: &MainWindow, row: usize, x: f32) {
             if table {
                 log::info!("no se puede cambiar: es una tabla de solo lectura");
             }
-            crate::viewer::refuse(&viewer);
+            crate::viewer::refuse(ui);
         }
         Some(Err(why)) => {
             // Los motivos dicen qué clase de celda es, nunca lo que hay en ella.

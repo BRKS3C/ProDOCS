@@ -4,6 +4,12 @@
 actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
 quien usa la app, sin decir con qué está hecha. -->
 
+## 0.15.0
+
+- Un `.zip` enseña la lista de lo que lleva dentro, con su carpeta y su tamaño. Se busca por
+  nombre, se toca uno para verlo y Atrás vuelve a la lista. Solo se ve: ni el ZIP ni lo de dentro
+  se cambian.
+
 ## 0.14.0
 
 - La app ya no se actualiza sola: cuando hay una versión nueva sale el botón «Actualizar», y solo

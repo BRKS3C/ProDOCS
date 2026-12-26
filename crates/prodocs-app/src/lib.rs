@@ -9,6 +9,7 @@ use prodocs_core::recent::{Recent, Source};
 
 #[cfg(target_os = "android")]
 mod android;
+mod archive;
 mod book;
 mod doc;
 mod grid;
@@ -40,6 +41,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
     pdf::connect(&ui);
     picture::connect(&ui);
     doc::connect(&ui);
+    archive::connect(&ui);
     Ok(ui)
 }
 
@@ -108,6 +110,7 @@ fn android_main(app: slint::android::AndroidApp) {
     log::info!("ProDOCS {} iniciada", env!("CARGO_PKG_VERSION"));
     // Solo falla si ya tuviera una ventana, y es la primera.
     let _ = window.set(ui.as_weak());
+    connect_archive(&ui);
     connect_picker(&ui, app.clone());
     if let Some(folder) = folder {
         show_news(&ui, &app, &folder);
@@ -125,6 +128,32 @@ fn android_main(app: slint::android::AndroidApp) {
     if let Err(error) = ui.run() {
         log::error!("la interfaz ha fallado: {error}");
     }
+}
+
+/// Sacar un archivo de un ZIP puede tardar: se hace fuera de la interfaz.
+#[cfg(target_os = "android")]
+fn connect_archive(ui: &MainWindow) {
+    use slint::ComponentHandle;
+
+    let weak = ui.as_weak();
+    ui.global::<ArchiveData>().on_open_entry(move |row| {
+        let Some(ui) = weak.upgrade() else { return };
+        let Some(job) = usize::try_from(row)
+            .ok()
+            .and_then(|row| archive::open_entry(&ui, row))
+        else {
+            return;
+        };
+        let weak = weak.clone();
+        std::thread::spawn(move || {
+            let done = job.run();
+            if let Err(error) =
+                weak.upgrade_in_event_loop(move |ui| archive::entry_ready(&ui, done))
+            {
+                log::warn!("la ventana ya no está: {error}");
+            }
+        });
+    });
 }
 
 /// Lo que ha cambiado, si la app se ha actualizado desde la última vez.
@@ -469,6 +498,13 @@ fn read_in_background(
                     log::info!(
                         "documento preparado: {} piezas en {} ms",
                         file.doc().len(),
+                        started.elapsed().as_millis()
+                    );
+                }
+                Content::Archive(found) => {
+                    log::info!(
+                        "ZIP preparado: {} entradas en {} ms",
+                        found.entries().len(),
                         started.elapsed().as_millis()
                     );
                 }

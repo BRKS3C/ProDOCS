@@ -9,12 +9,14 @@ import { BookCellData, BookColumn, BookData, BookMerge, BookView, FoundSheet } f
 import { PdfData, PdfPage, PdfView } from "pdf.slint";
 import { PictureData, PictureView } from "picture.slint";
 import { DocCell, DocData, DocRow, DocText, DocView } from "doc.slint";
+import { ArchiveData, ArchiveRow, ArchiveView } from "archive.slint";
 
 export { Theme, Grid, Span, ViewerData, ViewerRow, RecentsData, RecentRow }
 export { BookCellData, BookColumn, BookData, BookMerge, FoundSheet }
 export { PdfData, PdfPage }
 export { PictureData }
 export { DocCell, DocData, DocRow, DocText }
+export { ArchiveData, ArchiveRow }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
@@ -44,6 +46,7 @@ export global OpenedData {
         PdfData.close();
         PictureData.close();
         DocData.close();
+        ArchiveData.close();
     }
 }
 
@@ -189,6 +192,8 @@ export component MainWindow inherits Window {
             BookData.search(root.viewer-query);
         } else if (DocData.open) {
             DocData.search(root.viewer-query);
+        } else if (ArchiveData.open) {
+            ArchiveData.search(root.viewer-query);
         } else {
             ViewerData.filter(root.viewer-query);
         }
@@ -205,6 +210,16 @@ export component MainWindow inherits Window {
     changed editing => {
         if (!self.editing) {
             keys.focus(); // cierra el teclado
+        }
+    }
+    // Al entrar en algo de un ZIP, la caja de búsqueda se va: con ella, el teclado. Lo mismo si
+    // sale el aviso de que no se puede.
+    property <bool> listing: ArchiveData.open;
+    property <string> refused: ArchiveData.failure;
+    changed listing => { keys.focus(); }
+    changed refused => {
+        if (self.refused != "") {
+            keys.focus();
         }
     }
     // Un aviso puede salir con el teclado de la búsqueda puesto: se quita para leerlo.
@@ -258,6 +273,8 @@ export component MainWindow inherits Window {
             if (root.back-held == 0) {
                 if (ViewerData.dialog != "") {
                     ViewerData.dialog = "";
+                } else if (ArchiveData.failure != "") {
+                    ArchiveData.failure = "";
                 } else if (!OpenedData.open && UpdateData.title != "") {
                     UpdateData.close();
                 } else if (!OpenedData.open && NewsData.text != "") {
@@ -277,6 +294,9 @@ export component MainWindow inherits Window {
                     root.viewer-query = "";
                 } else if (DocData.as-text) {
                     root.switch-view();
+                } else if (ArchiveData.inside) {
+                    keys.focus(); // cierra el teclado
+                    ArchiveData.back();
                 } else if (OpenedData.open
                         && (OpenedData.picked || ViewerData.unsaved || ViewerData.saving)) {
                     root.close-file(!OpenedData.picked);
@@ -310,7 +330,14 @@ export component MainWindow inherits Window {
                 TopBar {
                     title: OpenedData.viewing ? OpenedData.title : "Archivo";
                     back: true;
-                    back-clicked => { root.close-file(false); }
+                    back-clicked => {
+                        if (ArchiveData.inside) {
+                            keys.focus(); // cierra el teclado
+                            ArchiveData.back();
+                        } else {
+                            root.close-file(false);
+                        }
+                    }
                     end-gap: 12px; // un botón con texto no va pegado al borde
 
                     // En un PDF la caja se abre aquí, para no quitar sitio a las páginas.
@@ -351,7 +378,8 @@ export component MainWindow inherits Window {
 
                 if OpenedData.viewing: Text {
                     height: 24px;
-                    text: BookData.open ? BookData.description
+                    text: ArchiveData.open ? ArchiveData.description
+                        : BookData.open ? BookData.description
                         : PictureData.open ? PictureData.description
                         : DocData.open ? DocData.description
                         : !PdfData.open ? ViewerData.description
@@ -377,9 +405,13 @@ export component MainWindow inherits Window {
                 }
 
                 if OpenedData.viewing && !BookData.open && !PdfData.open && !DocData.open
-                        && !PictureData.open: FileView {
+                        && !PictureData.open && !ArchiveData.open: FileView {
                     vertical-stretch: 1;
                     char-width: root.char-width;
+                }
+
+                if OpenedData.viewing && ArchiveData.open: ArchiveView {
+                    vertical-stretch: 1;
                 }
 
                 if OpenedData.viewing && BookData.open: BookView {
@@ -642,6 +674,20 @@ export component MainWindow inherits Window {
             PrimaryButton {
                 text: "Entendido";
                 clicked => { ViewerData.dialog = ""; }
+            }
+        }
+
+        if ArchiveData.failure != "": Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            title: "No se puede abrir";
+            detail: ArchiveData.failure;
+
+            PrimaryButton {
+                text: "Entendido";
+                clicked => { ArchiveData.failure = ""; }
             }
         }
 

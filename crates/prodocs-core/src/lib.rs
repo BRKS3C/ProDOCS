@@ -1,5 +1,6 @@
 //! La lógica de ProDOCS, sin nada de Android: se prueba en el PC con `cargo test`.
 
+pub mod archive;
 pub mod book;
 pub mod content;
 pub mod csv;

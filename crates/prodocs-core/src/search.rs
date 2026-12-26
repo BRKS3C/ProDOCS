@@ -10,6 +10,7 @@ const SEPARATOR: char = '\0';
 
 /// El texto de una tabla preparado para buscar en él mientras se escribe: todas las celdas
 /// seguidas, ya sin mayúsculas ni acentos, para recorrerlo de una vez en cada letra.
+#[derive(Debug)]
 pub struct SearchIndex {
     text: String,
     /// Dónde acaba cada fila dentro de `text`.

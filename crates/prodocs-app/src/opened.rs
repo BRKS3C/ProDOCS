@@ -10,8 +10,8 @@ use prodocs_core::document::{Document, failure_text};
 use slint::ComponentHandle;
 
 use crate::{
-    BookData, DocData, MainWindow, OpenedData, PdfData, PictureData, book, doc, pdf, picture,
-    viewer,
+    ArchiveData, BookData, DocData, MainWindow, OpenedData, PdfData, PictureData, archive, book,
+    doc, pdf, picture, viewer,
 };
 
 /// Se está leyendo un archivo que ha llegado de otra app.
@@ -49,9 +49,19 @@ pub fn is_current(ui: &MainWindow, request: i32) -> bool {
     ui.global::<OpenedData>().get_request() == request
 }
 
+/// Lo de otro archivo: se olvida el ZIP del que se hubiera salido.
 fn show_content(ui: &MainWindow, result: io::Result<Content>) {
+    ui.global::<ArchiveData>().invoke_close();
     match result {
-        Ok(Content::Rows(mut view)) => {
+        Ok(content) => present(ui, content),
+        Err(error) => set(ui, "No se ha podido abrir el archivo", failure_text(&error)),
+    }
+}
+
+/// Pone en pantalla el contenido, sin olvidar el ZIP del que sale.
+pub fn present(ui: &MainWindow, content: Content) {
+    match content {
+        Content::Rows(mut view) => {
             set(ui, view.name(), "");
             // Una imagen se ve ella, y no sus bytes.
             if let Some(found) = view.take_picture() {
@@ -64,22 +74,26 @@ fn show_content(ui: &MainWindow, result: io::Result<Content>) {
             }
             ui.global::<OpenedData>().set_viewing(true);
         }
-        Ok(Content::Book(found)) => {
+        Content::Book(found) => {
             set(ui, found.name(), "");
             book::show(ui, found);
             ui.global::<OpenedData>().set_viewing(true);
         }
-        Ok(Content::Pdf(file)) => {
+        Content::Pdf(file) => {
             set(ui, file.name(), "");
             pdf::show(ui, file);
             ui.global::<OpenedData>().set_viewing(true);
         }
-        Ok(Content::Rich(file)) => {
+        Content::Rich(file) => {
             set(ui, file.name(), "");
             doc::show(ui, file);
             ui.global::<OpenedData>().set_viewing(true);
         }
-        Err(error) => set(ui, "No se ha podido abrir el archivo", failure_text(&error)),
+        Content::Archive(found) => {
+            set(ui, found.name(), "");
+            archive::show(ui, found);
+            ui.global::<OpenedData>().set_viewing(true);
+        }
     }
 }
 
@@ -104,26 +118,47 @@ pub fn copy_lost(ui: &MainWindow) {
     );
 }
 
-fn start(ui: &MainWindow, picked: bool) -> i32 {
+/// Se va a pedir otra cosa: lo que llegue de lo anterior ya no se enseña.
+pub fn next_request(ui: &MainWindow) -> i32 {
     let data = ui.global::<OpenedData>();
     let request = data.get_request().wrapping_add(1);
     data.set_request(request);
+    request
+}
+
+fn start(ui: &MainWindow, picked: bool) -> i32 {
+    let data = ui.global::<OpenedData>();
+    let request = next_request(ui);
     data.set_picked(picked);
     data.set_source("".into());
     data.set_kept_copy("".into());
+    ui.global::<ArchiveData>().invoke_close();
     set(ui, "Abriendo el archivo…", "");
     data.set_loading(true);
     request
 }
 
-/// Deja la pantalla del archivo sin contenido, con un título y una explicación.
-fn set(ui: &MainWindow, title: &str, detail: &str) {
+/// Se está sacando un archivo del ZIP que está abierto.
+pub fn opening_inside(ui: &MainWindow) -> i32 {
+    let request = next_request(ui);
+    set(ui, "Abriendo el archivo…", "");
+    ui.global::<OpenedData>().set_loading(true);
+    request
+}
+
+/// Suelta lo que se esté enseñando, menos la lista de un ZIP.
+pub fn clear(ui: &MainWindow) {
     ui.set_viewer_query("".into());
     viewer::release(ui);
     ui.global::<BookData>().invoke_close();
     ui.global::<PdfData>().invoke_close();
     ui.global::<PictureData>().invoke_close();
     ui.global::<DocData>().invoke_close();
+}
+
+/// Deja la pantalla del archivo sin contenido, con un título y una explicación.
+fn set(ui: &MainWindow, title: &str, detail: &str) {
+    clear(ui);
     let data = ui.global::<OpenedData>();
     data.set_viewing(false);
     data.set_loading(false);

@@ -1,8 +1,10 @@
 //! Qué se enseña de un archivo, mirando lo que lleva dentro: un libro de Excel como hoja de
 //! cálculo, un documento de Word con su formato, un PDF por sus páginas, una imagen como imagen
-//! y lo demás, como texto o en hexadecimal. Solo un CSV, un TSV o un Markdown necesitan además que el nombre o el tipo lo
-//! sugieran: por dentro son un texto como otro.
+//! y lo demás, como texto o en hexadecimal. Un CSV, un TSV, un Markdown o un ZIP necesitan además
+//! que el nombre o el tipo lo sugieran: los tres primeros son por dentro un texto como otro, y un
+//! ZIP que dice ser otra cosa se ve como bytes.
 
+use crate::archive::{self, Archive};
 use crate::book::Book;
 use crate::csv::{self, CsvTable};
 use crate::document::Document;
@@ -21,6 +23,8 @@ pub enum Content {
     Pdf(PdfFile),
     /// Un documento con formato, de solo lectura.
     Rich(RichFile),
+    /// La lista de lo que lleva un ZIP, de solo lectura.
+    Archive(Archive),
 }
 
 impl From<View> for Content {
@@ -30,13 +34,16 @@ impl From<View> for Content {
 }
 
 /// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro, un documento,
-/// un PDF o una tabla que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
+/// un PDF, un ZIP o una tabla que no se pueden leer se enseñan como lo que son, sus bytes,
+/// diciendo por qué.
 pub fn prepare(document: Document, width: usize) -> Content {
     if let Some(format) = picture::sniff(&document.bytes) {
         return pictured(document, width, format);
     }
+    let zip = archive::suggested(&document.name, document.mime.as_deref());
     let sniffed = pdf::sniff(&document.bytes);
-    if sniffed != Sniff::Other {
+    // Un ZIP con un PDF sin comprimir al principio lleva su marca: sigue siendo un ZIP.
+    if sniffed != Sniff::Other && !(zip && document.bytes.starts_with(ZIP)) {
         match PdfFile::open(document.name.clone(), document.bytes.clone()) {
             Ok(file) => return Content::Pdf(file),
             Err(error) if sniffed == Sniff::Pdf => {
@@ -65,9 +72,20 @@ pub fn prepare(document: Document, width: usize) -> Content {
                 false => book.with_document(document),
             });
         }
-        Found::Broken(why) => Some(why),
-        Found::Nothing => None,
+        // En lo que dice ser un ZIP, el fallo que cuenta es el del ZIP.
+        Found::Broken(why) if !zip => Some(why),
+        Found::Broken(_) | Found::Nothing => None,
     };
+    if zip {
+        match Archive::open(&document) {
+            Ok(archive) => return Content::Archive(archive),
+            // Lo que ni empieza como un ZIP no es un ZIP roto: es otra cosa.
+            Err(error) if error != archive::Error::Damaged || document.bytes.starts_with(b"PK") => {
+                why = Some(error.to_string());
+            }
+            Err(_) => {}
+        }
+    }
     if why.is_none() && markdown::suggested(&document.name, document.mime.as_deref()) {
         return formatted(document, width);
     }
@@ -225,6 +243,7 @@ mod tests {
             Content::Book(_) => panic!("es un libro"),
             Content::Pdf(_) => panic!("es un PDF"),
             Content::Rich(_) => panic!("es un documento"),
+            Content::Archive(_) => panic!("es un ZIP"),
         }
     }
 

@@ -128,6 +128,49 @@ impl History {
     }
 }
 
+/// Qué actividad de la app manda. Android crea otra con cada «Abrir con» y avisa de que la
+/// anterior se ha detenido *después* de que la nueva esté a la vista: ese aviso no es salir.
+#[derive(Debug, Clone, Copy)]
+pub struct Front {
+    latest: u64,
+    visible: bool,
+}
+
+impl Front {
+    #[expect(clippy::new_without_default, reason = "hace falta en un `static`")]
+    pub const fn new() -> Front {
+        Front {
+            latest: 0,
+            visible: false,
+        }
+    }
+
+    /// Hay una actividad nueva: desde ahora manda ella. Devuelve su número.
+    pub fn created(&mut self) -> u64 {
+        self.latest += 1;
+        self.latest
+    }
+
+    /// `activity` es la que manda.
+    pub fn leads(&self, activity: u64) -> bool {
+        activity == self.latest
+    }
+
+    /// `activity` pasa a la vista o deja de estarlo. `false` si ya no manda: su aviso no cuenta.
+    pub fn changed(&mut self, activity: u64, visible: bool) -> bool {
+        let leads = self.leads(activity);
+        if leads {
+            self.visible = visible;
+        }
+        leads
+    }
+
+    /// La app está a la vista.
+    pub fn visible(&self) -> bool {
+        self.visible
+    }
+}
+
 /// Cómo está la app y el teléfono.
 #[derive(Debug, Clone, Copy)]
 pub struct Situation {
@@ -459,6 +502,23 @@ mod tests {
             Step::Wait,
             "no se repite a escondidas"
         );
+    }
+
+    // Con cada «Abrir con» Android crea otra actividad, y avisa de que la anterior se ha detenido
+    // después de que la nueva esté a la vista. Tomarlo por «he salido» instalaría, y cerraría la
+    // app, justo al abrir el archivo.
+    #[test]
+    fn the_previous_activity_stopping_is_not_leaving_the_app() {
+        let mut front = Front::new();
+        let first = front.created();
+        assert!(front.changed(first, true));
+        assert!(front.visible());
+        let second = front.created();
+        assert!(front.changed(second, true));
+        assert!(!front.changed(first, false), "ya no manda");
+        assert!(front.visible());
+        assert!(front.changed(second, false));
+        assert!(!front.visible());
     }
 
     #[test]

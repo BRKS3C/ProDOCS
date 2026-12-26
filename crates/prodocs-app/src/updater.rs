@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use prodocs_core::update::{
-    History, LATEST_URL, Release, Situation, Step, Version, next_step, read_release,
+    Front, History, LATEST_URL, Release, Situation, Step, Version, next_step, read_release,
 };
 use slint::ComponentHandle;
 use slint::android::android_activity::AndroidApp;
@@ -30,8 +30,8 @@ struct Ready {
 struct State {
     /// Ya se ha preguntado en este proceso.
     checked: bool,
-    /// La app está a la vista.
-    foreground: bool,
+    /// Qué actividad manda y si está a la vista.
+    front: Front,
     /// Hay un selector de archivos delante.
     picking: bool,
     ready: Option<Ready>,
@@ -41,7 +41,7 @@ struct State {
 
 static STATE: Mutex<State> = Mutex::new(State {
     checked: false,
-    foreground: false,
+    front: Front::new(),
     picking: false,
     ready: None,
     session: None,
@@ -78,13 +78,19 @@ fn remember(folder: &Path, history: &History) {
     }
 }
 
-/// La app pasa a estar a la vista, o deja de estarlo.
-pub fn foreground(visible: bool) {
+/// Hay una actividad nueva. Devuelve el número con el que se presenta después.
+pub fn new_activity() -> u64 {
+    state().front.created()
+}
+
+/// La actividad `activity` pasa a la vista o deja de estarlo. `false` si ya hay otra por delante.
+pub fn foreground(activity: u64, visible: bool) -> bool {
     let mut state = state();
-    state.foreground = visible;
-    if visible {
+    let leads = state.front.changed(activity, visible);
+    if leads && visible {
         state.picking = false;
     }
+    leads
 }
 
 /// Se ha pedido el selector de archivos: hasta volver, no se instala.
@@ -93,7 +99,7 @@ pub fn picking() {
 }
 
 /// Busca una versión nueva, una vez por proceso y sin parar la interfaz.
-pub fn check(ui: &MainWindow, app: &AndroidApp) {
+pub fn check(activity: u64, ui: &MainWindow, app: &AndroidApp) {
     if std::mem::replace(&mut state().checked, true) {
         return;
     }
@@ -106,7 +112,7 @@ pub fn check(ui: &MainWindow, app: &AndroidApp) {
         Ok(Some(ready)) => {
             log::info!("versión {} descargada", ready.version);
             state().ready = Some(ready);
-            let told = weak.upgrade_in_event_loop(move |ui| evaluate(&ui, &app));
+            let told = weak.upgrade_in_event_loop(move |ui| evaluate(activity, &ui, &app));
             if let Err(error) = told {
                 log::info!("la ventana ya no está: {error}");
             }
@@ -181,12 +187,16 @@ fn idle(ui: &MainWindow, picking: bool) -> bool {
         && !viewer.get_unsaved()
 }
 
-/// Instala la versión descargada, si la hay y ya se puede.
-pub fn evaluate(ui: &MainWindow, app: &AndroidApp) {
+/// Instala la versión descargada, si la hay y ya se puede. `activity` es la de `ui`: lo que diga
+/// una que ya no manda no cuenta.
+pub fn evaluate(activity: u64, ui: &MainWindow, app: &AndroidApp) {
     let (Some(folder), Some(current)) = (folder(app), current()) else {
         return;
     };
     let mut state = state();
+    if !state.front.leads(activity) {
+        return;
+    }
     let Some(version) = state.ready.as_ref().map(|ready| ready.version) else {
         return;
     };
@@ -196,7 +206,7 @@ pub fn evaluate(ui: &MainWindow, app: &AndroidApp) {
     let mut history = history(&folder);
     let now = Situation {
         silent_allowed: context.can_install_silently(),
-        foreground: state.foreground,
+        foreground: state.front.visible(),
         idle: idle(ui, state.picking),
     };
     let ask = match next_step(current, version, &history, now) {
@@ -262,7 +272,7 @@ pub fn handle_status(ui: &MainWindow, app: &AndroidApp) {
     let mut history = history(&folder);
     match status.status {
         system::PENDING_USER_ACTION => {
-            let now = state.foreground && idle(ui, state.picking);
+            let now = state.front.visible() && idle(ui, state.picking);
             match status.confirm {
                 Some(confirm) if now => system::show_confirmation(app, confirm),
                 _ => {

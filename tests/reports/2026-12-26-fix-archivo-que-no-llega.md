@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `fix/archivo-que-no-llega`
-- **Commit**: `6c3f66c`
+- **Commit**: `14ed61f`
 - **Qué cambia**: un archivo que la otra app tarda en entregar, o no entrega, se explica.
 
 ## Resultados

@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `fix/pruebas-en-movil`
-- **Commit**: `ac5f60f` (lo probado en el móvil es `608888b`; los dos commits siguientes solo
+- **Commit**: `16d5aa0` (lo probado en el móvil es `d31c6ee`; los dos commits siguientes solo
   cambian comentarios de dos guiones y `SKILLS.md`)
 - **Qué cambia**: los guiones de `tests/android` solo tocan la pantalla si delante está
   ProDOCS o el selector de archivos. La app no cambia. Con esta rama se han probado en el

@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/actualizarse-sola`
-- **Commit**: `9f28aa3`
+- **Commit**: `a71aea6`
 - **Qué cambia**: la app busca, descarga e instala sola la versión nueva publicada.
 
 ## Resultados

@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/visor-basico`
-- **Commit**: `c1dc9c1`
+- **Commit**: `4d7f044`
 - **Qué cambia**: los archivos se ven. El tipo se decide por el contenido; el texto se muestra
   con sus líneas partidas y lo demás en hexadecimal, con búsqueda con enfoque en los dos.
 

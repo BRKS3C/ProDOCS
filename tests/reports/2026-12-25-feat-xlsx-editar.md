@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-editar`
-- **Commit**: `ad70372`
+- **Commit**: `8bc457b`
 - **Qué cambia**: en la app se toca una celda de un XLSX, se cambia y se guarda en el mismo
   archivo, con los totales al día y los avisos de lo que no lo está.
 

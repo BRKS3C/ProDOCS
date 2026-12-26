@@ -1,6 +1,7 @@
 //! Tests de la interfaz sin pantalla (`i-slint-backend-testing`). Describen lo que pide cada
 //! pantalla: se escribieron antes que la interfaz.
 
+mod archive;
 mod book;
 mod copy;
 mod docx;

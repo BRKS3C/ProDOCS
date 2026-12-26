@@ -4,6 +4,14 @@
 actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
 quien usa la app, sin decir con qué está hecha. -->
 
+## 0.16.0
+
+- La lupa del inicio busca también en todo el móvil: escribe un trozo del nombre o la extensión
+  (.xlsx) y toca el que quieras. Se abre como cualquier otro, se puede editar y guardar, y
+  Atrás vuelve a los resultados.
+- Para eso hace falta un permiso de Android, que se pide solo al tocar «Buscar en todo el
+  teléfono». Nada sale del móvil: ni los archivos ni sus nombres.
+
 ## 0.15.0
 
 - Un `.zip` enseña la lista de lo que lleva dentro, con su carpeta y su tamaño. Se busca por

@@ -7,6 +7,7 @@ Componentes de otros autores que van dentro del APK de ProDOCS, con sus avisos y
 - [Slint](#slint)
 - [Bibliotecas de Rust (crates)](#bibliotecas-de-rust-crates)
 - [Biblioteca estándar de Rust](#biblioteca-estándar-de-rust)
+- [Lo que dibuja los PDF](#letras-de-los-pdf)
 - [Skia y lo que lleva dentro](#skia)
 - [Android NDK: libc++ y cpu-features](#libc-del-android-ndk)
 
@@ -67,7 +68,10 @@ Unless required by law, SixtyFPS won't be liable for any direct, indirect, incid
 Las crates que van dentro de la app, cada una con las licencias que declara. Las de Slint van
 con la suya (ver «Slint»); de las demás, los textos están más abajo.
 
+- ab_glyph_rasterizer 0.1.10 — Apache-2.0
 - adler2 2.0.1 — 0BSD OR MIT OR Apache-2.0
+- alloc-no-stdlib 2.0.4 — BSD-3-Clause
+- alloc-stdlib 0.2.4 — BSD-3-Clause
 - allocator-api2 0.2.22 — MIT OR Apache-2.0
 - android-activity 0.6.2 — MIT OR Apache-2.0
 - android_log-sys 0.3.2 — MIT OR Apache-2.0
@@ -79,6 +83,8 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - arrayvec 0.7.9 — MIT OR Apache-2.0
 - base64 0.23.1 — MIT OR Apache-2.0
 - bitflags 2.13.2 — MIT OR Apache-2.0
+- brotli 8.0.4 — BSD-3-Clause AND MIT
+- brotli-decompressor 5.0.3 — BSD-3-Clause OR MIT
 - by_address 1.2.1 — MIT OR Apache-2.0
 - bytemuck 1.25.2 — Zlib OR Apache-2.0 OR MIT
 - bytemuck_derive 1.12.1 — Zlib OR Apache-2.0 OR MIT
@@ -86,6 +92,7 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - cfg-if 1.0.5 — MIT OR Apache-2.0
 - chrono 0.4.46 — MIT OR Apache-2.0
 - clru 0.6.3 — MIT
+- color 0.3.3 — Apache-2.0 OR MIT
 - color_quant 1.1.0 — MIT
 - const-field-offset 0.2.1 — MIT OR Apache-2.0
 - const-field-offset-macro 0.2.1 — MIT OR Apache-2.0
@@ -105,6 +112,8 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - euclid 0.22.14 — MIT OR Apache-2.0
 - fastrand 2.5.0 — Apache-2.0 OR MIT
 - fdeflate 0.3.7 — MIT OR Apache-2.0
+- fearless_simd 1.4.0 — Apache-2.0 OR MIT
+- fearless_simd_macros 0.1.0 — Apache-2.0 OR MIT
 - field-offset 0.3.7 — MIT OR Apache-2.0
 - fixed_decimal 0.7.3 — Unicode-3.0
 - flate2 1.1.11 — MIT OR Apache-2.0
@@ -119,10 +128,20 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - glow 0.18.0 — MIT OR Apache-2.0 OR Zlib
 - glutin 0.32.3 — Apache-2.0
 - glutin_egl_sys 0.7.1 — Apache-2.0
+- guillotiere 0.7.0 — MIT OR Apache-2.0
 - harfrust 0.12.0 — MIT
 - hashbrown 0.14.5 — MIT OR Apache-2.0
 - hashbrown 0.16.1 — MIT OR Apache-2.0
 - hashbrown 0.17.2 — MIT OR Apache-2.0
+- hayro 0.10.0 — Apache-2.0 OR MIT
+- hayro-ccitt 0.6.0 — Apache-2.0 OR MIT
+- hayro-cmap 0.1.2 — Apache-2.0 OR MIT
+- hayro-font 0.6.0 — Apache-2.0 OR MIT
+- hayro-interpret 0.10.0 — Apache-2.0 OR MIT
+- hayro-jbig2 0.5.0 — Apache-2.0 OR MIT
+- hayro-jpeg2000 0.6.0 — Apache-2.0 OR MIT
+- hayro-postscript 0.2.0 — Apache-2.0 OR MIT
+- hayro-syntax 0.10.0 — Apache-2.0 OR MIT
 - heck 0.5.0 — MIT OR Apache-2.0
 - htmlparser 0.2.1 — MIT OR Apache-2.0
 - i-slint-backend-android-activity 1.19.1 — GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
@@ -189,7 +208,13 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - parley_data 0.12.0 — Apache-2.0 OR MIT
 - parley_emoji 0.12.0 — MIT
 - parley_engine 0.12.0 — Apache-2.0 OR MIT
+- peniko 0.6.1 — Apache-2.0 OR MIT
 - percent-encoding 2.3.2 — MIT OR Apache-2.0
+- phf 0.13.1 — MIT
+- phf_generator 0.13.1 — MIT
+- phf_macros 0.13.1 — MIT
+- phf_shared 0.13.1 — MIT
+- pic-scale 0.7.18 — BSD-3-Clause OR Apache-2.0
 - pico-args 0.5.0 — MIT
 - pin-project 1.2.0 — Apache-2.0 OR MIT
 - pin-project-internal 1.2.0 — Apache-2.0 OR MIT
@@ -208,11 +233,13 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - quote 1.0.47 — MIT OR Apache-2.0
 - raw-window-handle 0.6.2 — MIT OR Apache-2.0 OR Zlib
 - read-fonts 0.41.0 — MIT OR Apache-2.0
+- read-fonts 0.47.0 — MIT OR Apache-2.0
 - resvg 0.49.0 — Apache-2.0 OR MIT
 - rgb 0.8.53 — MIT
 - rowan 0.17.0 — MIT OR Apache-2.0
 - roxmltree 0.21.3 — MIT OR Apache-2.0
 - rustc-hash 1.1.0 — Apache-2.0 OR MIT
+- rustc-hash 2.1.5 — Apache-2.0 OR MIT
 - rustix 1.1.7 — Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 - rustversion 1.0.23 — MIT OR Apache-2.0
 - scoped-tls-hkt 0.1.5 — MIT OR Apache-2.0
@@ -229,6 +256,7 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - skia-bindings 0.157.0 — MIT
 - skia-safe 0.157.0 — MIT
 - skrifa 0.44.0 — MIT OR Apache-2.0
+- skrifa 0.50.0 — MIT OR Apache-2.0
 - slab 0.4.12 — MIT
 - slint 1.19.1 — GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
 - slint-macros 1.19.1 — GPL-3.0-only OR LicenseRef-Slint-Royalty-free-2.0 OR LicenseRef-Slint-Software-3.0
@@ -275,6 +303,8 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - usvg 0.49.0 — Apache-2.0 OR MIT
 - utf8_iter 1.1.0 — Apache-2.0 OR MIT
 - utf_types 1.0.0 — Apache-2.0 OR MIT
+- vello_common 0.4.0 — Apache-2.0 OR MIT
+- vello_cpu 0.4.0 — Apache-2.0 OR MIT
 - vtable 0.5.1 — MIT OR Apache-2.0
 - vtable-macro 0.5.1 — MIT OR Apache-2.0
 - weezl 0.1.12 — MIT OR Apache-2.0
@@ -303,6 +333,7 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 Para:
 
 * moxcms 0.8.2 (Radzivon Bartoshyk)
+* pic-scale 0.7.18 (Radzivon Bartoshyk)
 * pxfm 0.2.4 (Radzivon Bartoshyk)
 
 ````
@@ -937,6 +968,7 @@ Apache License
 
 Para:
 
+* ab_glyph_rasterizer 0.1.10 (Alex Butler <alexheretic@gmail.com>)
 * constant_time_eq 0.6.2 (Cesar Eduardo Barros <cesarb@cesarb.eti.br>)
 
 ````
@@ -1093,6 +1125,50 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ````
 
+### BSD 3-Clause "New" or "Revised" License
+
+Para:
+
+* alloc-no-stdlib 2.0.4 (Daniel Reiter Horn <danielrh@dropbox.com>)
+* brotli 8.0.4 (Daniel Reiter Horn <danielrh@dropbox.com>, The Brotli Authors)
+
+````
+Copyright (c) 2016 Dropbox, Inc.
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+````
+
+### BSD 3-Clause "New" or "Revised" License
+
+Para:
+
+* alloc-stdlib 0.2.4 (Daniel Reiter Horn <danielrh@dropbox.com>)
+
+````
+Copyright (c) <year> <owner>. 
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+````
+
 ### ISC License
 
 Para:
@@ -1112,6 +1188,35 @@ AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR 
 WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT,
 NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF
 THIS SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
+* brotli 8.0.4 (Daniel Reiter Horn <danielrh@dropbox.com>, The Brotli Authors)
+
+````
+Copyright (c) 2009, 2010, 2013-2016 by the Brotli Authors.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.  IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
 
 ````
 
@@ -1930,7 +2035,9 @@ DEALINGS IN THE SOFTWARE.
 
 Para:
 
+* fearless_simd 1.4.0 (Raph Levien <raph.levien@gmail.com>)
 * kurbo 0.13.2
+* peniko 0.6.1
 * polycool 0.4.0
 
 ````
@@ -2174,7 +2281,9 @@ Para:
 
 * font-types 0.12.7
 * read-fonts 0.41.0
+* read-fonts 0.47.0
 * skrifa 0.44.0
+* skrifa 0.50.0
 
 ````
 Copyright (c) 2019 Fontations Developers
@@ -2537,6 +2646,41 @@ THE SOFTWARE.
 
 Para:
 
+* fearless_simd_macros 0.1.0 (Sergey "Shnatsel" Davidoff <shnatsel@gmail.com>)
+
+````
+Copyright (c) 2026 The Fearless SIMD authors
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
 * annotate-snippets 0.12.18
 * anstyle 1.0.15
 * env_filter 0.1.4
@@ -2565,6 +2709,30 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
+````
+
+### MIT License
+
+Para:
+
+* hayro-ccitt 0.6.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-cmap 0.1.2 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-font 0.6.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-interpret 0.10.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-jbig2 0.5.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-jpeg2000 0.6.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-postscript 0.2.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro-syntax 0.10.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+* hayro 0.10.0 (Laurenz Stampfl <laurenz.stampfl@gmail.com>)
+
+````
+Copyright (c) The Hayro Authors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
 ### MIT License
@@ -2772,6 +2940,42 @@ Para:
 Copyright 2020 the Parley Authors
 Copyright (c) 2026 Christian Hansen <chansen@cpan.org>
 <https://github.com/chansen/c-emoji>
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
+* vello_common 0.4.0
+* vello_cpu 0.4.0
+
+````
+Copyright 2020 the Vello Authors
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -3177,6 +3381,7 @@ SOFTWARE.
 
 Para:
 
+* brotli-decompressor 5.0.3 (Daniel Reiter Horn <danielrh@dropbox.com>, The Brotli Authors)
 * chrono 0.4.46
 * jni-macros 0.22.5
 * jni-sys-macros 0.4.1 (Robert Bragg <robert@sixbynine.org>)
@@ -3441,6 +3646,7 @@ SOFTWARE.
 Para:
 
 * android-activity 0.6.2
+* color 0.3.3
 * linebender_resource_handle 0.1.1
 
 ````
@@ -3508,6 +3714,7 @@ DEALINGS IN THE SOFTWARE.
 Para:
 
 * glow 0.18.0 (Joshua Groves <josh@joshgroves.com>, Dzmitry Malyshau <kvarkus@gmail.com>)
+* rustc-hash 2.1.5 (The Rust Project Developers)
 
 ````
 Permission is hereby granted, free of charge, to any
@@ -3802,6 +4009,39 @@ SOFTWARE.
 
 Para:
 
+* phf 0.13.1 (Steven Fackler <sfackler@gmail.com>)
+* phf_generator 0.13.1 (Steven Fackler <sfackler@gmail.com>)
+* phf_macros 0.13.1 (Steven Fackler <sfackler@gmail.com>)
+* phf_shared 0.13.1 (Steven Fackler <sfackler@gmail.com>)
+
+````
+The MIT License (MIT)
+
+Copyright (c) 2014-2022 Steven Fackler, Yuki Okushi
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
 * byteorder-lite 0.1.0
 * memchr 2.8.4 (Andrew Gallant <jamslam@gmail.com>, bluss)
 
@@ -3985,6 +4225,36 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
+* guillotiere 0.7.0 (Nicolas Silva <nical@fastmail.com>)
+
+````
+The MIT License (MIT)
+
+Copyright (c) 2019 Nicolas Silva
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of
+this software and associated documentation files (the "Software"), to deal in
+the Software without restriction, including without limitation the rights to
+use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software is furnished to do so,
+subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 ````
 
@@ -4775,6 +5045,81 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
 IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
 ````
+
+## Letras de los PDF
+
+Las que se usan cuando un PDF no trae las suyas (dentro de `hayro-font`), procedentes de PDFium:
+
+````
+// Copyright 2014 PDFium Authors. All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are
+// met:
+//
+//    * Redistributions of source code must retain the above copyright
+// notice, this list of conditions and the following disclaimer.
+//    * Redistributions in binary form must reproduce the above
+// copyright notice, this list of conditions and the following disclaimer
+// in the documentation and/or other materials provided with the
+// distribution.
+//    * Neither the name of Google Inc. nor the names of its
+// contributors may be used to endorse or promote products derived from
+// this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+// "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+// LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+// A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+// OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+// SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+// LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+// DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+// THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+// (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+// OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+````
+
+## Tablas de caracteres de los PDF
+
+Las tablas CMap de Adobe (dentro de `hayro-cmap`):
+
+````
+Copyright 1990-2023 Adobe. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+Redistributions of source code must retain the above copyright notice,
+this list of conditions and the following disclaimer.
+
+Redistributions in binary form must reproduce the above copyright
+notice, this list of conditions and the following disclaimer in the
+documentation and/or other materials provided with the distribution.
+
+Neither the name of Adobe nor the names of its contributors may be
+used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+````
+
+## Perfiles de color de los PDF
+
+Dentro de `hayro-interpret`: un perfil CMYK de
+[Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles) y un perfil LAB
+generado con LCMS2, los dos de dominio público (CC0 1.0).
 
 ## Skia
 

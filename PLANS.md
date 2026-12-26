@@ -16,6 +16,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 | R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/25` a `27`) |
 | R6 | **Cambiar el nombre** de cualquier archivo desde la app («Cambiar el nombre de un archivo») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/28`) |
+| R7 | **Rellenar PDF** y otros formularios («Rellenar formularios») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/29` a `32`) |
 
 Prioridades: P0 imprescindible para la v1, P1 importante, P2 deseable.
 
@@ -658,6 +659,19 @@ archivos.
 Propuesta de Claude (se puede cambiar): vale para cualquier tipo, **de uno en uno** (cambiar
 muchos a la vez no se ha pedido); nunca se pisa otro archivo y el contenido no cambia. Usa el
 mismo permiso que buscar en el teléfono.
+
+## Rellenar formularios
+
+Pedido por el usuario el 2026-12-26 (R7): rellenar PDF como una ficha de alta de personal, otros
+tipos de PDF y archivos parecidos.
+
+Propuesta de Claude (se puede cambiar):
+
+- **PDF con campos** (AcroForm): escribir en ellos y marcar casillas.
+- **PDF sin campos o escaneados**: escribir encima y firmar con el dedo (un dibujo, no una firma
+  con certificado).
+- **Word** (`.docx`) con huecos. Los Excel ya se rellenan editando sus celdas.
+- Al guardar, lo que no se toca conserva sus bytes (en el PDF, los cambios se añaden al final).
 
 ## Actualizaciones
 

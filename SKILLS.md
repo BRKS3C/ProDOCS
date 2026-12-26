@@ -886,7 +886,8 @@ Plantilla para cada receta nueva:
 ## Tests
 
 ### Buscar archivos reales para probar
-- **Cuándo**: al probar la app con cualquier formato (decisión del usuario, 2026-12-26). Los
+- **Cuándo**: **siempre** que se pruebe algo que abra o guarde archivos (decisión del usuario,
+  2026-12-26). Los
   inventados siguen siendo los de los tests; los reales destapan lo que hacen otros programas.
 - **Cómo**: con *dorks* de Google: `filetype:xls`, `filetype:xlsx`,
   `filetype:csv`, `filetype:pdf`, `filetype:docx`, combinados con lo que se quiera (`cuadrante

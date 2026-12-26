@@ -31,12 +31,12 @@ es de la app) no se hace: se anota en `PROGRESS.md` y se sigue con el resto.
 2. Implementarlo: por ruta con «Acceso a todos los archivos»; lo abierto con el selector, con
    `DocumentsContract.renameDocument` si quien lo guarda lo admite. Desde Rust, sin Java nuevo, y
    avisando a Android para que las demás apps vean el nombre nuevo.
-3. Probarlo con `tests/android/rename.ps1`, **solo sobre archivos inventados** en
-   `Download/prodocs-pruebas`: nunca se renombra un archivo del usuario. Comparar los bytes de
-   antes y después.
+3. Probarlo con `tests/android/rename.ps1`, **solo sobre archivos de la prueba** (reales,
+   buscados en el navegador, con nombres `prodocs-prueba-…`) en `Download/prodocs-pruebas`: nunca
+   se renombra un archivo del usuario. Comparar los bytes de antes y después.
 
 **Terminado cuando**: se busca un archivo inventado, se le cambia el nombre, sale con el nuevo y
 otras apps lo ven; está en `main` y publicado, con su apartado en `novedades.md`.
 
-**Al acabar**: regla 4 de "Prompts por partes" (`CLAUDE.md`). Si no queda ninguno en
-`prompts/README.md`, escribir los de lo que más recomiendes del catálogo (`PLANS.md`).
+**Al acabar**: regla 4 de "Prompts por partes" (`CLAUDE.md`). Siguiente:
+`prompts/29-pdf-rellenar-logica.md`.

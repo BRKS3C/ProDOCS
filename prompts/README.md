@@ -20,3 +20,7 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 | 26 | [Buscar en el teléfono: permiso, resultados y abrir](26-buscar-movil-android.md) | pendiente |
 | 27 | [El buscador moderno](27-buscador-moderno.md) | pendiente |
 | 28 | [Cambiar el nombre de los archivos](28-cambiar-nombre.md) | pendiente |
+| 29 | [Rellenar formularios PDF: la lógica](29-pdf-rellenar-logica.md) | pendiente |
+| 30 | [Rellenar formularios PDF: en pantalla](30-pdf-rellenar-pantalla.md) | pendiente |
+| 31 | [Escribir y firmar encima de cualquier PDF](31-pdf-escribir-firmar.md) | pendiente |
+| 32 | [Rellenar formularios de Word](32-word-rellenar.md) | pendiente |

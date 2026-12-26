@@ -28,7 +28,8 @@ es de la app) no se hace: se anota en `PROGRESS.md` y se sigue con el resto.
    Claro y oscuro, botones de 48 dp, Atrás quita primero la búsqueda y con 50.000 resultados solo
    se dibuja lo que se ve.
 3. Probarlo en el móvil o, si no está, en el emulador, mirando las capturas en los dos temas (en
-   el móvil, solo con archivos inventados a la vista, como en el guion del prompt 26).
+   el móvil, solo con los archivos de la prueba a la vista, como en el guion del prompt 26, y con
+   archivos reales buscados en el navegador).
 
 **Terminado cuando**: está en `main` y publicado, con su apartado en `novedades.md`.
 

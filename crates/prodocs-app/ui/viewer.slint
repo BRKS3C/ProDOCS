@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { SheetData, Span } from "sheet.slint";
+import { Grid, Span } from "grid.slint";
 
 /// La letra de ancho fijo del visor. Android trae «Droid Sans Mono»; el genérico «monospace» no
 /// lo encuentra Slint.
@@ -132,7 +132,7 @@ export component FileView inherits Rectangle {
     property <length> margin-width: ViewerData.margin * root.char-width + 14px;
     property <int> count: ViewerData.rows.length;
     property <Span> shown:
-        SheetData.span(-body.content-y, body.height, root.row-height, root.count);
+        Grid.span(-body.content-y, body.height, root.row-height, root.count);
     // Dónde cae la primera fila dibujada respecto a la vista. Es común a todas: así no se
     // separan aunque la posición sea enorme.
     property <length> first-y: root.shown.first * root.row-height + body.content-y;

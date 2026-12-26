@@ -258,10 +258,8 @@ Plantilla para cada receta nueva:
 - **Comprobado**: 2026-12-25 (los cinco guiones).
 
 ### Medir arranque, memoria y fluidez
-- **Cómo**: con el APK ya instalado,
-  `tests\android\measure-sheet.ps1 -Serial <serie> -Menu x,y -Item x,y [-Search x,y]
-  [-Rounds N]` (en el nubia: `-Menu 1032,183 -Item 617,351 -Search 558,356`). `-Search` añade el
-  tiempo de filtrado mientras escribe.
+- **Cómo**: arranque en frío, `adb shell am start -W`; memoria, `adb shell dumpsys meminfo
+  app.prodocs`; fotogramas, ver abajo. Para Excel, `tests\android\view-xlsx.ps1`.
 - **Ojo**:
   - `dumpsys gfxinfo` no ve lo que pinta una app nativa. Los fotogramas salen de
     `dumpsys SurfaceFlinger --timestats -clear -enable`, `-dump` y `-disable`: en la capa de la
@@ -518,7 +516,7 @@ Plantilla para cada receta nueva:
 - **Comprobado**: 2026-12-25.
 
 ### Rejilla grande que solo dibuja lo visible
-- **Cómo**: `ui/sheet.slint`. Un `Flickable` con `content-width`/`content-height` del total,
+- **Cómo**: `ui/book.slint`. Un `Flickable` con `content-width`/`content-height` del total,
   repetidores sobre el `count` que devuelve `prodocs_core::grid::visible_span` y cada hueco
   reutilizado con `first + Math.mod(slot - first, count)` (al avanzar una fila solo cambia una).
   Las cabeceras van fuera del `Flickable` y siguen a `content-x`/`content-y`.

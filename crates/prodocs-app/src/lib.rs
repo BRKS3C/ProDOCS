@@ -5,8 +5,8 @@ slint::include_modules!();
 #[cfg(target_os = "android")]
 mod android;
 mod book;
+mod grid;
 pub mod opened;
-mod sheet;
 #[cfg(test)]
 mod ui_tests;
 pub mod viewer;
@@ -22,7 +22,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
             detail: state.detail.into(),
         }
     });
-    sheet::connect(&ui);
+    grid::connect(&ui);
     viewer::connect(&ui);
     book::connect(&ui);
     Ok(ui)

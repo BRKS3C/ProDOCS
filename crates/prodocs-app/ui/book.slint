@@ -1,5 +1,5 @@
 import { Theme } from "theme.slint";
-import { SheetData, Span } from "sheet.slint";
+import { Grid, Span } from "grid.slint";
 import { PrimaryButton } from "widgets.slint";
 
 /// Lo que se pinta en una celda. Un color transparente es que no tiene: va el de la app.
@@ -209,7 +209,7 @@ component Pane inherits Rectangle {
     // Lo que ocupan las columnas que quedan a la izquierda de este trozo.
     property <length> origin: root.first-column == 0 ? 0px : BookData.frozen-width * root.zoom;
     property <Span> shown-rows:
-        SheetData.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
+        Grid.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
     property <Span> shown-columns: BookData.column-span(BookData.revision,
         -root.scroll-x / root.zoom, root.width / root.zoom, root.first-column, root.end-column);
     // Dónde cae la primera fila dibujada: así las filas no se separan por lejos que estén.
@@ -274,7 +274,7 @@ component RowStrip inherits Rectangle {
 
     property <length> row-height: BookData.row-height * BookData.zoom;
     property <Span> shown:
-        SheetData.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
+        Grid.span(-root.scroll-y, root.height, root.row-height, root.end-row - root.first-row);
     property <length> first-y: root.shown.first * root.row-height + root.scroll-y;
 
     clip: true;

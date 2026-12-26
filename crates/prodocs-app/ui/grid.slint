@@ -1,0 +1,11 @@
+/// Un tramo seguido de filas o de columnas: la primera y cuántas.
+export struct Span {
+    first: int,
+    count: int,
+}
+
+/// Lo que las rejillas y las listas largas piden a la lógica en Rust.
+export global Grid {
+    /// Qué filas o columnas hay que dibujar: desplazamiento, vista, tamaño de celda y total.
+    pure callback span(length, length, length, int) -> Span;
+}

@@ -4,6 +4,11 @@
 actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
 quien usa la app, sin decir con qué está hecha. -->
 
+## 0.14.0
+
+- La app ya no se actualiza sola: cuando hay una versión nueva sale el botón «Actualizar», y solo
+  al tocarlo se descarga y se instala.
+
 ## 0.13.0
 
 - Los Excel antiguos (`.xls`) se ven como hojas de cálculo, con sus colores, celdas combinadas y

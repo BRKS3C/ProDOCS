@@ -69,6 +69,16 @@ impl SearchIndex {
     }
 }
 
+/// `text` contiene `query`, sin distinguir mayúsculas ni acentos.
+pub(crate) fn contains(text: &str, query: &str) -> bool {
+    let Some(needle) = needle(query) else {
+        return true;
+    };
+    let mut folded = String::new();
+    fold_into(text, &mut folded);
+    folded.contains(&needle)
+}
+
 /// Lo que se compara al buscar `query`. `None` si no hay nada que buscar.
 pub(crate) fn needle(query: &str) -> Option<String> {
     let mut needle = String::new();

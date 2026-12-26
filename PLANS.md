@@ -372,6 +372,20 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - Atrás sobre un archivo elegido vuelve al inicio; sobre uno llegado con "Abrir con", vuelve a
   la app que lo envió.
 
+## Archivos recientes
+
+Pedido el 2026-12-26: lo que se abre aparece al volver a entrar, sin elegirlo otra vez.
+
+Elegido por Claude (se puede cambiar):
+
+- El inicio enseña **«Recientes»** (hasta 10, el último arriba) y debajo «Abrir archivo». No se
+  abre ninguno solo. La caja de búsqueda del inicio deja los que coinciden por el nombre.
+- Del selector (y de «Guardar una copia») se **conserva el permiso** de Android: al tocarlo se lee
+  otra vez el archivo de verdad.
+- De «Abrir con», quien envía no suele dejar volver a leer: la app guarda una **copia en su
+  carpeta privada** (hasta 64 MB por archivo) y la lista lo dice («copia guardada en la app»).
+- Cada uno se puede **quitar** con su ✕; se borra su copia o se devuelve el permiso.
+
 ## Actualizaciones
 
 Pedido el 2026-12-26: la app se actualiza sola. Las versiones ya se publican (prompt 14e); falta

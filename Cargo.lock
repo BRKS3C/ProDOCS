@@ -2093,6 +2093,7 @@ dependencies = [
  "prodocs-core",
  "slint",
  "slint-build",
+ "tempfile",
  "zip",
 ]
 
@@ -2102,6 +2103,7 @@ version = "0.2.0"
 dependencies = [
  "memmap2",
  "quick-xml",
+ "serde_json",
  "tempfile",
  "unicode-normalization",
  "zip",

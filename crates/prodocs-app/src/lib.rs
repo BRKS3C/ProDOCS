@@ -3,10 +3,16 @@
 slint::include_modules!();
 
 #[cfg(target_os = "android")]
+use prodocs_core::document::Document;
+#[cfg(target_os = "android")]
+use prodocs_core::recent::{Recent, Source};
+
+#[cfg(target_os = "android")]
 mod android;
 mod book;
 mod grid;
 pub mod opened;
+pub mod recents;
 #[cfg(test)]
 mod ui_tests;
 pub mod viewer;
@@ -43,6 +49,7 @@ fn android_main(app: slint::android::AndroidApp) {
             .with_tag("ProDOCS")
             .with_max_level(log::LevelFilter::Info),
     );
+    let folder = app.internal_data_path();
     // La ventana se crea después de decirle a Slint quién escucha los avisos de Android.
     let window = Rc::new(OnceCell::<slint::Weak<MainWindow>>::new());
     let listener = {
@@ -78,6 +85,9 @@ fn android_main(app: slint::android::AndroidApp) {
     // Solo falla si ya tuviera una ventana, y es la primera.
     let _ = window.set(ui.as_weak());
     connect_picker(&ui, app.clone());
+    if let Some(folder) = folder {
+        connect_recents(&ui, app.clone(), folder);
+    }
     connect_saving(&ui, app);
     if let Err(error) = ui.run() {
         log::error!("la interfaz ha fallado: {error}");
@@ -98,6 +108,85 @@ fn connect_picker(ui: &MainWindow, app: slint::android::AndroidApp) {
             }
         });
     });
+}
+
+/// Lo más grande de lo que se guarda copia para volver a abrirlo.
+#[cfg(target_os = "android")]
+const MAX_COPY: usize = 64 * 1024 * 1024;
+
+/// De dónde sale lo que se va a leer.
+#[cfg(target_os = "android")]
+enum Origin {
+    /// Recién entregado por Android.
+    Delivered(String),
+    /// De la lista de recientes.
+    Remembered(Recent),
+}
+
+/// La lista de recientes del inicio. Tocar uno lo abre como si se eligiera en el selector.
+#[cfg(target_os = "android")]
+fn connect_recents(ui: &MainWindow, app: slint::android::AndroidApp, folder: std::path::PathBuf) {
+    use slint::ComponentHandle;
+
+    let release_app = app.clone();
+    recents::connect(
+        ui,
+        folder,
+        move |ui, entry| {
+            let request = opened::opening_picked(ui);
+            let data = ui.global::<OpenedData>();
+            match &entry.source {
+                Source::Uri(uri) => data.set_source(uri.as_str().into()),
+                Source::Copy(copy) => data.set_kept_copy(copy.as_str().into()),
+            }
+            read_in_background(ui, app.clone(), Origin::Remembered(entry), request);
+        },
+        move |uri| android::release_permission(&release_app, uri),
+    );
+}
+
+/// Cómo volver a leer lo que se acaba de leer: conservando el permiso o, si no se puede, con una
+/// copia.
+#[cfg(target_os = "android")]
+fn recent_of(
+    app: &slint::android::AndroidApp,
+    origin: &Origin,
+    document: &Document,
+) -> Option<Recent> {
+    let source = match origin {
+        Origin::Remembered(entry) => entry.source.clone(),
+        Origin::Delivered(uri) if android::keep_permission(app, uri) => Source::Uri(uri.clone()),
+        Origin::Delivered(_) => Source::Copy(keep_copy(app, &document.name, &document.bytes)?),
+    };
+    Some(Recent {
+        source,
+        name: document.name.clone(),
+        size: document.bytes.len() as u64,
+    })
+}
+
+#[cfg(target_os = "android")]
+fn keep_copy(app: &slint::android::AndroidApp, name: &str, bytes: &[u8]) -> Option<String> {
+    if bytes.len() > MAX_COPY {
+        log::info!("demasiado grande para guardar una copia en recientes");
+        return None;
+    }
+    let folder = app.internal_data_path()?;
+    recents::store_copy(&folder, name, bytes)
+        .inspect_err(|error| log::warn!("no se puede guardar la copia: {:?}", error.kind()))
+        .ok()
+}
+
+/// Apunta en recientes el archivo que está en pantalla.
+#[cfg(target_os = "android")]
+fn note(ui: &MainWindow, entry: &Recent) {
+    use slint::ComponentHandle;
+
+    if let Source::Copy(copy) = &entry.source {
+        ui.global::<OpenedData>()
+            .set_kept_copy(copy.as_str().into());
+    }
+    recents::remember(ui, entry);
 }
 
 /// Guardar escribe en el archivo de donde salió, sin parar la interfaz. «Guardar una copia» pide
@@ -125,7 +214,10 @@ fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
         let Some(job) = viewer::save_job(&ui) else {
             return;
         };
-        let uri = ui.global::<OpenedData>().get_source().to_string();
+        let data = ui.global::<OpenedData>();
+        let uri = data.get_source().to_string();
+        let name = data.get_title().to_string();
+        let old_copy = data.get_kept_copy().to_string();
         let (app, weak) = (app.clone(), weak.clone());
         std::thread::spawn(move || {
             let started = std::time::Instant::now();
@@ -138,7 +230,30 @@ fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
                 ),
                 Err(error) => log::warn!("no se puede guardar el archivo: {:?}", error.kind()),
             }
-            let told = weak.upgrade_in_event_loop(move |ui| viewer::saved(&ui, job, result));
+            // Lo que enseña la lista tiene que ser lo que se acaba de guardar.
+            let entry = result.is_ok().then(|| {
+                let source = if old_copy.is_empty() {
+                    android::keep_permission(&app, &uri).then(|| Source::Uri(uri.clone()))
+                } else {
+                    keep_copy(&app, &name, &job.snapshot.bytes).map(Source::Copy)
+                };
+                source.map(|source| Recent {
+                    source,
+                    name,
+                    size: job.snapshot.bytes.len() as u64,
+                })
+            });
+            let told = weak.upgrade_in_event_loop(move |ui| {
+                viewer::saved(&ui, job, result);
+                if let Some(Some(entry)) = entry {
+                    let old = Source::Copy(old_copy);
+                    if matches!(&old, Source::Copy(copy) if !copy.is_empty()) && old != entry.source
+                    {
+                        recents::forget(&ui, &old);
+                    }
+                    note(&ui, &entry);
+                }
+            });
             if let Err(error) = told {
                 log::warn!("la ventana ya no está: {error}");
             }
@@ -162,7 +277,7 @@ fn open_incoming(ui: &MainWindow, app: &slint::android::AndroidApp) {
         ui.global::<OpenedData>()
             .set_source(incoming.uri.as_str().into());
     }
-    read_in_background(ui, app.clone(), incoming.uri, request);
+    read_in_background(ui, app.clone(), Origin::Delivered(incoming.uri), request);
 }
 
 /// Escribe en `uri`, recién creado en el selector, lo que hay en pantalla y sigue en él.
@@ -190,28 +305,78 @@ fn write_copy(ui: &MainWindow, app: slint::android::AndroidApp, uri: String) {
             ),
             Err(error) => log::warn!("no se puede guardar la copia: {:?}", error.kind()),
         }
+        let entry = (written.is_ok() && android::keep_permission(&app, &uri)).then(|| Recent {
+            source: Source::Uri(uri.clone()),
+            name: android::name_of(&app, &uri),
+            size: job.snapshot.bytes.len() as u64,
+        });
         let result = written.map(|()| viewer::Copied {
             name: android::name_of(&app, &uri),
             source: uri,
         });
-        let told = weak.upgrade_in_event_loop(move |ui| viewer::copied(&ui, job, result));
+        let told = weak.upgrade_in_event_loop(move |ui| {
+            viewer::copied(&ui, job, result);
+            if let Some(entry) = entry {
+                ui.global::<OpenedData>().set_kept_copy("".into());
+                note(&ui, &entry);
+            }
+        });
         if let Err(error) = told {
             log::warn!("la ventana ya no está: {error}");
         }
     });
 }
 
+/// La copia propia `copy`, con el nombre que tenía el archivo.
+#[cfg(target_os = "android")]
+fn read_copy(
+    app: &slint::android::AndroidApp,
+    copy: &str,
+    name: &str,
+) -> std::io::Result<Document> {
+    let folder = app
+        .internal_data_path()
+        .ok_or_else(|| std::io::Error::other("la app no tiene carpeta propia"))?;
+    let file = std::fs::File::open(recents::copy_path(&folder, copy))?;
+    Document::read(name.to_owned(), file, &folder)
+}
+
 /// Lee el archivo sin parar la interfaz y lo muestra cuando está.
 #[cfg(target_os = "android")]
-fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: String, request: i32) {
+fn read_in_background(
+    ui: &MainWindow,
+    app: slint::android::AndroidApp,
+    origin: Origin,
+    request: i32,
+) {
     use slint::ComponentHandle;
 
     let width = viewer::width(ui);
     let ui = ui.as_weak();
     std::thread::spawn(move || {
         let started = std::time::Instant::now();
-        let result = android::read_document(&app, &uri);
-        let writable = android::can_write(&app, &uri);
+        let uri = match &origin {
+            Origin::Delivered(uri)
+            | Origin::Remembered(Recent {
+                source: Source::Uri(uri),
+                ..
+            }) => Some(uri.as_str()),
+            Origin::Remembered(_) => None,
+        };
+        let result = match (&origin, uri) {
+            (_, Some(uri)) => android::read_document(&app, uri),
+            (
+                Origin::Remembered(Recent {
+                    source: Source::Copy(copy),
+                    name,
+                    ..
+                }),
+                None,
+            ) => read_copy(&app, copy, name),
+            _ => Err(std::io::ErrorKind::NotFound.into()),
+        };
+        // En una copia no se guarda: el original está donde estaba.
+        let writable = uri.is_some_and(|uri| android::can_write(&app, uri));
         // Ni el nombre ni la dirección van al registro: pueden ser de una persona.
         match &result {
             Ok(document) => log::info!(
@@ -221,6 +386,11 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
             ),
             Err(error) => log::warn!("no se puede abrir el archivo: {:?}", error.kind()),
         }
+        // Antes de que el documento se convierta en lo que se ve.
+        let recent = result
+            .as_ref()
+            .ok()
+            .and_then(|document| recent_of(&app, &origin, document));
         // Mirar qué es y partirlo en filas también va fuera de la interfaz.
         let result = result.map(|document| {
             use prodocs_core::content::{Content, prepare};
@@ -252,7 +422,11 @@ fn read_in_background(ui: &MainWindow, app: slint::android::AndroidApp, uri: Str
             content
         });
         let shown = ui.upgrade_in_event_loop(move |ui| {
+            let current = opened::is_current(&ui, request);
             opened::show_view_if_current(&ui, request, result);
+            if let Some(entry) = recent.filter(|_| current) {
+                note(&ui, &entry);
+            }
         });
         if let Err(error) = shown {
             log::warn!("la ventana ya no está: {error}");

@@ -3,6 +3,7 @@
 
 mod book;
 mod copy;
+mod recents;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

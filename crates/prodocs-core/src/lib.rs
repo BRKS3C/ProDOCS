@@ -12,6 +12,7 @@ pub mod finder;
 pub mod grid;
 pub mod hex;
 pub mod home;
+pub mod local;
 pub mod markdown;
 pub mod news;
 pub mod pdf;

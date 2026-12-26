@@ -7,6 +7,7 @@ mod copy;
 mod docx;
 mod markdown;
 mod pdf;
+mod phone;
 mod picture;
 mod recents;
 mod two_fingers;

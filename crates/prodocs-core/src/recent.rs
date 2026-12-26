@@ -137,6 +137,23 @@ mod tests {
     }
 
     #[test]
+    fn a_file_of_the_phone_is_remembered_by_its_path() {
+        let mut recents = Recents::default();
+        recents.add(Recent {
+            source: Source::Path("/storage/emulated/0/Download/a.csv".into()),
+            name: "a.csv".into(),
+            size: 3,
+        });
+        assert_eq!(Recents::from_json(&recents.to_json()), recents);
+    }
+
+    #[test]
+    fn a_path_that_is_not_absolute_is_dropped() {
+        let text = r#"[{"path":"suelto.txt","name":"suelto.txt","size":1}]"#;
+        assert_eq!(Recents::from_json(text), Recents::default());
+    }
+
+    #[test]
     fn the_last_one_opened_goes_first() {
         let mut list = Recents::default();
         assert!(list.add(uri(1)).is_empty());

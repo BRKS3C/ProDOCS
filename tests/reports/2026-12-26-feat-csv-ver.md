@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/csv-ver`
-- **Commit**: ver la fusión en `main`
+- **Commit**: `9997398` (fusión `f4ae3b7`)
 - **Qué cambia**: los CSV y TSV se ven como tabla en la rejilla de Excel, con la primera fila
   fija, búsqueda con enfoque por filas y «Solo lectura». Lo decidido está en `PLANS.md`, «Ver CSV
   y TSV».

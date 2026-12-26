@@ -6,16 +6,17 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV ya se ven; falta editarlos.
-- **Último hito**: **publicada la 0.3.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): la app se actualiza sola, hay
-  «Recientes», los archivos que no llegan se explican y ya no está la hoja de ejemplo. Cada
-  cambio de la app que llegue a `main` se publica como versión nueva.
+- **Último hito**: **publicada la 0.4.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): los CSV y TSV se ven como tabla y
+  apoyar dos dedos ya no abre el editor. Cada cambio de la app que llegue a `main` se publica
+  como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: está instalada la 0.3.0 publicada. **La próxima versión** pedirá una vez permiso
-  para «instalar apps desconocidas»; con él, las siguientes se instalan solas al salir de la app.
+- **Móvil**: está instalada la 0.3.0 publicada. Al abrirla buscará **la 0.4.0**, que pedirá una
+  vez permiso para «instalar apps desconocidas»; con él, las siguientes se instalan solas al
+  salir de la app.
 - **Por probar por ti**:
-  - La actualización en tu móvil, cuando salga la siguiente versión (comprobada entera en el
+  - La actualización en tu móvil, ahora que ha salido la 0.4.0 (comprobada entera en el
     emulador, no en el móvil).
   - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
     Mira si se abre en la propia app de Proton Drive y, si es así, márcalo disponible sin
@@ -85,6 +86,8 @@ Actualizado el 2026-12-25:
 ### 2026-12-26 — Prompt 15: ver CSV y TSV, y dos dedos que no tocan
 
 El usuario no estaba: hecho sin preguntar, con el emulador, y apagado del PC al acabar.
+**Publicada la 0.4.0** (`ProDOCS.apk` de `arm64-v8a`, SHA-256 `69006460…`); el APK publicado se
+instaló en el emulador encima del anterior y pasó `view-csv.ps1`.
 
 - **Dos dedos** (`fix/toque-dos-dedos`): apoyarlos ya no abre el editor de una línea ni el de una
   celda (lo de la celda, con dos dedos quietos, no se conocía).

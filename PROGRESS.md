@@ -39,7 +39,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
   Está en el prompt 15.
 - **Repositorio público** desde el 2026-12-26. Comprobado: no hay en él ni en su historial
-  nombres de tus documentos, claves ni correos. Sí se leen notas sobre el PC en `MEMORY.md`,
+  nombres de tus documentos, claves, correos ni tu usuario de Windows. Sí se leen notas sobre el PC en `MEMORY.md`,
   `PROGRESS.md`, `CLAUDE.md` y `SKILLS.md`: **pendiente de que digas** si se quitan.
 - **Listo para publicar** (2026-12-26): avisos de terceros, página de descarga (`README.md`) y
   APK sin rutas del PC.
@@ -79,6 +79,14 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Repositorio creado de nuevo
+
+- A petición del usuario se limpió el historial (también de la ruta con su usuario de Windows) y
+  se **borró y volvió a crear** `BRKS3C/ProDOCS`, para que GitHub no conserve nada anterior.
+- Mismo nombre, ramas, etiquetas y releases, con los mismos APK (mismo SHA-256): las direcciones
+  y la actualización automática siguen valiendo. Los contadores de descargas empiezan de cero.
+- **Siguiente**: `prompts/15-csv-ver.md`.
 
 ### 2026-12-26 — Prompt 14f: se actualiza sola, recientes y adiós a la hoja de ejemplo
 

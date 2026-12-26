@@ -735,6 +735,19 @@ Plantilla para cada receta nueva:
     vaya en un here-string: usar `git commit -F <archivo>` o Git Bash.
 - **Comprobado**: 2026-12-18 en ReWALL (prompt 01).
 
+### Borrar de GitHub también lo que guarda en su servidor
+- **Cuándo**: tras reescribir el historial, GitHub sigue sirviendo los commits viejos por su SHA,
+  los enlaza en la página de actividad y redirige el nombre antiguo del repositorio. Solo se quita
+  borrando el repositorio: **no tiene vuelta atrás, preguntar antes**.
+- **Cómo**: permiso con `gh auth refresh -h github.com -s delete_repo` (lo aprueba el usuario en
+  <https://github.com/login/device>; lanzado en segundo plano, el código sale en la salida).
+  Guardar antes las releases (`gh release download` y sus notas) y comprobar que no hay PR,
+  issues, claves, webhooks ni secretos. Después: `gh repo delete --yes`, `gh repo create --public`,
+  `git push` de `main` (primero: será la rama principal), ramas y etiquetas, y
+  `gh release create --verify-tag`, la más nueva con `--latest`.
+- **Ojo**: comprobar que la descarga pública da el mismo SHA-256 que antes.
+- **Comprobado**: 2026-12-26.
+
 ## Tests
 
 ### Añadir un archivo de prueba (fixture)

@@ -339,14 +339,17 @@ Plantilla para cada receta nueva:
 ### Publicar una versión
 - **Cuándo**: tras fusionar en `main` un cambio de la app (regla en `CLAUDE.md`).
 - **Cómo**: subir `version` en el `Cargo.toml` de la raíz (parche para un arreglo, menor para una
-  función), `cargo update --workspace` (pone al día `Cargo.lock`), commit y push en `main`, y:
+  función), `cargo update --workspace` (pone al día `Cargo.lock`), escribir el apartado
+  `## X.Y.Z` en `crates/prodocs-app/novedades.md` (un test lo exige), commit y push en `main`, y:
   ```powershell
-  powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Notes "Qué cambia"
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish-release.ps1
   ```
   Exige `main` limpio y subido, compila el APK de `arm64-v8a`, comprueba firma, versión y rutas,
   crea la etiqueta y la *release* `vX.Y.Z` con `ProDOCS.apk` y `THIRD_PARTY_NOTICES.md`, y
   comprueba que lo que se descarga sin iniciar sesión es lo compilado. El texto de la *release*
-  sale de `tools\release-notes.md`; las notas son públicas y no dicen con qué está hecha la app.
+  sale de `tools\release-notes.md`, y lo que cambia, del apartado de la versión en `novedades.md`
+  (`tools\news.ps1`), el mismo que la app enseña tras actualizarse: se escribe para quien la usa y
+  sin decir con qué está hecha.
 - **La clave de firma** está en `%USERPROFILE%\.prodocs\` (`release.keystore` y
   `release.password`), **nunca en el repositorio**. Si se pierde, no habrá más actualizaciones:
   hay que tener una copia fuera del PC. No se crea otra: su huella está en

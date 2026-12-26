@@ -110,16 +110,23 @@ export component TextButton inherits Rectangle {
     }
 }
 
-/// Un aviso sobre la pantalla, con sus botones. Lo de detrás no se puede tocar.
+/// Un aviso sobre la pantalla, con sus botones. Lo de detrás no se puede tocar. Si el texto no
+/// cabe, se desliza y los botones siguen a la vista.
 export component Dialog inherits Rectangle {
     in property <string> title;
     in property <string> detail;
+    /// Las barras del sistema, que el aviso no pisa.
+    in property <length> inset-top;
+    in property <length> inset-bottom;
+    /// Lo que le queda al texto: la pantalla menos márgenes, título y botones.
+    property <length> room: max(48px, self.height - self.inset-top - self.inset-bottom - heading.preferred-height - 136px);
 
     background: #00000099;
 
     TouchArea { }
 
     Rectangle {
+        y: root.inset-top + (root.height - root.inset-top - root.inset-bottom - self.height) / 2;
         width: min(root.width - 48px, 360px);
         height: card.preferred-height;
         background: Theme.surface;
@@ -130,7 +137,7 @@ export component Dialog inherits Rectangle {
             padding-bottom: 12px;
             spacing: 12px;
 
-            Text {
+            heading := Text {
                 text: root.title;
                 color: Theme.text;
                 font-size: 20px;
@@ -138,11 +145,20 @@ export component Dialog inherits Rectangle {
                 wrap: word-wrap;
             }
 
-            Text {
-                text: root.detail;
-                color: Theme.muted;
-                font-size: 15px;
-                wrap: word-wrap;
+            scroll := Flickable {
+                height: min(body.preferred-height, root.room);
+                content-height: body.preferred-height;
+
+                body := VerticalLayout {
+                    width: scroll.width;
+
+                    Text {
+                        text: root.detail;
+                        color: Theme.muted;
+                        font-size: 15px;
+                        wrap: word-wrap;
+                    }
+                }
             }
 
             HorizontalLayout {

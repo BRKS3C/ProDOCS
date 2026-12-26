@@ -6,13 +6,13 @@ sin iniciar sesion y comprueba que es el mismo.
 
 Uso (en main, limpio y subido):
   powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish-release.ps1
-  Opcional: -Notes "Que cambia en esta version"
 
 Falla, sin publicar nada, si la version ya esta publicada, si no es mayor que todas las
-publicadas o si falta la clave propia. El texto de la release sale de release-notes.md.
+publicadas, si no tiene sus novedades o si falta la clave propia. El texto de la release sale de
+release-notes.md y lo que cambia, del apartado de la version en novedades.md (news.ps1).
 #>
 [CmdletBinding()]
-param([string]$Notes)
+param()
 
 # 'Continue': con 'Stop', el stderr de un programa nativo redirigido se vuelve fatal en 5.1.
 $ErrorActionPreference = 'Continue'
@@ -58,6 +58,9 @@ foreach ($other in $published) {
     }
 }
 
+$notes = @(& (Join-Path $PSScriptRoot 'news.ps1') -Version $versionName)
+Assert-Success 'news.ps1'
+
 # 3. El APK, compilado ahora. build-apk.ps1 falla si lleva rutas de este PC.
 $apk = Join-Path $app "target\apk\$asset"
 & (Join-Path $PSScriptRoot 'build-apk.ps1') -CrateDir $app -Abi arm64-v8a -Out $apk
@@ -79,7 +82,7 @@ $size = (Get-Item -LiteralPath $apk).Length
 
 # 4. La release, con su etiqueta en el commit compilado.
 $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'release-notes.md'))
-$text = $text.Replace('{version}', $versionName).Replace('{notes}', "$Notes").Replace('{sha256}', $hash)
+$text = $text.Replace('{version}', $versionName).Replace('{notes}', ($notes -join "`n")).Replace('{sha256}', $hash)
 $text = ($text -replace "(\r?\n){3,}", "`n`n").Trim()
 $textFile = Join-Path $app 'target\apk\release-notes.md'
 [IO.File]::WriteAllText($textFile, $text)

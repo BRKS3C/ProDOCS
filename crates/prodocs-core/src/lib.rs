@@ -11,6 +11,7 @@ pub mod grid;
 pub mod hex;
 pub mod home;
 pub mod markdown;
+pub mod news;
 pub mod pdf;
 pub mod recent;
 pub mod rich;

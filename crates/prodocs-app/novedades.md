@@ -1,0 +1,14 @@
+# Novedades
+
+<!-- Un apartado por versión, con su número, y un punto por cambio. La app lo enseña tras
+actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
+quien usa la app, sin decir con qué está hecha. -->
+
+## 0.10.0
+
+- Cuando hay una versión nueva, sale un botón «Actualizar» junto al menú.
+- Después de actualizarse, la app cuenta qué ha cambiado.
+
+## 0.9.0
+
+- Los archivos Markdown se ven con formato, se puede editar su texto y se busca por secciones.

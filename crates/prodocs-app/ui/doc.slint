@@ -34,6 +34,8 @@ export struct DocRow {
     header: bool,
     /// Antes de esta fila faltan otras: la búsqueda las ha quitado.
     gap: bool,
+    /// Sigue a otra fila de la misma tabla.
+    joined: bool,
 }
 
 /// El documento abierto. Lo rellena la lógica en Rust.
@@ -115,24 +117,39 @@ component DocRowView inherits Rectangle {
             entry: root.line.text;
         }
 
-        if root.line.table: HorizontalLayout {
-            alignment: start;
-            for cell in root.line.cells: Rectangle {
-                width: cell.width * root.inner;
-                border-width: cell.blank ? 0px : 1px;
-                border-color: Theme.line;
-                background: root.line.header && !cell.blank ? Theme.field : transparent;
+        // Las líneas son lo que asoma del fondo entre las celdas: así no se doblan.
+        if root.line.table: Rectangle {
+            background: Theme.line;
 
-                VerticalLayout {
-                    alignment: start;
-                    padding: 6px;
-                    for text in cell.texts: DocParagraph {
-                        entry: text;
+            HorizontalLayout {
+                alignment: start;
+                spacing: 1px;
+                padding-left: 1px;
+                padding-right: 1px;
+                padding-top: root.line.joined ? 0px : 1px;
+                padding-bottom: 1px;
+
+                for cell in root.line.cells: Rectangle {
+                    width: max(0px, cell.width * (root.inner - 1px) - 1px);
+                    background: root.line.header && !cell.blank ? Theme.field : Theme.background;
+
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 6px;
+                        for text in cell.texts: DocParagraph {
+                            entry: text;
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/// El estilo reserva sitio para sus barras aunque no se enseñen, y aquí no se enseñan, como en
+/// las demás vistas: la lista es ese tanto más grande, y lo que sobra se recorta.
+global Bars {
+    out property <length> room: 12px;
 }
 
 /// El documento, de arriba abajo. La lista entera y la de la búsqueda son dos: así, al dejar de
@@ -141,6 +158,13 @@ export component DocView inherits Rectangle {
     clip: true;
 
     whole := ListView {
+        x: 0px;
+        y: 0px;
+        width: parent.width + Bars.room;
+        height: parent.height + Bars.room;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
         visible: !DocData.focused;
         for row in DocData.rows: DocRowView {
             width: whole.visible-width;
@@ -150,6 +174,13 @@ export component DocView inherits Rectangle {
     }
 
     if DocData.focused: found := ListView {
+        x: 0px;
+        y: 0px;
+        width: parent.width + Bars.room;
+        height: parent.height + Bars.room;
+        vertical-scrollbar-policy: always-off;
+        horizontal-scrollbar-policy: always-off;
+        content-width: self.visible-width;
         property <int> searches: DocData.searches;
         changed searches => { self.content-y = 0px; }
 

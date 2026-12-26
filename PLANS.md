@@ -489,7 +489,8 @@ Hecho el 2026-12-26 (`prodocs-core`: `docx.rs`, `docx/` y `rich.rs`; en la app, 
   - La unidad es el párrafo o la fila de tabla. Se ven además **todos los títulos** de su sección
     y, en una tabla, la cabecera (las filas marcadas en Word; si no hay, la primera). Si la
     primera columna tiene celdas combinadas, el bloque entero, como en Excel.
-  - No se buscan las viñetas ni los números de las listas. Una raya separa lo que no va seguido.
+  - No se buscan las viñetas ni los números de las listas. Una raya separa lo que no va seguido,
+    salvo entre filas de una misma tabla.
   - Cada búsqueda empieza por su primer resultado; borrar o Atrás vuelven al documento donde
     estaba.
 - **Vista**: una lista que solo coloca lo que se ve. La letra es la del sistema; la de las

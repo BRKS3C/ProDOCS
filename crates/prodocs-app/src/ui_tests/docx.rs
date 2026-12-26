@@ -2,6 +2,7 @@
 //! la búsqueda que deja solo lo que coincide con los títulos de su sección.
 
 use super::*;
+use crate::DocData;
 
 const REPORT: &[u8] =
     include_bytes!("../../../../tests/fixtures/documents/docx/informe-sintetico.docx");
@@ -222,4 +223,39 @@ fn tras_un_word_se_abre_otro_archivo_como_siempre() {
         Some(""),
         "la búsqueda empieza vacía"
     );
+}
+
+// En el emulador, la raya de «aquí falta algo» partía la tabla en dos.
+#[test]
+fn regresion_al_buscar_una_tabla_no_se_parte_con_una_raya() {
+    let ui = window();
+    open_docx(&ui, REPORT);
+    search(&ui, "carlos");
+    settle();
+    let table: Vec<_> = ui
+        .global::<DocData>()
+        .get_found()
+        .iter()
+        .filter(|row| row.table)
+        .collect();
+    assert_eq!(table.len(), 2, "la cabecera y la fila");
+    assert!(!table[1].gap, "una raya entre la cabecera y la fila");
+}
+
+// En el emulador salían las barras del estilo, una de ellas para desplazar de lado.
+#[test]
+fn regresion_un_documento_no_saca_barras_de_desplazamiento() {
+    let ui = window();
+    open_docx(&ui, REPORT);
+    let bars = || {
+        ElementQuery::from_root(&ui)
+            .match_descendants()
+            .match_type_name("ScrollBar")
+            .find_all()
+            .len()
+    };
+    assert_eq!(bars(), 0);
+    search(&ui, "nota");
+    settle();
+    assert_eq!(bars(), 0, "al buscar");
 }

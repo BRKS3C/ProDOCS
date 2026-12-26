@@ -740,7 +740,12 @@ Plantilla para cada receta nueva:
   lo que se ve. Para volver al mismo sitio tras buscar, dos listas: la entera se oculta con
   `visible: false` y la de los resultados sube al principio con cada búsqueda
   (`changed searches => { self.content-y = 0px; }`).
-- **Ojo**: `row` es una propiedad reservada (la de la rejilla): no sirve como nombre.
+- **Ojo**:
+  - `row` es una propiedad reservada (la de la rejilla): no sirve como nombre.
+  - El `ListView` del estilo `material` reserva 12 px a la derecha y abajo para sus barras aunque
+    se apaguen (`always-off`), y sin fijar `content-width` sale la horizontal: se hace la lista
+    ese tanto más grande y se recorta. Los tests del PC no ven que se desplace de lado, pero sí
+    las barras (`match_type_name("ScrollBar")`).
 - **Comprobado**: 2026-12-26 (tests).
 
 ## Git y GitHub

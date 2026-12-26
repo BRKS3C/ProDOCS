@@ -30,11 +30,15 @@ impl Model for Rows {
         if row >= self.row_count() {
             return None;
         }
-        let (at, gap) = match &self.shown {
-            None => (row, false),
-            Some(shown) => (shown[row], row > 0 && shown[row] != shown[row - 1] + 1),
-        };
-        Some(entry(&self.file, at, gap))
+        let piece = |row: usize| self.shown.as_ref().map_or(row, |shown| shown[row]);
+        let at = piece(row);
+        let before = row.checked_sub(1).map(piece);
+        // Las filas de una tabla se ven juntas, aunque la búsqueda haya quitado las de en medio.
+        let block = |at: usize| self.file.doc().unit(at).block;
+        let joined = before.is_some_and(|before| block(before) == block(at))
+            && matches!(self.file.doc().blocks()[block(at)], Block::Table(_));
+        let gap = !joined && before.is_some_and(|before| at != before + 1);
+        Some(entry(&self.file, at, gap, joined))
     }
 
     fn model_tracker(&self) -> &dyn ModelTracker {
@@ -46,7 +50,7 @@ impl Model for Rows {
     }
 }
 
-fn entry(file: &RichFile, at: usize, gap: bool) -> DocRow {
+fn entry(file: &RichFile, at: usize, gap: bool, joined: bool) -> DocRow {
     let unit = file.doc().unit(at);
     match &file.doc().blocks()[unit.block] {
         Block::Paragraph(paragraph) => DocRow {
@@ -59,6 +63,7 @@ fn entry(file: &RichFile, at: usize, gap: bool) -> DocRow {
             table: true,
             header: table.rows[unit.row].header,
             gap,
+            joined,
             ..DocRow::default()
         },
     }
@@ -93,6 +98,14 @@ fn cells(table: &Table, row: usize) -> ModelRc<DocCell> {
             width: width(cell.column, next),
             blank: false,
             texts: ModelRc::new(VecModel::from(texts)),
+        });
+    }
+    // Las que se deja al final, también.
+    if next < table.columns.len() {
+        cells.push(DocCell {
+            width: width(next, table.columns.len()),
+            blank: true,
+            ..DocCell::default()
         });
     }
     ModelRc::new(VecModel::from(cells))

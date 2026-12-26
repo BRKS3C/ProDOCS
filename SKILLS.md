@@ -718,6 +718,31 @@ Plantilla para cada receta nueva:
   llega página a página por el mismo canal que los dibujos; lo dibujado para otra disposición se
   descarta con `generation`. En los tests, `pdf::finish_renders` espera también al texto.
 
+### Texto con negrita y cursiva en Slint (`StyledText`)
+- **Cuándo**: aspecto distinto dentro de un mismo párrafo (`src/doc.rs`, `ui/doc.slint`).
+- **Cómo**: el elemento `StyledText` y `slint::StyledText::from_markdown`. No hay otra forma
+  pública de construirlo: el aspecto son marcas (`**`, `*`) y todo lo demás va escapado con `\`
+  (cada signo ASCII). Para comprobarlo en un test:
+  `i_slint_core::styled_text::get_raw_text`.
+- **Ojo** (Slint 1.19.1):
+  - Solo admite de HTML `<u>` y `<font color>`; lo demás de Markdown que no conoce es un error.
+  - Una marca pegada a un signo no se entiende (reglas de CommonMark): entre las dos va U+034F,
+    que no se ve.
+  - Los espacios de los extremos de una línea se pierden (y cuatro delante la hacen código): van
+    como U+00A0. Un salto de línea es `\` al final; si la última línea queda vacía, se pone
+    `<u></u>`, o la barra se ve.
+  - U+E541 es el hueco de interpolación del lector: se quita del texto.
+- **Comprobado**: 2026-12-26 (tests).
+
+### Lista de piezas de distinta altura
+- **Cuándo**: un documento de párrafos y tablas (`ui/doc.slint`).
+- **Cómo**: `ListView` de `std-widgets` con un `for` sobre un `Model` escrito en Rust: solo crea
+  lo que se ve. Para volver al mismo sitio tras buscar, dos listas: la entera se oculta con
+  `visible: false` y la de los resultados sube al principio con cada búsqueda
+  (`changed searches => { self.content-y = 0px; }`).
+- **Ojo**: `row` es una propiedad reservada (la de la rejilla): no sirve como nombre.
+- **Comprobado**: 2026-12-26 (tests).
+
 ## Git y GitHub
 
 ### Flujo de trabajo de una función nueva (regla de oro)
@@ -853,6 +878,20 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   - Con `openpyxl`, lo guardado se comprueba comparando con el original el `value` y el
     `style_id` de cada celda: solo deben diferir las cambiadas.
 - **Comprobado**: 2026-12-25.
+
+### DOCX: leerlo y generar los de prueba
+- **Cómo**: `prodocs-core/src/docx.rs` y `docx/` sobre el paquete ZIP y el lector de XML de
+  `xlsx` (`Package`, `Xml`); el modelo y el enfoque, en `rich.rs`, que sirve para otros
+  formatos con texto seguido. Los de prueba:
+  `cargo run -p prodocs-tests --example docx_fixtures` (con `-- grande <archivo>`, uno largo
+  para medir).
+- **Ojo**:
+  - En el XML de Word los atributos llevan prefijo (`w:val`): `prefixed_attribute`, no
+    `attribute`.
+  - El nombre del estilo (`heading 1`, `Title`) no cambia con el idioma; el identificador
+    (`Ttulo1`), sí.
+  - Lo mismo puede venir dos veces (`mc:AlternateContent`): se lee solo la primera.
+- **Comprobado**: 2026-12-26.
 
 ### Comprobar la lógica contra documentos reales sin exponer sus datos
 - **Cuándo**: algo debe valer para los cuadrantes del usuario y los sintéticos no bastan para

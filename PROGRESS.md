@@ -98,9 +98,11 @@ Actualizado el 2026-12-25:
 
 ### 2026-12-26 — Prompt 18: ver DOCX
 
-Sin el móvil conectado: probado en el emulador. **Publicada la 0.8.0**.
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.8.0** (`ProDOCS.apk` de
+`arm64-v8a`, 21,0 MB, SHA-256 `1089b722…`); lo descargado se ha instalado en el emulador y abre un
+Word.
 
-- **Ver Word** (`feat/docx-ver`): se reconoce por dentro y se ven títulos, párrafos con negrita,
+- **Ver Word** (`feat/docx-ver`, fusión `05b2036`): se reconoce por dentro y se ven títulos, párrafos con negrita,
   cursiva y alineación, listas con viñetas y números, y tablas con celdas combinadas; solo
   lectura. Al buscar quedan los párrafos y filas que coinciden, con los títulos de su sección y,
   en una tabla, la cabecera y su bloque combinado. Lo que no se ve (colores, encabezados,
@@ -114,6 +116,8 @@ Sin el móvil conectado: probado en el emulador. **Publicada la 0.8.0**.
   `tests/reports/2026-12-26-feat-docx-ver.md`. Ningún test que existiera cambia lo que espera
   (cuatro ayudas tienen un caso más para compilar). Dos tests nuevos se corrigieron mientras se
   escribían; el informe dice cuáles y por qué.
+- **Historial**: el prompt 18 se borró también de él; las etiquetas `v0.2.0` a `v0.8.0` se
+  movieron y las versiones siguen publicadas. La rama ya fusionada se borró.
 - **Siguiente**: `prompts/19-markdown-ver.md`.
 
 ### 2026-12-26 — Prompt 17b: buscar en los PDF

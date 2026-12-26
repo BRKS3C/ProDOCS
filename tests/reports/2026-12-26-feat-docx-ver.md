@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/docx-ver`
-- **Commit**: `504c950`
+- **Commit**: `765235c`
 - **Qué cambia**: un DOCX se ve con sus títulos, párrafos, listas y tablas, de solo lectura, y
   se busca en él con enfoque.
 

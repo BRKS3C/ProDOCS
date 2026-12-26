@@ -86,8 +86,11 @@ Actualizado el 2026-12-25:
 ### 2026-12-26 — Prompt 15: ver CSV y TSV, y dos dedos que no tocan
 
 El usuario no estaba: hecho sin preguntar, con el emulador, y apagado del PC al acabar.
-**Publicada la 0.4.0** (`ProDOCS.apk` de `arm64-v8a`, SHA-256 `69006460…`); el APK publicado se
-instaló en el emulador encima del anterior y pasó `view-csv.ps1`.
+**Publicada la 0.4.0** (`ProDOCS.apk` de `arm64-v8a`, SHA-256 `69006460…`). El APK publicado se
+instaló en el emulador encima del anterior. **`view-csv.ps1` no pasa con él** (0 de 8, dos
+veces): al traducir `arm64`, el emulador tarda unos 2,5 s en dibujar la tabla y el guion toca
+antes. Comprobado a mano con más espera: tabla, aviso al tocar y búsqueda, sin cierres. Con el
+APK `x86_64` de las mismas fuentes (antes de subir el número de versión) pasó 8 de 8.
 
 - **Dos dedos** (`fix/toque-dos-dedos`): apoyarlos ya no abre el editor de una línea ni el de una
   celda (lo de la celda, con dos dedos quietos, no se conocía).

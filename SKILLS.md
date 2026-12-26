@@ -339,7 +339,10 @@ Plantilla para cada receta nueva:
   `release.password`), **nunca en el repositorio**. Si se pierde, no habrá más actualizaciones:
   hay que tener una copia fuera del PC. No se crea otra: su huella está en
   `publish-release.ps1`, que se niega a publicar con una distinta. En otro PC se copia la carpeta.
-- **Ojo**: el APK solo lleva `arm64-v8a`; el emulador `x86_64` de Android 37 lo ejecuta igual.
+- **Ojo**: el APK solo lleva `arm64-v8a`; el emulador `x86_64` de Android 37 lo ejecuta igual,
+  pero traduciéndolo: el primer dibujo tarda unos 2,5 s más y los guiones de `tests/android`, que
+  tocan enseguida, fallan con él. Para comprobar lo publicado, hacerlo a mano con esperas largas
+  (los guiones, con el APK `x86_64`).
 - **Comprobado**: 2026-12-26.
 
 ### Que el APK no lleve rutas del PC

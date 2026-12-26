@@ -885,6 +885,23 @@ Plantilla para cada receta nueva:
 
 ## Tests
 
+### Buscar archivos reales para probar
+- **Cuándo**: al probar la app con cualquier formato (decisión del usuario, 2026-12-26). Los
+  inventados siguen siendo los de los tests; los reales destapan lo que hacen otros programas.
+- **Cómo**: en Google (navegador Helium), con *dorks*: `filetype:xls`, `filetype:xlsx`,
+  `filetype:csv`, `filetype:pdf`, `filetype:docx`, combinados con lo que se quiera (`cuadrante
+  turnos`, `calendario laboral`, `presupuesto`) y con `site:gob.es`, `site:edu` u otros. Se
+  descargan con `curl`, cada uno en una carpeta nueva del scratchpad, y se compara lo que lee la
+  app con lo que lee otro lector (`xlrd`, `openpyxl`…).
+- **Ojo**:
+  - Se eligen documentos publicados a propósito (datos abiertos, plantillas, ejemplos). Si uno
+    trae datos de personas concretas, se descarta.
+  - **Nunca se suben al repositorio** (es público y no tienen licencia libre), ni se copia en la
+    documentación lo que dicen. Si uno destapa un fallo, se reproduce con un archivo inventado.
+  - Son archivos de desconocidos: solo se leen; no se abren con nada que ejecute macros. Python,
+    con `-I`. Al acabar, se borran.
+- **Comprobado**: 2026-12-26.
+
 ### Añadir un archivo de prueba (fixture)
 - **Cómo**: copiarlo en `tests/fixtures/<categoría>/<formato>/` y anotar su origen y
   licencia en `tests/fixtures/README.md`.
@@ -939,6 +956,25 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   - Con `openpyxl`, lo guardado se comprueba comparando con el original el `value` y el
     `style_id` de cada celda: solo deben diferir las cambiadas.
 - **Comprobado**: 2026-12-25.
+
+### XLS: leerlo y generar los de prueba
+- **Cómo**: `prodocs-core/src/xlsx/biff.rs` y `biff/` (registros, cadenas y hojas) sobre la crate
+  `cfb`, al mismo modelo que XLSX. Los de prueba los escribe a la vez que los XLSX
+  `cargo run -p prodocs-tests --example xlsx_fixtures` (`xlsx_fixtures/xls.rs`, escrito a mano).
+- **Comprobarlo con un lector independiente**: `xlrd` en un entorno temporal (`python -m venv
+  <scratchpad>/oracle`, `pip install xlrd xlwt openpyxl`), comparando con `openpyxl` el `.xlsx`
+  gemelo. Y para probar con los cuadrantes reales sin tocarlos: convertirlos a `.xls` con `xlwt`
+  (otro escritor) en el scratchpad y comparar lo que enseña la app de cada uno, imprimiendo solo
+  recuentos; borrar las copias al acabar.
+- **Ojo**:
+  - La fuente número 4 no existe: a partir de ella, la posición de una fuente es su número menos 1.
+  - La negrita la dice el grosor (≥ 600), no el bit del `FONT`; `xlrd` la saca del bit
+    (`font.bold`), así que al compararla se mira `font.weight`.
+  - Una cadena partida en `CONTINUE` repite al principio si va en uno o dos bytes por letra, y el
+    ancho puede cambiar de un trozo a otro.
+  - `PANE` cuenta desde donde estaba desplazada la primera vista (`WINDOW2`), como en XLSX.
+  - Un corte de pocos bytes puede caer en el relleno del último sector: el libro está entero.
+- **Comprobado**: 2026-12-26.
 
 ### DOCX: leerlo y generar los de prueba
 - **Cómo**: `prodocs-core/src/docx.rs` y `docx/` sobre el paquete ZIP y el lector de XML de

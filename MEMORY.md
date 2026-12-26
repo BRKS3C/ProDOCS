@@ -43,6 +43,9 @@ se borra.
   qué hay delante (`Send-Input` de `tests/android/input.ps1`); ningún guion improvisado sin esa
   protección (uno tocó su pantalla de inicio). (2026-12-26)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
+- **Para probar la app, archivos reales de Internet** (PDF, XLSX, XLS, CSV, Word, imágenes…),
+  buscados en Google con *dorks* (`filetype:`, `site:`…), además de los inventados. Receta en
+  `SKILLS.md`, «Buscar archivos reales para probar». (2026-12-26)
 - **Para ahorrar tokens, graphify** (2026-12-18): él construye el grafo con `/graphify`; si existe
   `graphify-out/`, se pregunta al grafo antes de leer código, en todas las sesiones (`CLAUDE.md`,
   «Al empezar cada sesión»). (2026-12-26)

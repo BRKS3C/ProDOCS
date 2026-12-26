@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/zip-ver`
-- **Commit**: `dfbff87`
+- **Commit**: `de2194a`
 - **Qué cambia**: un `.zip` enseña la lista de lo que lleva, se busca por nombre, cada archivo se
   abre con su vista (de solo lectura) y Atrás vuelve a la lista.
 

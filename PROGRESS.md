@@ -5,7 +5,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan; lo siguiente es ver PDF.
+- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan y los PDF se ven; lo siguiente es buscar
+  en los PDF.
 - **Último hito**: **publicada la 0.5.0** en las *releases*
   (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se editan las celdas de los CSV y TSV.
   Cada cambio de la app que llegue a `main` se publica como versión nueva.
@@ -15,6 +16,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app.
 - **Por probar por ti**:
+  - **Ver un PDF** en tu móvil: desplazar, ampliar con los dedos y que la letra salga nítida (el
+    móvil no estaba conectado: probado en el emulador). Con esto la app pasa de 14 a 20 MB.
   - La actualización en tu móvil (comprobada entera en el emulador, no en el móvil).
   - **Editar un CSV** y guardarlo (el móvil no estaba conectado: probado en el emulador).
   - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
@@ -46,7 +49,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/17-pdf-ver.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/17b-pdf-buscar.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -79,6 +82,20 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 17: ver PDF
+
+Sin el móvil conectado: probado en el emulador.
+
+- **Ver PDF** (`feat/pdf-ver`): página a página, con dos dedos hasta cinco veces, «Página 3 de 20»
+  y «Solo lectura». Con contraseña o dañado se ve como bytes y dice por qué. Lo dibuja `hayro`
+  (Rust entero); lo decidido y las medidas, en `PLANS.md`, «Ver PDF».
+- **Elegido sin preguntarte** (se puede cambiar): la app pesa 5,8 MB más, 0,9 de ellos para que un
+  PDF que haga fallar al dibujo se avise en vez de cerrar la app; buscar en PDF queda para
+  `prompts/17b`, y mientras no hay caja de búsqueda.
+- **Tests**: 562 en verde; informe `tests/reports/2026-12-26-feat-pdf-ver.md`. En el emulador,
+  `view-pdf.ps1` (nuevo) 8 de 8, `view-csv` y `zoom` en verde, y dos PDF públicos reales.
+- **Siguiente**: `prompts/17b-pdf-buscar.md`.
 
 ### 2026-12-26 — Grafo del repositorio (graphify)
 

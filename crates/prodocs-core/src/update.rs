@@ -1,5 +1,8 @@
-//! La app se actualiza sola desde las versiones publicadas: qué versión hay, qué se descarga y
-//! cuándo se puede instalar. Lo que necesita Android (la red y el instalador) está en la app.
+//! La app se actualiza sola desde las versiones publicadas: qué versión hay, qué se descarga,
+//! cuánto va y cuándo se puede instalar. Lo que necesita Android (la red y el instalador) está en
+//! la app.
+
+use std::io::{self, Read, Write};
 
 use serde_json::{Value, json};
 
@@ -136,6 +139,69 @@ impl History {
     }
 }
 
+/// Cuánto va de `total`, de 0 a 100. Solo es 100 cuando está todo.
+pub fn percent(done: u64, total: u64) -> u8 {
+    if done >= total {
+        return 100;
+    }
+    (u128::from(done) * 100 / u128::from(total)) as u8
+}
+
+/// Lee o escribe en `inner` contando los bytes, y cada vez que cambia el porcentaje de `total` se
+/// lo dice a `report`.
+pub struct Counted<T, F> {
+    inner: T,
+    done: u64,
+    total: u64,
+    told: Option<u8>,
+    report: F,
+}
+
+impl<T, F: FnMut(u8)> Counted<T, F> {
+    pub fn new(inner: T, total: u64, report: F) -> Self {
+        Counted {
+            inner,
+            done: 0,
+            total,
+            told: None,
+            report,
+        }
+    }
+
+    pub fn into_inner(self) -> T {
+        self.inner
+    }
+
+    fn count(&mut self, bytes: usize) {
+        self.done = self.done.saturating_add(bytes as u64);
+        let now = percent(self.done, self.total);
+        if self.told != Some(now) {
+            self.told = Some(now);
+            (self.report)(now);
+        }
+    }
+}
+
+impl<T: Read, F: FnMut(u8)> Read for Counted<T, F> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let read = self.inner.read(buffer)?;
+        self.count(read);
+        Ok(read)
+    }
+}
+
+impl<T: Write, F: FnMut(u8)> Write for Counted<T, F> {
+    fn write(&mut self, buffer: &[u8]) -> io::Result<usize> {
+        let written = self.inner.write(buffer)?;
+        self.count(written);
+        Ok(written)
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        self.inner.flush()
+    }
+}
+
 /// Qué actividad de la app manda. Android crea otra con cada «Abrir con» y avisa de que la
 /// anterior se ha detenido *después* de que la nueva esté a la vista: ese aviso no es salir.
 #[derive(Debug, Clone, Copy)]
@@ -245,6 +311,13 @@ pub fn requested_step(current: Version, found: Version, now: Situation) -> Step 
     } else {
         Step::Wait
     }
+}
+
+/// Si la app tiene que volver a abrirse sola al terminar de instalar, para enseñar las novedades:
+/// cuando se pidió con «Actualizar» o se instala con ella a la vista. La que se instala sola al
+/// salir no: saltaría delante de quien ya está en otra cosa.
+pub fn reopens(requested: bool, now: Situation) -> bool {
+    requested || now.foreground
 }
 
 #[cfg(test)]
@@ -596,6 +669,73 @@ mod tests {
     fn asking_for_the_version_already_there_does_nothing() {
         for found in ["0.2.0", "0.1.9"] {
             assert_eq!(requested(found, HOME), Step::Nothing);
+        }
+    }
+
+    #[test]
+    fn the_percentage_only_reaches_one_hundred_when_it_is_all_there() {
+        for (done, total, expected) in [
+            (0, 200, 0),
+            (1, 200, 0),
+            (2, 200, 1),
+            (100, 200, 50),
+            (199, 200, 99),
+            (200, 200, 100),
+            (500, 200, 100),
+            (0, 0, 100),
+            (u64::MAX / 2, u64::MAX, 49),
+        ] {
+            assert_eq!(percent(done, total), expected, "{done} de {total}");
+        }
+    }
+
+    #[test]
+    fn progress_is_told_once_per_percent_while_writing() {
+        let mut told = Vec::new();
+        let mut sink = Counted::new(Vec::new(), 1000, |percent| told.push(percent));
+        for _ in 0..1000 {
+            sink.write_all(&[7]).unwrap();
+        }
+        let written = sink.into_inner();
+        assert_eq!(written, vec![7; 1000], "lo escrito no cambia");
+        assert_eq!(told, (0..=100).collect::<Vec<u8>>());
+    }
+
+    #[test]
+    fn progress_is_told_while_reading() {
+        let source: Vec<u8> = (0..=255).cycle().take(300_000).collect();
+        let mut told = Vec::new();
+        let mut reader = Counted::new(source.as_slice(), 300_000, |percent| told.push(percent));
+        let mut read = Vec::new();
+        let mut chunk = [0; 30_000];
+        loop {
+            match reader.read(&mut chunk).unwrap() {
+                0 => break,
+                length => read.extend_from_slice(&chunk[..length]),
+            }
+        }
+        assert!(reader.into_inner().is_empty(), "se ha leído todo");
+        assert_eq!(read, source, "lo leído no cambia");
+        assert_eq!(told, [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
+    }
+
+    // Instalar cierra la app: se vuelve a abrir sola para enseñar las novedades, salvo la que se
+    // instala al salir, que saltaría delante de quien ya está en otra cosa.
+    #[test]
+    fn it_opens_again_if_it_was_asked_for_or_done_in_view() {
+        for silent_allowed in [false, true] {
+            let in_view = Situation {
+                silent_allowed,
+                ..HOME
+            };
+            let away = Situation {
+                foreground: false,
+                ..in_view
+            };
+            assert!(reopens(true, in_view), "con el botón");
+            assert!(reopens(true, away), "con el botón, aunque se haya ido");
+            assert!(reopens(false, in_view), "a la vista");
+            assert!(!reopens(false, away), "al salir");
         }
     }
 

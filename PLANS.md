@@ -600,11 +600,19 @@ Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambia
 - Al tocarlo se actualiza en ese momento: aunque antes se rechazara esa versión o ya se hubiera
   preguntado por ella (`prodocs_core::update::requested_step`). Si aún se está descargando, lo
   dice y se instala al terminar; si la descarga o la instalación fallan, también lo dice.
-- Antes de cerrarse avisa de que la app se cerrará y de que hay que volver a abrirla.
-- **Pedido y pendiente** (2026-12-26, `prompts/20b`): animaciones en el botón, barra de progreso
-  y que la app se vuelva a abrir sola para enseñar las novedades.
 - La actualización automática se queda como estaba: lo rechazado no se descarga hasta que se toca
   el botón.
+- **Animaciones** (pedidas el 2026-12-26; cuáles las eligió Claude y se pueden cambiar): al salir
+  el botón, después cada 5 s y al tocarlo, lo cruza una franja de luz (0,9 s) y de su borde sale
+  un aro del color de acento que se apaga. Entre una vez y otra está quieto y no se redibuja nada.
+  El botón no cambia de sitio ni de tamaño.
+- **Barra de progreso** (pedida el 2026-12-26): en el aviso de la actualización, con el
+  porcentaje de la descarga y después el de la entrega al instalador. Mientras Android instala no
+  hay porcentaje (no lo dice) y un tramo cruza la barra. El aviso se puede cerrar: al tocar otra
+  vez el botón vuelve con lo que lleve.
+- **Se vuelve a abrir sola** (pedido el 2026-12-26) para enseñar las novedades cuando se pidió
+  con el botón o se instaló con la app a la vista (`prodocs_core::update::reopens`). La que se
+  instala sola al salir de la app no: saltaría delante de quien ya está en otra cosa.
 
 ### Novedades tras actualizarse
 

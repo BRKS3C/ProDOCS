@@ -224,15 +224,15 @@ impl Context {
         })
     }
 
-    /// Entrega el APK de `source` al instalador del sistema. Con `ask`, lo que conteste llega a la
-    /// app, que tiene que estar a la vista para enseñar la confirmación; sin él, a nadie: no se
-    /// puede abrir la app por su cuenta. `on_session` recibe el número de la sesión antes de
+    /// Entrega el APK de `source` al instalador del sistema. Con `answer`, lo que conteste llega a
+    /// la actividad: la confirmación, si hace falta, y el final, que la vuelve a abrir. Sin él, a
+    /// nadie, y la app se queda cerrada. `on_session` recibe el número de la sesión antes de
     /// entregarla.
     pub fn install(
         &self,
         source: &mut dyn Read,
         length: u64,
-        ask: bool,
+        answer: bool,
         on_session: impl FnOnce(i32),
     ) -> io::Result<()> {
         let mut failed = None;
@@ -331,7 +331,7 @@ impl Context {
                 env.call_method(&session, jni_str!("abandon"), jni_sig!("()V"), &[])?;
                 return Ok(());
             }
-            let sender = status_sender(env, context, sdk, id, ask)?;
+            let sender = status_sender(env, context, sdk, id, answer)?;
             env.call_method(
                 &session,
                 jni_str!("commit"),
@@ -438,7 +438,7 @@ fn status_sender<'local>(
     context: &JObject,
     sdk: i32,
     id: i32,
-    ask: bool,
+    answer: bool,
 ) -> jni::errors::Result<JObject<'local>> {
     let action = env.new_string(STATUS)?;
     let intent = env.new_object(
@@ -447,7 +447,7 @@ fn status_sender<'local>(
         &[JValue::Object(&action)],
     )?;
     let package = env.new_string(PACKAGE)?;
-    if ask {
+    if answer {
         let activity = env.new_string(ACTIVITY)?;
         env.call_method(
             &intent,
@@ -479,7 +479,7 @@ fn status_sender<'local>(
         JValue::Object(&intent),
         JValue::Int(flags),
     ];
-    let pending = if ask && sdk >= 34 {
+    let pending = if answer && sdk >= 34 {
         // Desde Android 14, quien crea el aviso tiene que permitir que abra la app, aunque esté a
         // la vista. No la abre si está en segundo plano.
         let options = env
@@ -516,7 +516,7 @@ fn status_sender<'local>(
         )?
         .l()?
     } else {
-        let kind = if ask {
+        let kind = if answer {
             jni_str!("getActivity")
         } else {
             jni_str!("getBroadcast")

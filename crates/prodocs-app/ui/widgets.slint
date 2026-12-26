@@ -79,6 +79,96 @@ export component PrimaryButton inherits Rectangle {
     }
 }
 
+/// El botón «Actualizar». Brilla al salir, de vez en cuando y al tocarlo, con un aro que se abre
+/// desde el borde. Entre una vez y otra está quieto y no se redibuja nada.
+export component UpdateButton inherits Rectangle {
+    callback clicked;
+
+    /// Cada brillo suma uno: la animación va de un entero al siguiente.
+    property <int> shines;
+    property <float> turn: self.shines;
+    animate turn { duration: 900ms; easing: ease-in-out; }
+    /// Por dónde va el brillo de ahora, de 0 a 1. Quieto, 0: fuera de la vista.
+    property <float> phase: mod(self.turn, 1);
+
+    height: 48px;
+    min-width: button.min-width;
+    horizontal-stretch: 0;
+
+    Timer {
+        // El primero, nada más salir; después, a ratos.
+        interval: root.shines == 0 ? 200ms : 5s;
+        running: true;
+        triggered => { root.shines += 1; }
+    }
+
+    button := PrimaryButton {
+        width: parent.width;
+        text: "Actualizar";
+        clicked => {
+            root.shines += 1;
+            root.clicked();
+        }
+    }
+
+    // Una franja de luz que cruza el botón, sin salirse de su forma.
+    Rectangle {
+        border-radius: button.border-radius;
+        clip: true;
+
+        shine := Rectangle {
+            x: -self.width + root.phase * (parent.width + self.width);
+            width: 56px;
+            background: @linear-gradient(110deg, #ffffff00 20%, #ffffff8c 50%, #ffffff00 80%);
+        }
+    }
+
+    // El aro crece y se apaga a la vez.
+    Rectangle {
+        property <length> grow: root.phase * 6px;
+        x: -self.grow;
+        y: -self.grow;
+        width: parent.width + 2 * self.grow;
+        height: parent.height + 2 * self.grow;
+        border-radius: self.height / 2;
+        border-width: 2px;
+        border-color: Theme.accent;
+        opacity: root.phase == 0 ? 0 : 1 - root.phase;
+    }
+}
+
+/// Barra de progreso, de 0 a 100. Con `percent` negativo no se sabe cuánto queda y un tramo la
+/// cruza una y otra vez.
+export component ProgressBar inherits Rectangle {
+    in property <int> percent: -1;
+    property <bool> known: self.percent >= 0;
+
+    height: 8px;
+    border-radius: 4px;
+    background: Theme.field;
+    clip: true;
+    accessible-role: progress-indicator;
+    accessible-label: "Progreso";
+    accessible-value: self.known ? "\{self.percent}" : "";
+    accessible-value-minimum: 0;
+    accessible-value-maximum: 100;
+
+    fill := Rectangle {
+        x: 0px;
+        width: root.known ? root.width * min(root.percent, 100) / 100 : 0px;
+        border-radius: root.border-radius;
+        background: Theme.accent;
+        animate width { duration: 200ms; easing: ease-out; }
+    }
+
+    if !root.known: Rectangle {
+        x: -self.width + mod(animation-tick() / 1.2s, 1) * (root.width + self.width);
+        width: root.width * 0.35;
+        border-radius: root.border-radius;
+        background: Theme.accent;
+    }
+}
+
 /// Botón secundario: solo el texto.
 export component TextButton inherits Rectangle {
     in property <string> text;
@@ -118,8 +208,12 @@ export component Dialog inherits Rectangle {
     /// Las barras del sistema, que el aviso no pisa.
     in property <length> inset-top;
     in property <length> inset-bottom;
-    /// Lo que le queda al texto: la pantalla menos márgenes, título y botones.
-    property <length> room: max(48px, self.height - self.inset-top - self.inset-bottom - heading.preferred-height - 136px);
+    /// Hay algo en marcha: bajo el texto va una barra con lo que lleva (`percent`, -1 si no se
+    /// sabe).
+    in property <bool> working;
+    in property <int> percent: -1;
+    /// Lo que le queda al texto: la pantalla menos márgenes, título, barra y botones.
+    property <length> room: max(48px, self.height - self.inset-top - self.inset-bottom - heading.preferred-height - 136px - (self.working ? 46px : 0px));
 
     background: #00000099;
 
@@ -158,6 +252,21 @@ export component Dialog inherits Rectangle {
                         font-size: 15px;
                         wrap: word-wrap;
                     }
+                }
+            }
+
+            if root.working: VerticalLayout {
+                spacing: 6px;
+
+                ProgressBar {
+                    percent: root.percent;
+                }
+
+                Text {
+                    text: root.percent >= 0 ? "\{root.percent} %" : "";
+                    color: Theme.muted;
+                    font-size: 13px;
+                    horizontal-alignment: right;
                 }
             }
 

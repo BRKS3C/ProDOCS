@@ -91,7 +91,8 @@ $turnosFile = Join-Path $fixtures $turnos
 $stockFile = Join-Path $fixtures $stock
 
 # C2: 7,5 -> 9,25. B3: noche -> tarde. D4: entre comillas, que se quedan. C5: una celda que su fila
-# no tiene, con el separador justo delante. La n con tilde sale de su codigo: este archivo es ASCII.
+# no tiene, con el separador justo delante. D3: dos lineas, a las que se anade un 2 sin tocar el fin
+# de linea de dentro. La n con tilde sale de su codigo: este archivo es ASCII.
 $n = [string][char]0x00F1
 $i = [string][char]0x00ED
 $bytes = [IO.File]::ReadAllBytes($turnosFile)
@@ -99,6 +100,7 @@ $bytes = Edit-Bytes $bytes (Get-Utf8 ';7,5;') (Get-Utf8 ';9,25;')
 $bytes = Edit-Bytes $bytes (Get-Utf8 "Sol${i}s;noche;") (Get-Utf8 "Sol${i}s;tarde;")
 $bytes = Edit-Bytes $bytes (Get-Utf8 '"dijo ""vale"""') (Get-Utf8 '"ok"')
 $bytes = Edit-Bytes $bytes (Get-Utf8 "Pe${n}a;ma${n}ana`r`n") (Get-Utf8 "Pe${n}a;ma${n}ana;5`r`n")
+$bytes = Edit-Bytes $bytes (Get-Utf8 "ver`r`nel cuadro`"") (Get-Utf8 "ver`r`nel cuadro2`"")
 $expectedTurnos = Join-Path $local 'esperado-turnos.csv'
 [IO.File]::WriteAllBytes($expectedTurnos, $bytes)
 
@@ -111,7 +113,7 @@ $expectedStock = Join-Path $local 'esperado-inventario.tsv'
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 9
+$expectedChecks = 10
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -242,6 +244,8 @@ try {
     Set-Cell $shiftAt 5 'tarde' 'turno' -Enter
     Set-Cell $noteAt 11 'ok' 'nota'
     Set-Cell $shortAt 0 '5' 'fila-corta'
+    # D3 esta en la columna de la nota y en la fila del turno.
+    Set-Cell @($noteAt[0], $shiftAt[1]) 0 '2' 'dos-lineas'
     Start-Sleep -Seconds 1
     Save-Screen '2-sin-guardar'
     Save-Table $turnos $expectedTurnos 'guardar el CSV'

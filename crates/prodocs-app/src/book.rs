@@ -280,8 +280,10 @@ fn find(open: &mut Open) -> Option<Vec<Found>> {
 /// Se ha tocado una celda: se abre su editor o se dice por qué no se puede cambiar.
 fn edit(ui: &MainWindow, row: usize, x: f32) {
     let data = ui.global::<BookData>();
+    let mut table = false;
     let target = shown(&data, |tabs| {
         let mut open = tabs.open.borrow_mut();
+        table = open.book.is_table();
         let column = open.grid.column_at(x)?;
         let target = open.book.target(&open.grid, row, column)?;
         open.target = target.as_ref().ok().cloned();
@@ -291,7 +293,12 @@ fn edit(ui: &MainWindow, row: usize, x: f32) {
     let viewer = ui.global::<ViewerData>();
     match target {
         None => {}
-        Some(Err(EditError::ReadOnly)) => crate::viewer::refuse(&viewer),
+        Some(Err(EditError::ReadOnly)) => {
+            if table {
+                log::info!("no se puede cambiar: es una tabla de solo lectura");
+            }
+            crate::viewer::refuse(&viewer);
+        }
         Some(Err(why)) => {
             // Los motivos dicen qué clase de celda es, nunca lo que hay en ella.
             log::info!("no se puede cambiar: {why:?}");

@@ -43,7 +43,9 @@ se borra.
   qué hay delante (`Send-Input` de `tests/android/input.ps1`); ningún guion improvisado sin esa
   protección (uno tocó su pantalla de inicio). (2026-12-26)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
-- Para ahorrar tokens en código grande, usar **graphify**. (2026-12-18)
+- **Para ahorrar tokens, graphify** (2026-12-18): él construye el grafo con `/graphify`; si existe
+  `graphify-out/`, se pregunta al grafo antes de leer código, en todas las sesiones (`CLAUDE.md`,
+  «Al empezar cada sesión»). (2026-12-26)
 - **No quiere aceptar avisos de UAC** (quiere poder no estar delante del PC): lo que necesite
   administrador va por la tarea `\Claude\AdminRunner`, aquí y en ReWALL. (2026-12-18)
 - **El navegador del MCP se cierra en cuanto deja de hacer falta**, para que no se quede en

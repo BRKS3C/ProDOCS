@@ -5,19 +5,18 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 5 en marcha. Los CSV y TSV ya se ven; falta editarlos.
-- **Último hito**: **publicada la 0.4.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): los CSV y TSV se ven como tabla y
-  apoyar dos dedos ya no abre el editor. Cada cambio de la app que llegue a `main` se publica
-  como versión nueva.
+- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan; lo siguiente es ver PDF.
+- **Último hito**: **publicada la 0.5.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se editan las celdas de los CSV y TSV.
+  Cada cambio de la app que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: está instalada la 0.3.0 publicada. Al abrirla buscará **la 0.4.0**, que pedirá una
-  vez permiso para «instalar apps desconocidas»; con él, las siguientes se instalan solas al
-  salir de la app.
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.5.0**; la primera
+  vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
+  al salir de la app.
 - **Por probar por ti**:
-  - La actualización en tu móvil, ahora que ha salido la 0.4.0 (comprobada entera en el
-    emulador, no en el móvil).
+  - La actualización en tu móvil (comprobada entera en el emulador, no en el móvil).
+  - **Editar un CSV** y guardarlo (el móvil no estaba conectado: probado en el emulador).
   - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
     Mira si se abre en la propia app de Proton Drive y, si es así, márcalo disponible sin
     conexión.
@@ -80,6 +79,22 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 16: editar celdas de CSV y TSV
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.5.0** (`ProDOCS.apk` de
+`arm64-v8a`, SHA-256 `929df9dd…`); el APK descargado se instaló en el emulador y editó y guardó
+un CSV sin tocar nada más.
+
+- **Editar CSV y TSV** (`feat/csv-editar`): tocar una celda, cambiarla y «Guardar». Solo cambian
+  los bytes de esa celda. Lo decidido, en `PLANS.md`, «Editar celdas de CSV y TSV».
+- **Tests**: 535 en verde; informe `tests/reports/2026-12-26-feat-csv-editar.md`. Sustituidos los
+  dos que decían que un CSV no se editaba, como pedía el prompt. En el emulador, `edit-csv.ps1`
+  (nuevo) 10 de 10, «Guardar una copia» a mano y `view-csv`, `edit-xlsx`, `edit-save` y
+  `view-xlsx` en verde.
+- **Pedido durante el prompt**: botón de actualizar y mensaje de novedades (`prompts/20`), y que
+  se consulte el grafo de graphify antes de leer código (`CLAUDE.md`). El grafo lo construirás tú.
+- **Siguiente**: `prompts/17-pdf-ver.md`.
 
 ### 2026-12-26 — Prompt 15: ver CSV y TSV, y dos dedos que no tocan
 

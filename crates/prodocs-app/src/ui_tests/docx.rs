@@ -77,7 +77,10 @@ fn un_word_se_abre_con_sus_titulos_parrafos_listas_y_tablas_y_dice_que_es_de_sol
         "Word · {} · Solo lectura",
         prodocs_core::document::size_text(REPORT.len() as u64)
     );
-    assert!(seen(&ui, &description).is_some(), "no se ve «{description}»");
+    assert!(
+        seen(&ui, &description).is_some(),
+        "no se ve «{description}»"
+    );
     assert!(by_label(&ui, "Guardar").is_none());
     assert!(by_label(&ui, "informe.docx").is_some(), "el nombre arriba");
 }
@@ -112,7 +115,13 @@ fn al_buscar_queda_lo_que_coincide_con_los_titulos_de_su_seccion() {
     ] {
         assert!(seen(&ui, label).is_some(), "no se ve «{label}»");
     }
-    for label in [MEETING, "Ana Ejemplo", "Tareas", "Revisar el almacén", "Anexo"] {
+    for label in [
+        MEETING,
+        "Ana Ejemplo",
+        "Tareas",
+        "Revisar el almacén",
+        "Anexo",
+    ] {
         assert!(seen(&ui, label).is_none(), "sobra «{label}»");
     }
 }
@@ -135,7 +144,7 @@ fn lo_que_esta_muy_abajo_se_encuentra_sin_desplazarse() {
 fn al_salir_de_la_busqueda_se_vuelve_a_todo_donde_se_estaba() {
     let ui = window();
     open_docx(&ui, REPORT);
-    for _ in 0..3 {
+    for _ in 0..2 {
         scroll(&ui, -500.0);
     }
     let note = "Nota número 12: texto inventado para llenar la página, con bastantes palabras \

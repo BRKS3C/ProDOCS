@@ -4,9 +4,15 @@
 //! las imágenes (se dice dónde hay una), los encabezados y pies de página, las notas ni el
 //! diseño de la página.
 
+mod numbering;
+mod reader;
+mod styles;
+
 use std::fmt;
 
 use crate::rich::RichDoc;
+use crate::xlsx;
+use crate::xlsx::read::{Package, relations, relations_part};
 
 /// Por qué no se puede leer un documento.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,16 +40,65 @@ impl fmt::Display for Error {
     }
 }
 
+/// El paquete de un documento es como el de un libro, y falla por lo mismo.
+impl From<xlsx::Error> for Error {
+    fn from(error: xlsx::Error) -> Error {
+        match error {
+            xlsx::Error::NotZip => Error::NotZip,
+            xlsx::Error::Damaged(part) => Error::Damaged(part),
+            xlsx::Error::TooLarge => Error::TooLarge,
+            xlsx::Error::OldOrProtected | xlsx::Error::NotWorkbook | xlsx::Error::Binary => {
+                Error::NotDocument
+            }
+        }
+    }
+}
+
 /// Lee un documento. `bytes` no se modifica.
 pub fn read(bytes: &[u8]) -> Result<RichDoc, Error> {
-    todo!("{}", bytes.len())
+    let mut package = Package::open(bytes)?;
+    // El paquete dice dónde está el documento; casi siempre, en `word/document.xml`.
+    let main = match package.part("_rels/.rels")? {
+        Some(xml) => relations(&xml, "_rels/.rels", "")?
+            .into_iter()
+            .find(|relation| relation.kind.ends_with("/officeDocument"))
+            .map(|relation| relation.target),
+        None => None,
+    };
+    let main = main.unwrap_or_else(|| "word/document.xml".to_owned());
+    // Un libro binario no es un documento dañado.
+    if !main.ends_with(".xml") {
+        return Err(Error::NotDocument);
+    }
+    let Some(text) = package.part(&main)? else {
+        return Err(Error::NotDocument);
+    };
+
+    // Sin los estilos o la numeración, o con ellos dañados, se lee igual, sin lo que ponen.
+    let links_part = relations_part(&main);
+    let links = package
+        .part(&links_part)
+        .ok()
+        .flatten()
+        .and_then(|xml| relations(&xml, &links_part, &main).ok())
+        .unwrap_or_default();
+    let styles = package
+        .optional(&links, "/styles", styles::read)
+        .unwrap_or_default();
+    let numbering = package
+        .optional(&links, "/numbering", numbering::read)
+        .unwrap_or_default();
+
+    let blocks = reader::read(&text, &main, &styles, &numbering)?;
+    Ok(RichDoc::new(blocks))
 }
 
 #[cfg(test)]
 pub(crate) mod testing {
     use crate::xlsx::testing::zip_of;
 
-    const RELATIONSHIPS: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const RELATIONSHIPS: &str =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 
     pub(crate) fn document(body: &str) -> String {
         format!(
@@ -99,9 +154,7 @@ mod tests {
     }
 
     fn r(properties: &str, text: &str) -> String {
-        format!(
-            "<w:r><w:rPr>{properties}</w:rPr><w:t xml:space=\"preserve\">{text}</w:t></w:r>"
-        )
+        format!("<w:r><w:rPr>{properties}</w:rPr><w:t xml:space=\"preserve\">{text}</w:t></w:r>")
     }
 
     fn style(kind: &str, id: &str, name: &str, inside: &str) -> String {
@@ -159,7 +212,10 @@ mod tests {
     #[test]
     fn los_parrafos_se_leen_con_su_texto_tal_cual() {
         let body = [
-            p("", &(r("", "Año ") + &r("", "  señalado &amp; &#8364; &lt;ya&gt; "))),
+            p(
+                "",
+                &(r("", "Año ") + &r("", "  señalado &amp; &#8364; &lt;ya&gt; ")),
+            ),
             p(
                 "",
                 "<w:r><w:t>a</w:t><w:tab/><w:t>b</w:t><w:br/><w:t>c</w:t>\
@@ -290,9 +346,7 @@ mod tests {
 
     fn item(list: u32, level: u8, text: &str) -> String {
         p(
-            &format!(
-                "<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{list}\"/></w:numPr>"
-            ),
+            &format!("<w:numPr><w:ilvl w:val=\"{level}\"/><w:numId w:val=\"{list}\"/></w:numPr>"),
             &r("", text),
         )
     }
@@ -434,10 +488,7 @@ mod tests {
              <w:tr>{}</w:tr></w:tbl>",
             text_cell("Nombre"),
             text_cell("Hora"),
-            tc(
-                "<w:vMerge w:val=\"restart\"/>",
-                &p("", &r("<w:b/>", "Ana"))
-            ),
+            tc("<w:vMerge w:val=\"restart\"/>", &p("", &r("<w:b/>", "Ana"))),
             text_cell("Entrada"),
             tc("<w:vMerge/>", "<w:p/>"),
             tc("", &(p("", &r("", "Salida")) + &p("", &r("", "tarde")))),
@@ -477,7 +528,10 @@ mod tests {
         let table = table_of(&docx(&body));
         assert_eq!(table.columns, [0.5, 0.5]);
         let first = table.rows[0].cells[0].text();
-        assert!(first.contains("dentro") && first.contains("también"), "{first}");
+        assert!(
+            first.contains("dentro") && first.contains("también"),
+            "{first}"
+        );
     }
 
     #[test]
@@ -574,6 +628,11 @@ mod tests {
         assert_eq!(
             read(&zip_of(&[("notas.txt", "hola")])).err(),
             Some(Error::NotDocument)
+        );
+        assert_eq!(
+            read(&zip_of(&[("word/document.xml", "<w:document/>")])).err(),
+            Some(Error::NotDocument),
+            "sin cuerpo"
         );
         let broken = zip_of(&[("word/document.xml", "<w:document><w:body><w:p>")]);
         assert_eq!(

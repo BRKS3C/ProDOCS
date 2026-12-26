@@ -1,11 +1,14 @@
 //! Qué se enseña de un archivo, mirando lo que lleva dentro: un libro de Excel como hoja de
-//! cálculo, un PDF por sus páginas y lo demás, como texto o en hexadecimal. Solo un CSV o un TSV
+//! cálculo, un documento de Word con su formato, un PDF por sus páginas y lo demás, como texto o
+//! en hexadecimal. Solo un CSV o un TSV
 //! necesita además que el nombre o el tipo lo sugieran: por dentro es un texto como otro.
 
 use crate::book::Book;
 use crate::csv::{self, CsvTable};
 use crate::document::Document;
+use crate::docx;
 use crate::pdf::{self, PdfFile, Sniff};
+use crate::rich::{RichDoc, RichFile};
 use crate::view::View;
 use crate::xlsx::{self, Workbook};
 
@@ -14,6 +17,8 @@ pub enum Content {
     Rows(View),
     Book(Book),
     Pdf(PdfFile),
+    /// Un documento con formato, de solo lectura.
+    Rich(RichFile),
 }
 
 impl From<View> for Content {
@@ -22,8 +27,8 @@ impl From<View> for Content {
     }
 }
 
-/// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro, un PDF o una
-/// tabla que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
+/// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro, un documento,
+/// un PDF o una tabla que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
 pub fn prepare(document: Document, width: usize) -> Content {
     let sniffed = pdf::sniff(&document.bytes);
     if sniffed != Sniff::Other {
@@ -36,7 +41,15 @@ pub fn prepare(document: Document, width: usize) -> Content {
             Err(_) => {}
         }
     }
-    let mut why = match workbook(&document.bytes) {
+    let found = match word(&document.bytes) {
+        Found::Nothing => workbook(&document.bytes),
+        found => found,
+    };
+    let mut why = match found {
+        Found::Rich(doc) => {
+            let size = document.bytes.len() as u64;
+            return Content::Rich(RichFile::new(document.name, size, "Word", doc));
+        }
         Found::Book(workbook) => {
             let size = document.bytes.len() as u64;
             let book = Book::new(document.name.clone(), size, workbook);
@@ -69,15 +82,31 @@ fn rows(document: Document, width: usize, why: Option<String>) -> Content {
 
 enum Found {
     Book(Workbook),
-    /// Era un libro, pero no se puede leer.
+    Rich(RichDoc),
+    /// Era un libro o un documento, pero no se puede leer.
     Broken(String),
-    /// No es un libro.
+    /// No es ni un libro ni un documento.
     Nothing,
 }
 
 /// Así empiezan un ZIP con algo dentro y los archivos de Office antiguos.
 const ZIP: &[u8] = b"PK\x03\x04";
 const OLD_OFFICE: &[u8] = &[0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];
+
+/// Un documento de Word es un ZIP, como un libro.
+fn word(bytes: &[u8]) -> Found {
+    if !bytes.starts_with(ZIP) {
+        return Found::Nothing;
+    }
+    match docx::read(bytes) {
+        Ok(doc) => Found::Rich(doc),
+        // Los nombres de las partes van sin comprimir: se ven aunque el ZIP esté cortado.
+        Err(error) if error != docx::Error::NotDocument && contains(bytes, b"word/document") => {
+            Found::Broken(error.to_string())
+        }
+        Err(_) => Found::Nothing,
+    }
+}
 
 fn workbook(bytes: &[u8]) -> Found {
     if bytes.starts_with(ZIP) {
@@ -141,6 +170,7 @@ mod tests {
             Content::Rows(view) => view.notice().map(str::to_owned),
             Content::Book(_) => panic!("es un libro"),
             Content::Pdf(_) => panic!("es un PDF"),
+            Content::Rich(_) => panic!("es un documento"),
         }
     }
 
@@ -247,7 +277,10 @@ mod tests {
         for name in ["informe.docx", "informe.xlsx", "informe.csv", "informe"] {
             assert!(matches!(prepared(name, &bytes), Content::Rich(_)), "{name}");
         }
-        assert!(matches!(prepared("informe.docx", b"texto"), Content::Rows(_)));
+        assert!(matches!(
+            prepared("informe.docx", b"texto"),
+            Content::Rows(_)
+        ));
     }
 
     #[test]

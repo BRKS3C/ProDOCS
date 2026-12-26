@@ -2,6 +2,9 @@
 //!
 //! `cargo run -p prodocs-tests --example docx_fixtures`
 //!
+//! Con `-- grande <archivo>` escribe ahí uno largo, para medir en Android: 3.000 párrafos bajo
+//! 100 títulos y una tabla de 2.000 filas.
+//!
 //! Los tests describen lo que hay en estos archivos: si cambia el contenido, cambian los tests.
 
 use std::io::{Cursor, Write};
@@ -147,7 +150,10 @@ fn parts(document: String) -> Vec<(&'static str, String)> {
     vec![
         ("[Content_Types].xml", format!("{DECLARATION}{types}")),
         ("_rels/.rels", format!("{DECLARATION}{root}")),
-        ("word/_rels/document.xml.rels", format!("{DECLARATION}{links}")),
+        (
+            "word/_rels/document.xml.rels",
+            format!("{DECLARATION}{links}"),
+        ),
         ("word/document.xml", document),
         ("word/styles.xml", format!("{DECLARATION}{styles}")),
         ("word/numbering.xml", format!("{DECLARATION}{numbering}")),
@@ -161,7 +167,42 @@ fn document(body: &str) -> String {
     )
 }
 
+fn large() -> String {
+    let mut body = styled("Ttulo", "Documento largo");
+    for section in 1..=100 {
+        body += &styled("Ttulo1", &format!("Sección {section}"));
+        for note in 1..=30 {
+            body += &paragraph(
+                "",
+                &run(
+                    "",
+                    &format!(
+                        "Párrafo {note} de la sección {section}: texto inventado para llenar la \
+                         página, con bastantes palabras para que ocupe más de una línea."
+                    ),
+                ),
+            );
+        }
+    }
+    body += "<w:tbl><w:tblGrid><w:gridCol w:w=\"4000\"/><w:gridCol w:w=\"2500\"/>\
+             <w:gridCol w:w=\"2500\"/></w:tblGrid>";
+    body += &row(true, ["Nombre", "Turno", "Sala"]);
+    for person in 1..=2000 {
+        body += &row(false, [&format!("persona {person}"), "Noche", "Verde"]);
+    }
+    body + "</w:tbl>"
+}
+
 fn main() {
+    let arguments: Vec<String> = std::env::args().skip(1).collect();
+    if let [mode, path] = arguments.as_slice()
+        && mode == "grande"
+    {
+        let bytes = zip_of(&parts(document(&large())));
+        std::fs::write(path, &bytes).expect("escribir");
+        println!("{path}: {} bytes", bytes.len());
+        return;
+    }
     let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/documents/docx");
     std::fs::create_dir_all(&folder).expect("carpeta");
     let report = zip_of(&parts(document(&body())));

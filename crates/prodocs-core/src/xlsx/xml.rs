@@ -8,7 +8,7 @@ use quick_xml::{Reader, XmlVersion};
 
 use super::Error;
 
-pub(super) type Element<'a> = BytesStart<'a>;
+pub(crate) type Element<'a> = BytesStart<'a>;
 
 enum Node<'a> {
     Start(Element<'a>),
@@ -18,7 +18,7 @@ enum Node<'a> {
 
 /// El lector de una parte. Todo lo que no se entiende, incluido un documento cortado, es
 /// [`Error::Damaged`] con el nombre de la parte.
-pub(super) struct Xml<'a> {
+pub(crate) struct Xml<'a> {
     reader: Reader<&'a [u8]>,
     part: &'a str,
     depth: usize,
@@ -130,12 +130,12 @@ impl<'a> Xml<'a> {
 }
 
 /// El nombre de un elemento, sin el prefijo de su espacio de nombres.
-pub(super) fn name<'e>(element: &'e Element<'_>) -> &'e str {
+pub(crate) fn name<'e>(element: &'e Element<'_>) -> &'e str {
     element.local_name().into_inner()
 }
 
 /// El atributo `name` de un elemento, sin prefijo.
-pub(super) fn attribute<'e>(element: &'e Element<'_>, name: &str) -> Option<Cow<'e, str>> {
+pub(crate) fn attribute<'e>(element: &'e Element<'_>, name: &str) -> Option<Cow<'e, str>> {
     element
         .attributes()
         .flatten()
@@ -144,7 +144,7 @@ pub(super) fn attribute<'e>(element: &'e Element<'_>, name: &str) -> Option<Cow<
 }
 
 /// El atributo `name` de otro espacio de nombres, como `r:id`.
-pub(super) fn prefixed_attribute<'e>(element: &'e Element<'_>, name: &str) -> Option<Cow<'e, str>> {
+pub(crate) fn prefixed_attribute<'e>(element: &'e Element<'_>, name: &str) -> Option<Cow<'e, str>> {
     element
         .attributes()
         .flatten()

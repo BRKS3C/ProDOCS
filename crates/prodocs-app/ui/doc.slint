@@ -1,0 +1,171 @@
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+
+/// Un párrafo, listo para verse.
+export struct DocText {
+    content: styled-text,
+    /// Sin su aspecto, para quien no ve la pantalla.
+    plain: string,
+    /// La viñeta o el número.
+    marker: string,
+    /// El nivel de sangría de una lista, desde 1.
+    indent: int,
+    size: length,
+    /// Hueco por encima.
+    space: length,
+    /// 0 a la izquierda, 1 al centro, 2 a la derecha.
+    align: int,
+}
+
+export struct DocCell {
+    /// La parte del ancho de la tabla que ocupa.
+    width: float,
+    /// Un hueco sin celda.
+    blank: bool,
+    texts: [DocText],
+}
+
+/// Un párrafo o una fila de una tabla.
+export struct DocRow {
+    text: DocText,
+    cells: [DocCell],
+    table: bool,
+    /// El documento la marca como cabecera de su tabla.
+    header: bool,
+    /// Antes de esta fila faltan otras: la búsqueda las ha quitado.
+    gap: bool,
+}
+
+/// El documento abierto. Lo rellena la lógica en Rust.
+export global DocData {
+    in-out property <bool> open;
+    /// Qué se está viendo.
+    in property <string> description;
+    /// Todo el documento.
+    in-out property <[DocRow]> rows;
+    /// Lo que deja la búsqueda.
+    in-out property <[DocRow]> found;
+    /// La búsqueda tiene la vista reducida.
+    in-out property <bool> focused;
+    /// Cambia con cada búsqueda, para empezar por su primer resultado.
+    in property <int> searches;
+
+    callback search(string);
+
+    /// Suelta el documento.
+    public function close() {
+        self.open = false;
+        self.focused = false;
+        self.rows = [];
+        self.found = [];
+    }
+}
+
+component DocParagraph inherits Rectangle {
+    in property <DocText> entry;
+
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.entry.plain;
+
+    HorizontalLayout {
+        padding-left: max(0, root.entry.indent - 1) * 20px;
+        padding-top: root.entry.space;
+        spacing: 8px;
+
+        if root.entry.marker != "": Text {
+            min-width: 16px;
+            text: root.entry.marker;
+            color: Theme.text;
+            font-size: root.entry.size;
+            horizontal-alignment: right;
+            vertical-alignment: top;
+        }
+
+        StyledText {
+            horizontal-stretch: 1;
+            text: root.entry.content;
+            default-color: Theme.text;
+            default-font-size: root.entry.size;
+            horizontal-alignment: root.entry.align == 1 ? center
+                : root.entry.align == 2 ? right : left;
+        }
+    }
+}
+
+component DocRowView inherits Rectangle {
+    in property <DocRow> line;
+    /// El ancho de la lista.
+    in property <length> avail;
+    property <length> inner: max(0px, self.avail - 32px);
+
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+
+        if root.line.gap: VerticalLayout {
+            padding-top: 6px;
+            padding-bottom: 6px;
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+
+        if !root.line.table: DocParagraph {
+            entry: root.line.text;
+        }
+
+        if root.line.table: HorizontalLayout {
+            alignment: start;
+            for cell in root.line.cells: Rectangle {
+                width: cell.width * root.inner;
+                border-width: cell.blank ? 0px : 1px;
+                border-color: Theme.line;
+                background: root.line.header && !cell.blank ? Theme.field : transparent;
+
+                VerticalLayout {
+                    alignment: start;
+                    padding: 6px;
+                    for text in cell.texts: DocParagraph {
+                        entry: text;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// El documento, de arriba abajo. La lista entera y la de la búsqueda son dos: así, al dejar de
+/// buscar, se sigue donde se estaba.
+export component DocView inherits Rectangle {
+    clip: true;
+
+    whole := ListView {
+        visible: !DocData.focused;
+        for row in DocData.rows: DocRowView {
+            width: whole.visible-width;
+            avail: whole.visible-width;
+            line: row;
+        }
+    }
+
+    if DocData.focused: found := ListView {
+        property <int> searches: DocData.searches;
+        changed searches => { self.content-y = 0px; }
+
+        for row in DocData.found: DocRowView {
+            width: found.visible-width;
+            avail: found.visible-width;
+            line: row;
+        }
+    }
+
+    if DocData.focused ? DocData.found.length == 0 : DocData.rows.length == 0: Text {
+        width: root.width;
+        height: root.height;
+        text: DocData.focused ? "Sin coincidencias" : "El documento está vacío";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}

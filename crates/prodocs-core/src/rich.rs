@@ -111,12 +111,54 @@ pub struct Unit {
 pub struct RichDoc {
     blocks: Vec<Block>,
     units: Vec<Unit>,
+    /// Por cada pieza, el título que la encabeza.
+    parents: Vec<Option<usize>>,
     index: SearchIndex,
 }
 
 impl RichDoc {
     pub fn new(blocks: Vec<Block>) -> RichDoc {
-        todo!("{}", blocks.len())
+        let mut units = Vec::new();
+        let mut parents = Vec::new();
+        let mut index = SearchIndex::empty(blocks.len());
+        // Los títulos que encabezan lo que viene, del más general al más concreto.
+        let mut headings: Vec<(u8, usize)> = Vec::new();
+        for (block, content) in blocks.iter().enumerate() {
+            match content {
+                Block::Paragraph(paragraph) => {
+                    let level = match paragraph.role {
+                        Role::Title => Some(0),
+                        Role::Heading(level) => Some(level),
+                        Role::Body => None,
+                    };
+                    if let Some(level) = level {
+                        while headings.last().is_some_and(|&(above, _)| above >= level) {
+                            headings.pop();
+                        }
+                    }
+                    parents.push(headings.last().map(|&(_, at)| at));
+                    if let Some(level) = level {
+                        headings.push((level, units.len()));
+                    }
+                    units.push(Unit { block, row: 0 });
+                    index.push([paragraph.text().as_str()]);
+                }
+                Block::Table(table) => {
+                    for (row, cells) in table.rows.iter().enumerate() {
+                        parents.push(headings.last().map(|&(_, at)| at));
+                        units.push(Unit { block, row });
+                        let texts: Vec<String> = cells.cells.iter().map(Cell::text).collect();
+                        index.push(texts.iter().map(String::as_str));
+                    }
+                }
+            }
+        }
+        RichDoc {
+            blocks,
+            units,
+            parents,
+            index,
+        }
     }
 
     pub fn blocks(&self) -> &[Block] {
@@ -140,7 +182,48 @@ impl RichDoc {
     /// títulos de su sección y, en una tabla, la cabecera y su bloque de celdas combinadas.
     /// `None` si no se busca nada: se ve todo.
     pub fn matching(&self, query: &str) -> Option<Vec<usize>> {
-        todo!("{query} {}", self.index.matching_rows(query).is_some())
+        let matched = self.index.matching_rows(query)?;
+        let mut shown = vec![false; self.units.len()];
+        for at in matched {
+            self.keep(at, &mut shown);
+        }
+        Some((0..shown.len()).filter(|&at| shown[at]).collect())
+    }
+
+    /// Deja a la vista la pieza `at` con lo que hace falta para entenderla.
+    fn keep(&self, at: usize, shown: &mut [bool]) {
+        let mut heading = self.parents[at];
+        // Lo que ya está a la vista tiene a la vista también sus títulos.
+        while let Some(above) = heading.filter(|&above| !shown[above]) {
+            shown[above] = true;
+            heading = self.parents[above];
+        }
+        shown[at] = true;
+        let unit = self.units[at];
+        let Block::Table(table) = &self.blocks[unit.block] else {
+            return;
+        };
+        // Las filas de una tabla van seguidas.
+        let first = at - unit.row;
+        let marked = table.rows.iter().any(|row| row.header);
+        for (row, cells) in table.rows.iter().enumerate() {
+            if cells.header || (!marked && row == 0) {
+                shown[first + row] = true;
+            }
+        }
+        let mut start = unit.row;
+        while start > 0 && table.rows[start].continues_block() {
+            start -= 1;
+        }
+        let mut end = unit.row;
+        while table
+            .rows
+            .get(end + 1)
+            .is_some_and(TableRow::continues_block)
+        {
+            end += 1;
+        }
+        shown[first + start..=first + end].fill(true);
     }
 }
 

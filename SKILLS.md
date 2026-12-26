@@ -997,6 +997,19 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   - Lo mismo puede venir dos veces (`mc:AlternateContent`): se lee solo la primera.
 - **Comprobado**: 2026-12-26.
 
+### Buscador de archivos del teléfono: medirlo y probarlo en el PC
+- **Cómo** (en la raíz):
+  ```bash
+  cargo run --release -p prodocs-tests --example finder_bench              # cada letra, 100.000 nombres
+  cargo run --release -p prodocs-tests --example finder_bench -- <carpeta> # recorrerla: solo recuentos
+  ```
+- **Ojo**:
+  - Los tests de `finder/walk.rs` hacen en Windows una unión (`mklink /J`, sin permisos) y
+    quitan el permiso de listar con `icacls` a una carpeta temporal suya.
+  - `mklink` toma una `/` dentro de una ruta por una opción: componerlas con un `join` por cada
+    nivel.
+- **Comprobado**: 2026-12-26.
+
 ### Comprobar la lógica contra documentos reales sin exponer sus datos
 - **Cuándo**: algo debe valer para los cuadrantes del usuario y los sintéticos no bastan para
   saberlo (así se vio que solo inmovilizan la primera fila).

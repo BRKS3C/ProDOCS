@@ -651,6 +651,26 @@ Propuesta de Claude (se puede cambiar):
 - Nada sale del móvil y los nombres de los archivos no van al registro.
 - Las carpetas privadas de otras apps (`Android/data`) no se ven: Android no lo permite.
 
+Cómo busca (elegido por Claude al hacer la lógica, `prodocs_core::finder`; se puede cambiar):
+
+- **Lo escrito**: las palabras, en cualquier orden y todas en el nombre, sin distinguir
+  mayúsculas ni tildes. Lo que empieza por punto es la extensión, también a medias (`.xl`, y por
+  eso `.xls` enseña también los `.xlsx`); con varias extensiones vale cualquiera. Un punto solo
+  no busca nada todavía. Solo se busca en el nombre, no en el de la carpeta.
+- **Orden**: primero cuando cada palabra escrita empieza una palabra del nombre y alguna empieza
+  el nombre; después, cuando cada una empieza una palabra; al final, cuando alguna solo está
+  por dentro. A igualdad, lo modificado hace menos. Una palabra empieza al principio o detrás de
+  un espacio o un signo (`_`, `-`, `(`…).
+- **Resaltado**: de cada palabra, la aparición que decide el orden; y la extensión, con su punto.
+- **Qué se recorre**: se salta lo oculto (nombres que empiezan por punto) y, en cada
+  almacenamiento, `Android/data` y `Android/obb` (`Android/media` sí: ahí están, por ejemplo,
+  las fotos de las apps de mensajería). No se entra por los enlaces a carpetas. Las carpetas no
+  son resultados.
+- **Medido** en el PC (2026-12-26, `release`, 100.000 nombres inventados): la letra más lenta,
+  8 ms (una sola «a», 91.000 resultados, con su orden y lo resaltado de los 50 primeros); con
+  palabras enteras, de 2 a 4 ms; preparar los 100.000 nombres, 165 ms en total, repartidos en
+  las tandas del recorrido. En el móvil está por medir (`prompts/26`).
+
 ## Cambiar el nombre de un archivo
 
 Pedido por el usuario el 2026-12-26 (R6): que la app pueda cambiar el nombre de todos los

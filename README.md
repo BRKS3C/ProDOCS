@@ -16,12 +16,13 @@ Una app para Android que abre y edita archivos en el propio móvil.
 | Archivo | Se puede |
 | --- | --- |
 | Excel (`.xlsx`) | Verlo, buscar con enfoque y editar celdas |
+| CSV y TSV | Verlo como tabla y buscar con enfoque |
 | Texto | Verlo, buscar y editarlo |
 | Cualquier otro | Verlo como hexadecimal |
 
 Lo que abres queda en «Recientes», para volver a ello sin buscarlo otra vez.
 
-Vienen más formatos (CSV, PDF, Word y Markdown).
+Vienen más cosas: editar CSV y ver PDF, Word y Markdown.
 
 ## Instalación
 

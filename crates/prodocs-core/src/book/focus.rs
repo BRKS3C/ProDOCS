@@ -4,7 +4,7 @@
 use std::cmp::Reverse;
 use std::ops::Range;
 
-use super::{Book, Grid, Merge, one_line};
+use super::{Book, Grid, Merge, Sheets, one_line, table};
 use crate::search::SearchIndex;
 use crate::xlsx::{Sheet, Value};
 
@@ -76,6 +76,18 @@ impl SheetIndex {
             merged_rows,
             blocks,
             header: header.min(grid.rows.len()),
+        }
+    }
+
+    /// Filas sueltas, cada una por sí misma, con la primera como cabecera: las de una tabla.
+    pub(super) fn of_rows(rows: Vec<u32>, cells: SearchIndex) -> SheetIndex {
+        SheetIndex {
+            header: rows.len().min(1),
+            rows,
+            cells,
+            merged: SearchIndex::empty(0),
+            merged_rows: Vec::new(),
+            blocks: Vec::new(),
         }
     }
 
@@ -173,38 +185,41 @@ fn loose_cells(sheet: &Sheet, grid: &Grid) -> SearchIndex {
 impl Book {
     /// Prepara la búsqueda en la hoja de la pestaña `tab`.
     pub fn index(&self, tab: usize) -> SheetIndex {
-        match self.tabs.get(tab) {
-            Some(&number) => {
-                let sheet = &self.workbook.sheets()[number];
-                SheetIndex::new(sheet, &Grid::new(number, sheet))
+        match &self.sheets {
+            Sheets::Excel { workbook, tabs } => {
+                if let Some(&number) = tabs.get(tab) {
+                    let sheet = &workbook.sheets()[number];
+                    return SheetIndex::new(sheet, &Grid::new(number, sheet));
+                }
             }
-            None => SheetIndex {
-                rows: Vec::new(),
-                cells: SearchIndex::empty(0),
-                merged: SearchIndex::empty(0),
-                merged_rows: Vec::new(),
-                blocks: Vec::new(),
-                header: 0,
-            },
+            Sheets::Table(table) if tab == 0 => return table::index(table),
+            Sheets::Table(_) => {}
         }
+        SheetIndex::of_rows(Vec::new(), SearchIndex::empty(0))
     }
 
     /// La rejilla de la pestaña `tab` reducida a lo que se ha encontrado en ella, con la cabecera
     /// fija.
     pub fn focused(&self, tab: usize, found: &Found) -> Grid {
-        match self.tabs.get(tab) {
-            Some(&number) => {
-                let sheet = &self.workbook.sheets()[number];
-                Grid::new(number, sheet).with_rows(sheet, found.rows.clone(), found.header)
+        match &self.sheets {
+            Sheets::Excel { workbook, tabs } => match tabs.get(tab) {
+                Some(&number) => {
+                    let sheet = &workbook.sheets()[number];
+                    Grid::new(number, sheet).with_rows(sheet, found.rows.clone(), found.header)
+                }
+                None => Grid::empty(),
+            },
+            Sheets::Table(table) if tab == 0 => {
+                table::grid(table, found.rows.clone(), found.header)
             }
-            None => Grid::empty(),
+            Sheets::Table(_) => Grid::empty(),
         }
     }
 
     /// Qué dice la búsqueda, con las coincidencias de cada pestaña.
     pub fn search_summary(&self, matches: &[usize]) -> String {
         let sheets = matches.iter().filter(|&&matches| matches > 0).count();
-        let found = match (sheets, self.tabs.len()) {
+        let found = match (sheets, self.tabs().count()) {
             (0, _) => "Sin coincidencias".to_owned(),
             (_, 1) => match matches.iter().sum() {
                 1 => "1 coincidencia".to_owned(),

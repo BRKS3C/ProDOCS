@@ -1,7 +1,9 @@
-//! Qué se enseña de un archivo, mirando lo que lleva dentro y no su nombre: un libro de Excel
-//! como hoja de cálculo y lo demás, como texto o en hexadecimal.
+//! Qué se enseña de un archivo, mirando lo que lleva dentro: un libro de Excel como hoja de
+//! cálculo y lo demás, como texto o en hexadecimal. Solo un CSV o un TSV necesita además que el
+//! nombre o el tipo lo sugieran: por dentro es un texto como otro.
 
 use crate::book::Book;
+use crate::csv::{self, CsvTable};
 use crate::document::Document;
 use crate::view::View;
 use crate::xlsx::{self, Workbook};
@@ -18,10 +20,10 @@ impl From<View> for Content {
     }
 }
 
-/// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro que no se
-/// puede leer se enseña como lo que es, sus bytes, diciendo por qué.
+/// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro o una tabla
+/// que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
 pub fn prepare(document: Document, width: usize) -> Content {
-    let why = match workbook(&document.bytes) {
+    let mut why = match workbook(&document.bytes) {
         Found::Book(workbook) => {
             let size = document.bytes.len() as u64;
             let book = Book::new(document.name.clone(), size, workbook);
@@ -30,6 +32,14 @@ pub fn prepare(document: Document, width: usize) -> Content {
         Found::Broken(why) => Some(why),
         Found::Nothing => None,
     };
+    if why.is_none()
+        && let Some(hint) = csv::hint(&document.name, document.mime.as_deref())
+    {
+        match CsvTable::open(document.bytes.clone(), hint) {
+            Ok(table) => return Content::Book(Book::from_table(document.name, table)),
+            Err(error) => why = error.notice().map(str::to_owned),
+        }
+    }
     let mut view = View::new(document, width);
     if let Some(why) = why {
         view.set_notice(why);
@@ -156,5 +166,62 @@ mod tests {
         }
         assert_eq!(notice(&old_office("WordDocument")), None);
         assert_eq!(notice(&old_office("PowerPoint Document")), None);
+    }
+
+    fn delivered(name: &str, mime: &str, bytes: &[u8]) -> Content {
+        let mut document = Document::read(name.into(), bytes, &std::env::temp_dir()).unwrap();
+        document.mime = Some(mime.into());
+        prepare(document, 48)
+    }
+
+    fn is_table(content: &Content) -> bool {
+        matches!(content, Content::Book(book) if book.is_table())
+    }
+
+    #[test]
+    fn un_csv_lo_sugiere_el_nombre_o_el_tipo_y_lo_confirma_el_contenido() {
+        const TABLE: &[u8] = b"a;b\n1;2\n";
+        for name in ["datos.csv", "DATOS.CSV", "datos.tsv"] {
+            assert!(is_table(&prepared(name, TABLE)), "{name}");
+        }
+        assert!(is_table(&delivered("sin nombre", "text/csv", TABLE)));
+        for name in ["datos.txt", "datos", "datos.log"] {
+            assert!(matches!(prepared(name, TABLE), Content::Rows(_)), "{name}");
+        }
+        assert!(matches!(
+            delivered("notas", "text/plain", TABLE),
+            Content::Rows(_)
+        ));
+    }
+
+    #[test]
+    fn un_csv_que_no_es_una_tabla_se_ve_como_texto_y_lo_dice() {
+        for (bytes, part) in [
+            (&b"a,b\n\"sin cerrar\n"[..], "comillas"),
+            (b"<!DOCTYPE html><p>hola</p>", "web"),
+            (b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR", "no es un texto"),
+        ] {
+            let Content::Rows(view) = prepared("x.csv", bytes) else {
+                panic!("es una tabla: {bytes:?}");
+            };
+            let notice = view.notice().expect("un aviso");
+            assert!(notice.contains(part), "{notice}");
+        }
+    }
+
+    #[test]
+    fn un_csv_vacio_se_ve_como_un_texto_vacio_sin_aviso() {
+        for bytes in [&b""[..], b"\xEF\xBB\xBF"] {
+            let Content::Rows(view) = prepared("vacio.csv", bytes) else {
+                panic!("es una tabla");
+            };
+            assert_eq!(view.notice(), None);
+        }
+    }
+
+    #[test]
+    fn un_excel_con_nombre_de_csv_es_un_excel() {
+        let content = prepared("datos.csv", &book_of(&[("Uno", "", "")]));
+        assert!(matches!(&content, Content::Book(book) if !book.is_table()));
     }
 }

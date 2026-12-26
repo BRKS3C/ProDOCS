@@ -4,7 +4,7 @@
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
-use super::{Book, Grid};
+use super::{Book, Grid, Sheets};
 use crate::document::{Bytes, Document};
 use crate::view::Snapshot;
 use crate::xlsx::{self, CellRef, EditError};
@@ -116,19 +116,22 @@ impl Book {
     }
 
     /// La celda de una fila y una columna a la vista, para cambiarla, o por qué no se puede.
-    /// `None` si ahí no hay celda.
+    /// `None` si ahí no hay celda o si es de una tabla, que de momento no se cambia.
     pub fn target(
         &self,
         grid: &Grid,
         row: usize,
         column: usize,
     ) -> Option<Result<Target, EditError>> {
+        let Sheets::Excel { workbook, .. } = &self.sheets else {
+            return None;
+        };
         let row = *grid.rows.get(row)? as usize;
         let column = grid.columns.get(column)?.index;
         if !self.is_editable() {
             return Some(Err(EditError::ReadOnly));
         }
-        let sheet = &self.workbook.sheets()[grid.sheet];
+        let sheet = &workbook.sheets()[grid.sheet];
         let at = sheet.anchor(CellRef { row, column });
         Some(match sheet.locked(at.row, at.column) {
             Some(why) => Err(why),
@@ -147,15 +150,15 @@ impl Book {
         let Some(source) = self.source.as_mut().filter(|source| source.can_save) else {
             return Err(EditError::ReadOnly);
         };
+        let Sheets::Excel { workbook, .. } = &mut self.sheets else {
+            return Err(EditError::ReadOnly);
+        };
         let bytes = &source.document.bytes;
-        let Some(change) = self
-            .workbook
-            .change(bytes, target.sheet, target.at, typed)?
-        else {
+        let Some(change) = workbook.change(bytes, target.sheet, target.at, typed)? else {
             return Ok(false);
         };
         // Se lee lo que se va a guardar: así se ve lo que habrá en el archivo.
-        self.workbook = xlsx::read(&change.bytes)?;
+        *workbook = xlsx::read(&change.bytes)?;
         source.document.bytes = Bytes::InMemory(Arc::new(change.bytes));
         source.changes += 1;
         source.stale.extend(change.stale);
@@ -198,7 +201,10 @@ impl Book {
 
     /// Las primeras celdas por su nombre, con el de su hoja si hay varias, y cuántas más hay.
     fn names(&self, cells: &BTreeSet<(usize, CellRef)>) -> String {
-        let sheets = self.workbook.sheets();
+        let Sheets::Excel { workbook, .. } = &self.sheets else {
+            return String::new(); // en una tabla no hay fórmulas
+        };
+        let sheets = workbook.sheets();
         let mut names: Vec<String> = cells
             .iter()
             .take(NAMED)

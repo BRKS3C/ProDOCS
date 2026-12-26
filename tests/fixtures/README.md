@@ -36,3 +36,13 @@ cuadrante de trabajo. Sirven a `integration/`.
 | `data/xlsx/cuadrante-sintetico.xlsx` | Del proyecto | Del proyecto | 3 hojas, días en las filas 1-2 (repetidas antes de la leyenda), bloques de 3 filas con el nombre combinado (con y sin número), horas como fracción de día, códigos, un texto partido, turnos de noche, `SUM` en AH, totales con fórmulas compartidas y leyenda de colores |
 | `data/xlsx/cuadrante-horas-texto.xlsx` | Del proyecto | Del proyecto | Una persona: 1 hoja, todo el texto en línea y las horas como texto |
 | `data/xlsx/formatos.xlsx` | Del proyecto | Del proyecto | Un formato de número por fila (horas, fechas, enteros, decimales, importe, porcentaje y uno que no se sabe), colores de tema con matiz, de la paleta y directos, fila y columna ocultas, color de fila y de columna enteras, anchos y paneles inmovilizados |
+
+Los de `data/csv/` son datos inventados, escritos byte a byte con un script. Sirven a
+`integration/`.
+
+| Archivo | Origen | Licencia | Qué caso cubre |
+| --- | --- | --- | --- |
+| `data/csv/turnos-punto-y-coma-utf8-bom.csv` | Del proyecto | Del proyecto | Punto y coma, UTF-8 con BOM, CRLF, comillas con separador y salto dentro, decimales con coma y filas de distinto largo |
+| `data/csv/ciudades-coma-utf8.csv` | Del proyecto | Del proyecto | Comas, UTF-8 sin marca, `\n` |
+| `data/csv/precios-windows-1252.csv` | Del proyecto | Del proyecto | Windows-1252, como lo guarda Excel en Windows |
+| `data/csv/inventario-utf16le-bom.tsv` | Del proyecto | Del proyecto | TSV en UTF-16 con marca y una coma dentro de una celda |

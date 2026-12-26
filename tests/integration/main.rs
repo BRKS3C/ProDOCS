@@ -12,4 +12,5 @@ mod notices;
 mod pdf;
 mod picture;
 mod version;
+mod xls;
 mod xlsx;

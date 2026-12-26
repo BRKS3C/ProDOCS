@@ -27,7 +27,7 @@ con un script). Sirven a `roundtrip/`.
 | `other/txt/vacio.txt`, `solo-marca.txt` | Del proyecto | Del proyecto | Vacío, con y sin marca |
 | `other/bin/todos-los-bytes.bin` | Del proyecto | Del proyecto | Binario con todos los valores de un byte |
 
-Los de `data/xlsx/` los genera `cargo run -p prodocs-tests --example xlsx_fixtures`
+Los de `data/xlsx/` y `data/xls/` los genera `cargo run -p prodocs-tests --example xlsx_fixtures`
 (`examples/xlsx_fixtures.rs`), con nombres y turnos inventados; su estructura imita la de un
 cuadrante de trabajo. Sirven a `integration/`.
 
@@ -35,6 +35,7 @@ cuadrante de trabajo. Sirven a `integration/`.
 | --- | --- | --- | --- |
 | `data/xlsx/cuadrante-sintetico.xlsx` | Del proyecto | Del proyecto | 3 hojas, días en las filas 1-2 (repetidas antes de la leyenda), bloques de 3 filas con el nombre combinado (con y sin número), horas como fracción de día, códigos, un texto partido, turnos de noche, `SUM` en AH, totales con fórmulas compartidas y leyenda de colores |
 | `data/xlsx/cuadrante-horas-texto.xlsx` | Del proyecto | Del proyecto | Una persona: 1 hoja, todo el texto en línea y las horas como texto |
+| `data/xls/cuadrante-sintetico.xls`, `cuadrante-horas-texto.xls`, `formatos.xls` | Del proyecto | Del proyecto | Los mismos libros que los de `data/xlsx/`, como Excel 97-2003 (BIFF8), con lo que escribe Excel: textos en tabla común partida en `CONTINUE` (o en la celda), `MULRK`, `MULBLANK`, fórmulas con su resultado guardado, combinadas, paleta propia, `FORMAT`, fuentes, filas y columnas ocultas, anchos y paneles |
 | `data/xlsx/formatos.xlsx` | Del proyecto | Del proyecto | Un formato de número por fila (horas, fechas, enteros, decimales, importe, porcentaje y uno que no se sabe), colores de tema con matiz, de la paleta y directos, fila y columna ocultas, color de fila y de columna enteras, anchos y paneles inmovilizados |
 
 Los de `documents/pdf/` los genera `cargo run -p prodocs-tests --example pdf_fixtures`

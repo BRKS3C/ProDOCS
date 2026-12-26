@@ -22,7 +22,8 @@ path = "roundtrip/main.rs"
 
 [dev-dependencies]
 prodocs-core.workspace = true
-# Para escribir los XLSX de prueba (examples/xlsx_fixtures.rs).
+# Para escribir los XLSX y los XLS de prueba (examples/xlsx_fixtures.rs).
 zip.workspace = true
+cfb.workspace = true
 # Para generar las imágenes de prueba (examples/image_fixtures.rs) y girarlas en los tests.
 image.workspace = true

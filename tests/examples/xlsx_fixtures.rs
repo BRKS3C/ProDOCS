@@ -1,4 +1,5 @@
-//! Genera los XLSX sintéticos de `fixtures/data/xlsx`. Todos los nombres y turnos son
+//! Genera los XLSX sintéticos de `fixtures/data/xlsx` y los mismos libros como Excel antiguo en
+//! `fixtures/data/xls` (ver `xlsx_fixtures/xls.rs`). Todos los nombres y turnos son
 //! inventados; solo la estructura imita la de un cuadrante de trabajo (`PLANS.md`, «Caso real
 //! que lo motiva»).
 //!
@@ -20,6 +21,9 @@ use std::time::Instant;
 use prodocs_core::xlsx;
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipArchive, ZipWriter};
+
+#[path = "xlsx_fixtures/xls.rs"]
+mod xls;
 
 // Índices en `cellXfs` de `styles.xml`.
 const PLAIN: u32 = 0;
@@ -991,6 +995,19 @@ fn main() {
             "formatos.xlsx",
             workbook(&[formats()], true, formats_styles(), Some(theme_xml())),
         ),
+    ] {
+        std::fs::write(folder.join(name), &bytes).expect("escribir el fixture");
+        println!("{name}: {} bytes", bytes.len());
+    }
+    let folder = folder.with_file_name("xls");
+    std::fs::create_dir_all(&folder).expect("la carpeta");
+    for (name, bytes) in [
+        ("cuadrante-sintetico.xls", xls::roster(&rosters, true)),
+        (
+            "cuadrante-horas-texto.xls",
+            xls::roster(&[text_hours()], false),
+        ),
+        ("formatos.xls", xls::formats(formats())),
     ] {
         std::fs::write(folder.join(name), &bytes).expect("escribir el fixture");
         println!("{name}: {} bytes", bytes.len());

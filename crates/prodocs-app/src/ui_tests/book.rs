@@ -15,6 +15,7 @@ use crate::BookData;
 
 mod csv;
 mod edit;
+mod xls;
 mod zoom;
 
 const ROSTER: &[u8] =

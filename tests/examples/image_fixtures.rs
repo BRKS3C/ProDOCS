@@ -2,8 +2,8 @@
 //!
 //! `cargo run -p prodocs-tests --example image_fixtures`
 //!
-//! Con `-- foto <archivo>` no toca los fixtures: escribe ahí una foto JPEG de 4000 × 3000 guardada
-//! de lado, como la de una cámara, para probar en Android.
+//! Con `-- foto <archivo> [ancho alto]` no toca los fixtures: escribe ahí una foto JPEG guardada
+//! de lado, como la de una cámara (de 4000 × 3000 si no se dice), para probar en Android.
 //!
 //! Los tests describen lo que hay en estos archivos: si cambia el contenido, cambian los tests.
 
@@ -110,10 +110,14 @@ fn huge() -> Vec<u8> {
 
 fn main() {
     let arguments: Vec<String> = std::env::args().skip(1).collect();
-    if let [mode, file] = arguments.as_slice()
+    if let [mode, file, size @ ..] = arguments.as_slice()
         && mode == "foto"
     {
-        let bytes = photo(4000, 3000);
+        let side = |at: usize, or: u32| {
+            size.get(at)
+                .map_or(or, |side| side.parse().expect("un número"))
+        };
+        let bytes = photo(side(0, 4000), side(1, 3000));
         std::fs::write(file, &bytes).expect("se escribe");
         println!("{file}: {} bytes", bytes.len());
         return;

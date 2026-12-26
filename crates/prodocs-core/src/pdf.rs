@@ -1,19 +1,22 @@
-//! Un PDF: cuántas páginas tiene, de qué tamaño son y cómo se dibujan. Lo interpreta y lo dibuja
-//! `hayro`, que está escrito entero en Rust.
+//! Un PDF: cuántas páginas tiene, de qué tamaño son, cómo se dibujan y qué texto llevan. Lo
+//! interpreta y lo dibuja `hayro`, que está escrito entero en Rust.
 
 pub mod layout;
+mod letters;
+pub mod text;
 
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 
-use hayro::hayro_interpret::InterpreterSettings;
 use hayro::hayro_interpret::util::TransformExt;
+use hayro::hayro_interpret::{InterpreterCache, InterpreterSettings};
 use hayro::hayro_syntax::{DecryptionError, LoadPdfError, Pdf};
 use hayro::kurbo::Affine;
 use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::vello_cpu::{Pixmap, RasterizerSettings, RenderContext, Resources, TargetInit};
 use hayro::{RenderCache, RenderSettings, render_into};
 
+use self::text::PageText;
 use crate::document::{Bytes, size_text};
 
 /// La marca con la que empieza un PDF.
@@ -125,6 +128,19 @@ impl PdfFile {
         &self.sizes
     }
 
+    /// El texto de la página `page`; vacío si no lleva o si no se puede leer.
+    pub fn page_text(&self, page: usize) -> PageText {
+        self.text_reader().read(page)
+    }
+
+    pub fn text_reader(&self) -> TextReader<'_> {
+        TextReader {
+            file: self,
+            cache: InterpreterCache::new(),
+            read: 0,
+        }
+    }
+
     pub fn renderer(&self) -> Renderer<'_> {
         Renderer {
             file: self,
@@ -210,6 +226,37 @@ impl Renderer<'_> {
                 // Lo recordado puede haber quedado a medias.
                 self.cache = RenderCache::new();
                 None
+            }
+        }
+    }
+}
+
+/// Lee el texto de las páginas de un PDF, recordando entre una y otra las letras que usa.
+pub struct TextReader<'a> {
+    file: &'a PdfFile,
+    cache: InterpreterCache<'a>,
+    read: u32,
+}
+
+impl TextReader<'_> {
+    pub fn read(&mut self, page: usize) -> PageText {
+        self.read += 1;
+        if self.read.is_multiple_of(CACHE_LIFE) {
+            self.cache = InterpreterCache::new();
+        }
+        let file = self.file;
+        let cache = &self.cache;
+        // Como al dibujar: una página rara se queda sin texto, no tumba la app.
+        let read = catch_unwind(AssertUnwindSafe(|| {
+            let page = file.pdf.pages().get(page)?;
+            let (_, height) = page.render_dimensions();
+            Some(PageText::new(letters::read(page, cache), height))
+        }));
+        match read {
+            Ok(text) => text.unwrap_or_default(),
+            Err(_) => {
+                self.cache = InterpreterCache::new();
+                PageText::default()
             }
         }
     }

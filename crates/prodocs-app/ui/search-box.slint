@@ -4,8 +4,16 @@ import { Theme } from "theme.slint";
 /// Caja de búsqueda: toda la caja abre el teclado, no solo el texto.
 export component SearchBox inherits Rectangle {
     in-out property <string> text <=> input.text;
+    /// Al aparecer toma el foco, y con él el teclado.
+    in property <bool> focus-on-open;
     /// Se ha pulsado «buscar» en el teclado. La caja ya ha soltado el foco.
     callback accepted;
+
+    init => {
+        if (root.focus-on-open) {
+            input.focus();
+        }
+    }
 
     height: 52px;
     border-radius: 26px;

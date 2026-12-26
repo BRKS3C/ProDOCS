@@ -1,7 +1,11 @@
 import { Theme } from "theme.slint";
 
-/// Una página a la vista. Las medidas son al 100 %: la vista las multiplica por `zoom`.
+/// Una página a la vista o, al buscar, una franja de ella. Las medidas son al 100 %: la vista
+/// las multiplica por `zoom`.
 export struct PdfPage {
+    /// Qué pieza es de las que hay una debajo de otra.
+    piece: int,
+    /// La página del archivo, desde 0.
     index: int,
     x: length,
     y: length,
@@ -17,6 +21,8 @@ export struct PdfPage {
     detail-height: length,
     /// No se ha podido dibujar.
     failed: bool,
+    /// «Página 3», encima de la primera franja de esa página al buscar.
+    heading: string,
 }
 
 /// El PDF abierto. Lo rellena la lógica en Rust.
@@ -33,7 +39,15 @@ export global PdfData {
     in-out property <float> zoom: 1;
     in-out property <length> offset-x;
     in-out property <length> offset-y;
+    /// La caja de búsqueda está abierta: en un PDF se abre con la lupa.
+    in-out property <bool> searching;
+    /// Al buscar, en cuántas páginas está o por dónde va.
+    in-out property <string> summary;
+    /// Al buscar, lo que se dice si no hay nada que enseñar.
+    in-out property <string> nothing;
 
+    /// Lo escrito en la caja es `string`.
+    callback search(string);
     /// La vista mide `length` × `length` y se ha movido, cambiado de tamaño o ampliado.
     callback look(length, length);
     /// Lleva un momento quieta: se puede dibujar el detalle.
@@ -53,6 +67,9 @@ export global PdfData {
         self.zoom = 1;
         self.offset-x = 0px;
         self.offset-y = 0px;
+        self.searching = false;
+        self.summary = "";
+        self.nothing = "";
     }
 }
 
@@ -120,6 +137,17 @@ export component PdfView inherits Rectangle {
         accessible-role: image;
         accessible-label: "Página " + (page.index + 1);
 
+        if page.heading != "": Text {
+            y: -self.height;
+            width: parent.width;
+            height: 24px * root.zoom;
+            text: page.heading;
+            color: Theme.muted;
+            font-size: 13px;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+
         Image {
             width: parent.width;
             height: parent.height;
@@ -179,6 +207,17 @@ export component PdfView inherits Rectangle {
             PdfData.zoomed();
             root.changed-view();
         }
+    }
+
+    if PdfData.nothing != "": Text {
+        x: 16px;
+        width: root.width - 32px;
+        height: root.height;
+        text: PdfData.nothing;
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
     }
 
     // El número de página, abajo.

@@ -143,9 +143,8 @@ export component MainWindow inherits Window {
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
     changed viewer-query => {
         if (PdfData.open) {
-            return; // en un PDF aún no se busca
-        }
-        if (BookData.open) {
+            PdfData.search(root.viewer-query);
+        } else if (BookData.open) {
             BookData.search(root.viewer-query);
         } else {
             ViewerData.filter(root.viewer-query);
@@ -216,6 +215,10 @@ export component MainWindow inherits Window {
                     root.menu-open = false;
                 } else if (root.about-open) {
                     root.about-open = false;
+                } else if (PdfData.searching) {
+                    keys.focus(); // cierra el teclado
+                    root.viewer-query = "";
+                    PdfData.searching = false;
                 } else if (OpenedData.viewing && root.viewer-query != "") {
                     keys.focus(); // cierra el teclado
                     root.viewer-query = "";
@@ -255,6 +258,13 @@ export component MainWindow inherits Window {
                     back-clicked => { root.close-file(false); }
                     end-gap: 12px; // un botón con texto no va pegado al borde
 
+                    // En un PDF la caja se abre aquí, para no quitar sitio a las páginas.
+                    if OpenedData.viewing && PdfData.open && !PdfData.searching: IconButton {
+                        label: "Buscar en el PDF";
+                        icon: Icons.search;
+                        clicked => { PdfData.searching = true; }
+                    }
+
                     if ViewerData.unsaved || ViewerData.saving: PrimaryButton {
                         text: ViewerData.saving ? "Guardando…" : "Guardar";
                         clicked => {
@@ -264,14 +274,14 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                // En un PDF aún no se busca: sin caja.
-                if OpenedData.viewing && !PdfData.open: HorizontalLayout {
+                if OpenedData.viewing && (!PdfData.open || PdfData.searching): HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 4px;
                     padding-bottom: 4px;
                     SearchBox {
                         text <=> root.viewer-query;
+                        focus-on-open: PdfData.open;
                         // Sin foco en ningún sitio, Atrás no llegaría a la app.
                         accepted => { keys.focus(); }
                     }
@@ -280,7 +290,8 @@ export component MainWindow inherits Window {
                 if OpenedData.viewing: Text {
                     height: 24px;
                     text: BookData.open ? BookData.description
-                        : PdfData.open ? PdfData.description : ViewerData.description;
+                        : !PdfData.open ? ViewerData.description
+                        : PdfData.summary != "" ? PdfData.summary : PdfData.description;
                     color: Theme.muted;
                     font-size: 13px;
                     horizontal-alignment: center;

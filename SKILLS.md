@@ -697,7 +697,8 @@ Plantilla para cada receta nueva:
 - **Comprobado**: 2026-12-25 (nubia, Android 16, Gboard en español).
 
 ### Ver un PDF
-- **Cuándo**: `prodocs-core/src/pdf.rs` y `pdf/layout.rs`; en la app, `src/pdf.rs` y `ui/pdf.slint`.
+- **Cuándo**: `prodocs-core/src/pdf.rs`, `pdf/layout.rs`, `pdf/letters.rs` y `pdf/text.rs`; en la
+  app, `src/pdf.rs` y `ui/pdf.slint`.
 - **Cómo**: `hayro` 0.10. `PdfFile::open` comparte los bytes del documento sin copiarlos; el
   `Renderer` toma prestado el archivo, así que vive en su propio hilo (con 8 MB de pila) y atiende
   los dibujos de uno en uno. Dónde va cada página y qué dibujar lo dice `Layout`, que se prueba en
@@ -708,8 +709,14 @@ Plantilla para cada receta nueva:
   - Las letras (Foxit), las tablas CMap (Adobe) y los perfiles de color que `hayro` lleva dentro
     tienen licencias propias que `cargo about` no ve: las copia `third-party-notices.ps1`.
   - El grande para medir: `cargo run -p prodocs-tests --example pdf_fixtures -- grande <archivo>`.
-  - En Android, `tests\android\view-pdf.ps1 -Serial <serie>` (pellizca con `pinch.ps1`, que usa
-    `uinput`).
+  - En Android, `tests\android\view-pdf.ps1 -Serial <serie> -Lens x,y` (la lupa: `986,205` en
+    `ProDOCS_API37`, `1008,182` en el nubia; pellizca con `pinch.ps1`, que usa `uinput`).
+- **Buscar**: las letras salen de un `Device` propio de `hayro_interpret` sin dibujar nada
+  (`draw_glyph_run`; `Glyph::as_unicode`; el avance, en milésimas, con `advance_width`; el sitio,
+  `props.transform * glyph.transform()`, que con `page.initial_transform(true)` da puntos tal como
+  se ve la página). `text.rs` las ordena en líneas, celdas, columnas y bloques. En la app el texto
+  llega página a página por el mismo canal que los dibujos; lo dibujado para otra disposición se
+  descarta con `generation`. En los tests, `pdf::finish_renders` espera también al texto.
 
 ## Git y GitHub
 

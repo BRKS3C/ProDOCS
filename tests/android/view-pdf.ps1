@@ -1,13 +1,16 @@
 <#
 Prueba la vista de PDF en un emulador o en el movil, con la app ya instalada: abre con "Abrir con"
-los PDF inventados de tests\fixtures, los recorre, los amplia con dos dedos, abre uno con
-contrasena y mide lo que tarda y ocupa uno de 300 paginas.
+los PDF inventados de tests\fixtures, los recorre, los amplia con dos dedos, busca en ellos con la
+lupa, abre uno con contrasena y mide lo que tarda y ocupa uno de 300 paginas.
 Comprueba en logcat lo que ha hecho y en las capturas que cada pagina se ve (cada una lleva un
 bloque de su color); las capturas hay que mirarlas.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tests\android\view-pdf.ps1 `
-      -Serial <serie> [-OutDir <carpeta>]
+      -Serial <serie> -Lens x,y [-OutDir <carpeta>]
+
+-Lens es el sitio de la lupa, arriba a la derecha (en ProDOCS_API37, 986,205; en el nubia,
+1008,182).
 
 El movil tiene que estar de pie. Deja en OutDir (por defecto tests\android\out\view-pdf-<fecha-hora>)
 las capturas. El movil es personal: no se borra su logcat, solo se toca y se captura con la app en
@@ -18,6 +21,7 @@ Sale con 1 si no se hacen todas las comprobaciones o si alguna falla.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Serial,
+    [Parameter(Mandatory = $true)][string]$Lens,
     [string]$OutDir
 )
 
@@ -45,13 +49,16 @@ New-Item -ItemType Directory -Force -Path $local | Out-Null
 if ("$(& $adb -s $Serial shell wm size)" -notmatch '(\d+)x(\d+)') { Write-Output 'FALLO: sin tamano de pantalla'; exit 1 }
 $width, $height = [int]$Matches[1], [int]$Matches[2]
 $midX, $midY = [int]($width / 2), [int]($height / 2)
+$lensX, $lensY = $Lens -split ',' | ForEach-Object { [int]$_.Trim() }
 
 # Los archivos de la prueba, todos inventados.
 $fixtures = Join-Path $root 'tests\fixtures\documents\pdf'
 $three = 'tres-paginas.pdf'
 $locked = 'con-contrasena.pdf'
 $large = 'grande.pdf'
-foreach ($name in $three, $locked) {
+$searchable = 'busqueda.pdf'
+$textless = 'sin-texto.pdf'
+foreach ($name in $three, $locked, $searchable, $textless) {
     Copy-Item -LiteralPath (Join-Path $fixtures $name) -Destination (Join-Path $local $name)
 }
 Push-Location -LiteralPath $root
@@ -61,7 +68,7 @@ finally { Pop-Location }
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 8
+$expectedChecks = 14
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -169,11 +176,54 @@ function Get-AfterPinch([int]$From, [int]$To, [string]$Expect, [int]$X = $midX, 
     return @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
 }
 
+# Lo oscuro de una captura por debajo de la barra de arriba y por encima del teclado.
+function Get-Ink([string]$Name) {
+    Add-Type -AssemblyName System.Drawing
+    $path = Join-Path $OutDir "$Name.png"
+    if (-not (Test-Path -LiteralPath $path)) { return 0 }
+    $image = New-Object System.Drawing.Bitmap $path
+    try {
+        $count = 0
+        for ($y = [int]($image.Height * 0.18); $y -lt [int]($image.Height * 0.55); $y += 4) {
+            for ($x = 0; $x -lt $image.Width; $x += 4) {
+                $pixel = $image.GetPixel($x, $y)
+                if ($pixel.R -lt 90 -and $pixel.G -lt 90 -and $pixel.B -lt 90) { $count++ }
+            }
+        }
+        return $count
+    }
+    finally { $image.Dispose() }
+}
+
+# Escribe en la caja ya abierta y espera a lo que la app diga de ello.
+function Get-AfterTyping([string]$Words, [string]$Expect, [int]$Seconds = 90) {
+    $since = Get-Since
+    Send-Input text $Words
+    return Wait-Log $since $Expect $Seconds
+}
+
+# Toca la lupa y da tiempo a que salga la caja con el teclado.
+function Open-Search {
+    Send-Input tap $lensX $lensY
+    Start-Sleep -Seconds 2
+}
+
+# Atras, hasta que la app diga que se ha dejado de buscar: el primero puede quedarse el teclado.
+function Close-Search {
+    $since = Get-Since
+    foreach ($try in 1..2) {
+        Send-Input keyevent 4
+        $lines = Wait-Log $since 'PDF b.squeda: fin' 6
+        if ($lines -match 'PDF b.squeda: fin') { return $true }
+    }
+    return $false
+}
+
 $started = Get-Since
 try {
     & $adb -s $Serial shell am force-stop $package
     & $adb -s $Serial shell mkdir -p $remoteDir
-    foreach ($name in $three, $locked, $large) {
+    foreach ($name in $three, $locked, $large, $searchable, $textless) {
         & $adb -s $Serial push (Join-Path $local $name) "$remoteDir/$name" 2>&1 | Out-Null
         & $adb -s $Serial shell "content call --uri content://media --method scan_file --arg '$remoteDir/$name'" | Out-Null
     }
@@ -252,6 +302,80 @@ try {
         }
         else { $failures += "grande: no se amplia ($zoom %)" }
         Save-Screen '8-grande-ampliado'
+    }
+
+    # 9 a 11. Buscar: lo que coincide, lo que no esta y volver.
+    & $adb -s $Serial shell am force-stop $package
+    $lines = Open-With $searchable 'gina 2 dibujada'
+    if ($lines) {
+        Save-Screen '9-antes-de-buscar'
+        Open-Search
+        $lines = Get-AfterTyping 'gloria' 'PDF b.squeda: [1-9]'
+        if ($lines -match 'PDF b.squeda: [1-9]\d* franjas en 1 de 4 p') {
+            Start-Sleep -Seconds 2
+            Save-Screen '10-encontrado'
+            $ink = Get-Ink '10-encontrado'
+            if ($ink -gt 100) { $script:checks++; Write-Output 'Buscar: se ve solo lo que coincide de la pagina 1' }
+            else { $failures += "buscar: no se ve nada escrito ($ink)" }
+        }
+        else { $failures += "buscar: no llega lo encontrado ($($lines -join ' | '))" }
+        $lines = Get-AfterTyping 'zzz' 'PDF b.squeda: 0 franjas'
+        if ($lines -match 'PDF b.squeda: 0 franjas en 0 de 4') {
+            $script:checks++
+            Write-Output 'Buscar lo que no esta: sin coincidencias'
+            Save-Screen '11-sin-coincidencias'
+        }
+        else { $failures += "buscar lo que no esta ($($lines -join ' | '))" }
+        if (Close-Search) {
+            Start-Sleep -Seconds 2
+            Save-Screen '12-de-vuelta'
+            $script:checks++
+            Write-Output 'Atras: vuelve a las paginas'
+        }
+        else { $failures += 'buscar: Atras no vuelve a las paginas' }
+    }
+
+    # 12. Un escaneo lo dice.
+    & $adb -s $Serial shell am force-stop $package
+    $lines = Open-With $textless 'gina 1 dibujada'
+    if ($lines) {
+        Open-Search
+        $lines = Get-AfterTyping 'a' 'PDF b.squeda: 0 franjas'
+        if ($lines -match 'PDF b.squeda: 0 franjas en 0 de 2 p.ginas, 2 sin texto') {
+            $script:checks++
+            Write-Output 'Sin texto: lo dice'
+            Start-Sleep -Seconds 1
+            Save-Screen '13-sin-texto'
+        }
+        else { $failures += "sin texto ($($lines -join ' | '))" }
+    }
+
+    # 13 y 14. En el grande: cuanto tarda en leerse y que se desplaza por lo encontrado.
+    & $adb -s $Serial shell am force-stop $package
+    $lines = Open-With $large 'gina 2 dibujada'
+    if ($lines) {
+        Open-Search
+        $lines = Get-AfterTyping 'cuadrante' 'PDF b.squeda: \d+ franjas' 120
+        if ($lines -match 'PDF b.squeda: \d+ franjas en 240 de 300 p') {
+            $script:checks++
+            Write-Output "Buscar en el grande: texto leido en $(Get-Match ($lines -match 'ginas le') 'en (\d+) ms') ms, memoria $(Get-Memory)"
+            Start-Sleep -Seconds 2
+            Save-Screen '14-grande-buscado'
+            $since = Get-Since
+            # Por encima del teclado, que sigue puesto.
+            foreach ($swipe in 1..8) {
+                Send-Input swipe $midX ([int]($height * 0.58)) $midX ([int]($height * 0.28)) 120
+            }
+            Start-Sleep -Seconds 2
+            $lines = @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
+            if ($lines -match 'dibujada') {
+                $script:checks++
+                Write-Output "Desplazar lo encontrado: el dibujo mas lento $(Get-Slowest $lines), memoria $(Get-Memory)"
+                Save-Screen '15-grande-buscado-desplazado'
+            }
+            else { $failures += 'buscar en el grande: al desplazar no se dibuja nada' }
+        }
+        else { $failures += "buscar en el grande ($($lines -join ' | '))" }
     }
 
     if (-not "$(& $adb -s $Serial shell pidof $package)".Trim()) { $failures += 'la app no esta en marcha' }

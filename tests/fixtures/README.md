@@ -47,6 +47,8 @@ Los de `documents/pdf/` los genera `cargo run -p prodocs-tests --example pdf_fix
 | `documents/pdf/danado.pdf` | Del proyecto | Del proyecto | Cabecera y catálogo, sin ninguna página |
 | `documents/pdf/con-contrasena.pdf` | Del proyecto | Del proyecto | Cifrado de 40 bits que pide contraseña (`secreto`) |
 | `documents/pdf/solo-restricciones.pdf` | Del proyecto | Del proyecto | Cifrado sin contraseña para abrirlo, solo limita lo que se puede hacer |
+| `documents/pdf/busqueda.pdf` | Del proyecto | Del proyecto | Para buscar: títulos, párrafos y una tabla; palabras partidas y dos columnas; una página girada y un escaneo con su texto oculto |
+| `documents/pdf/sin-texto.pdf` | Del proyecto | Del proyecto | Dos páginas sin ninguna letra: un escaneo y un rectángulo |
 
 Los de `data/csv/` son datos inventados, escritos byte a byte con un script. Sirven a
 `integration/`.

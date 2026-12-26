@@ -233,3 +233,211 @@ fn abrir_otro_archivo_quita_el_pdf() {
     assert_eq!(pdf::held_pictures(&ui), 0);
     assert!(by_label(&ui, "Página 1 de 3").is_none());
 }
+
+const SEARCHABLE: &[u8] = include_bytes!("../../../../tests/fixtures/documents/pdf/busqueda.pdf");
+const TEXTLESS: &[u8] = include_bytes!("../../../../tests/fixtures/documents/pdf/sin-texto.pdf");
+const NO_TEXT: &str = "Este PDF no tiene texto en el que buscar: puede ser un escaneo.";
+
+/// Un PDF de `count` páginas A4, cada una con una línea de texto.
+fn text_pages(count: usize) -> Vec<u8> {
+    let kids: Vec<String> = (0..count).map(|i| format!("{} 0 R", 4 + 2 * i)).collect();
+    let mut objects = vec![
+        "<< /Type /Catalog /Pages 2 0 R >>".to_owned(),
+        format!(
+            "<< /Type /Pages /Count {count} /Kids [{}] >>",
+            kids.join(" ")
+        ),
+        "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_owned(),
+    ];
+    for page in 0..count {
+        objects.push(format!(
+            "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] \
+             /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>",
+            5 + 2 * page
+        ));
+        let content = format!("BT /F1 12 Tf 60 700 Td (fila {page} de ejemplo) Tj ET");
+        objects.push(format!(
+            "<< /Length {} >>\nstream\n{content}\nendstream",
+            content.len()
+        ));
+    }
+    let mut out = String::from("%PDF-1.7\n");
+    let mut offsets = Vec::new();
+    for (i, object) in objects.iter().enumerate() {
+        offsets.push(out.len());
+        out += &format!("{} 0 obj\n{object}\nendobj\n", i + 1);
+    }
+    let xref = out.len();
+    out += &format!("xref\n0 {}\n0000000000 65535 f \n", objects.len() + 1);
+    for offset in offsets {
+        out += &format!("{offset:010} 00000 n \n");
+    }
+    out += &format!(
+        "trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",
+        objects.len() + 1
+    );
+    out.into_bytes()
+}
+
+/// Abre la caja con la lupa, si no está ya, y pone `query` en ella.
+fn look_for(ui: &MainWindow, query: &str) {
+    if let Some(button) = by_label(ui, "Buscar en el PDF") {
+        click(&button);
+        draw(ui);
+    }
+    search_box(ui).set_accessible_value(query);
+    draw(ui);
+}
+
+fn has_boxes(ui: &MainWindow) -> bool {
+    ElementQuery::from_root(ui)
+        .match_descendants()
+        .match_accessible_role(AccessibleRole::TextInput)
+        .find_first()
+        .is_some()
+}
+
+/// Tiene algo más oscuro que el papel.
+fn has_ink(page: &PdfPage) -> bool {
+    let pixels = page.picture.to_rgba8().expect("un dibujo");
+    pixels.as_slice().iter().any(|pixel| pixel.r < 200)
+}
+
+fn offset(ui: &MainWindow) -> f32 {
+    ui.global::<PdfData>().get_offset_y()
+}
+
+#[test]
+fn con_la_lupa_sale_la_caja_y_solo_se_ve_lo_que_coincide() {
+    let ui = window();
+    open_pdf(&ui, SEARCHABLE);
+    assert!(!has_boxes(&ui));
+    click(&by_label(&ui, "Buscar en el PDF").expect("la lupa"));
+    draw(&ui);
+    search(&ui, "estefania");
+    draw(&ui);
+    assert!(by_label(&ui, "Coincidencias en 2 de 4 páginas").is_some());
+    let pieces = shown(&ui);
+    assert_eq!(
+        pieces.iter().map(|piece| piece.index).collect::<Vec<_>>(),
+        [0, 1]
+    );
+    assert_eq!(pieces[0].heading, "Página 1");
+    assert_eq!(pieces[1].heading, "Página 2");
+    for piece in &pieces {
+        // Un trozo, no la página entera, y con lo que dice dibujado.
+        assert!(piece.height < piece.width / 2.0, "{}", piece.height);
+        assert!(has_ink(piece), "la página {} en blanco", piece.index + 1);
+    }
+    assert_eq!(label(&ui), "");
+}
+
+#[test]
+fn borrar_vuelve_a_la_vista_completa_donde_estaba() {
+    let ui = window();
+    open_pdf(&ui, SEARCHABLE);
+    scroll(&ui, -900.0);
+    let before = offset(&ui);
+    assert!(before < -500.0, "{before}");
+    look_for(&ui, "once");
+    assert_eq!(offset(&ui), 0.0);
+    clear_search(&ui);
+    draw(&ui);
+    assert_eq!(offset(&ui), before);
+    let pages = shown(&ui);
+    assert!(pages[0].height > pages[0].width, "una página entera");
+    assert!(pages.iter().all(|page| page.heading.is_empty()));
+    assert!(by_label(&ui, "Coincidencias en 1 de 4 páginas").is_none());
+}
+
+#[test]
+fn cambiar_lo_escrito_empieza_por_el_primer_resultado() {
+    let ui = window();
+    open_pdf(&ui, &text_pages(40));
+    look_for(&ui, "ejemplo");
+    scroll(&ui, -2000.0);
+    assert!(offset(&ui) < -500.0);
+    look_for(&ui, "de ejemplo");
+    assert_eq!(offset(&ui), 0.0);
+}
+
+#[test]
+fn atras_sale_de_la_busqueda_y_despues_del_pdf() {
+    let ui = window();
+    open_pdf(&ui, SEARCHABLE);
+    look_for(&ui, "cocina");
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    draw(&ui);
+    assert!(ui.global::<PdfData>().get_open());
+    assert!(!has_boxes(&ui));
+    assert!(by_label(&ui, "Buscar en el PDF").is_some());
+    let pages = shown(&ui);
+    assert!(pages[0].height > pages[0].width, "la página entera");
+    assert!(accepted(&ui, back_pressed()));
+    assert!(accepted(&ui, back_released()));
+    settle();
+    assert!(!ui.global::<PdfData>().get_open());
+}
+
+#[test]
+fn si_no_esta_dice_sin_coincidencias() {
+    let ui = window();
+    open_pdf(&ui, SEARCHABLE);
+    look_for(&ui, "zzz");
+    assert!(by_label(&ui, "Sin coincidencias").is_some());
+    assert!(shown(&ui).is_empty());
+    assert!(by_label(&ui, NO_TEXT).is_none());
+}
+
+#[test]
+fn un_pdf_sin_texto_dice_que_no_se_puede_buscar() {
+    let ui = window();
+    open_pdf(&ui, TEXTLESS);
+    look_for(&ui, "a");
+    assert!(by_label(&ui, NO_TEXT).is_some());
+    assert!(by_label(&ui, "Sin coincidencias").is_none());
+    assert!(shown(&ui).is_empty());
+}
+
+#[test]
+fn de_un_pdf_largo_se_busca_en_todo_y_solo_se_dibuja_lo_que_se_ve() {
+    let ui = window();
+    open_pdf(&ui, &text_pages(300));
+    look_for(&ui, "ejemplo");
+    assert!(by_label(&ui, "Coincidencias en 300 de 300 páginas").is_some());
+    for _ in 0..5 {
+        scroll(&ui, -3000.0);
+    }
+    let pieces = shown(&ui);
+    assert!(pieces[0].index > 20, "{}", pieces[0].index);
+    assert!(pieces.len() < 20, "{}", pieces.len());
+    assert!(pieces.iter().all(has_ink));
+    assert!(pdf::held_pictures(&ui) < 30, "{}", pdf::held_pictures(&ui));
+}
+
+#[test]
+fn lo_encontrado_tambien_se_amplia_con_dos_dedos() {
+    let ui = window();
+    open_pdf(&ui, SEARCHABLE);
+    look_for(&ui, "estefania");
+    pinch(&ui, 40.0, 80.0);
+    assert!(ui.global::<PdfData>().get_zoom() > 1.5);
+    let pieces = shown(&ui);
+    assert!(pieces[0].detail.size().width > 0);
+    // Al salir, la página completa vuelve sin ampliar, como estaba.
+    clear_search(&ui);
+    draw(&ui);
+    assert_eq!(ui.global::<PdfData>().get_zoom(), 1.0);
+}
+
+#[test]
+fn abrir_otro_archivo_quita_tambien_la_busqueda() {
+    let ui = window();
+    open_pdf(&ui, SEARCHABLE);
+    look_for(&ui, "estefania");
+    open_pdf(&ui, THREE_PAGES);
+    assert!(!has_boxes(&ui));
+    assert_eq!(shown(&ui)[0].heading, "");
+    assert!(by_label(&ui, "Página 1 de 3").is_some());
+}

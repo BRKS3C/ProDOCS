@@ -6,8 +6,11 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 4 terminada, con edición de Excel. Toca la fase 5 (CSV primero).
-- **Último hito**: lo que no se puede escribir (Proton Drive, «Abrir con» de solo lectura, un
-  guardado que falla) se puede guardar en una copia y seguir editando. En `main`.
+- **Último hito**: **publicada la 0.2.0** en las *releases* del repositorio
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>). Cada cambio de la app que llegue a
+  `main` se publica como versión nueva.
+- **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
+  ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
 - **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
   ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
 - **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
@@ -36,7 +39,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/14e-publicar-versiones.md`. El índice está en
+- **Siguiente paso**: `prompts/14f-actualizarse-sola.md`. El índice está en
   `prompts/README.md`.
 
 ## Entorno de la máquina
@@ -58,6 +61,7 @@ Actualizado el 2026-12-25:
 | Imagen `android-37.0;google_apis;x86_64` y AVD `ProDOCS_API37` (Pixel 8, 4 GB de RAM, teclado del PC) | ✅ arranca (2026-12-25) | `%USERPROFILE%\.android\avd` |
 | Plataforma del hipervisor de Windows (WHPX) | ✅ instalada y usable | — |
 | Clave de depuración de Android (la crea `tools\build-apk.ps1`) | ✅ | `%USERPROFILE%\.android\debug.keystore` |
+| Clave de firma de las versiones publicadas (creada el 2026-12-26) | ✅ falta una copia fuera del PC | `%USERPROFILE%\.prodocs\` |
 | Móvil del usuario para pruebas (nubia, Android 16, `arm64-v8a`; log silenciado de fábrica) | ✅ por USB cuando lo conecta | — |
 | Navegador Helium 0.23.3.1 | ✅ | `%LOCALAPPDATA%\imput\Helium` |
 | MCP `helium` (`helium-devtools-mcp@1.1.1-helium.1`, ámbito de usuario) | ✅ registrado y usado (2026-12-18, desde ReWALL); se cierra al terminar | `~/.claude.json` |
@@ -69,6 +73,22 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 14e: las versiones se publican en GitHub
+
+- **Publicada la 0.2.0**: `ProDOCS.apk` (`arm64-v8a`, 14 MB) y `THIRD_PARTY_NOTICES.md`. Se
+  descarga sin iniciar sesión y es, byte a byte, el APK compilado (SHA-256 `42896cde…`).
+- **`tools/publish-release.ps1`** publica la versión de `Cargo.toml`, que es el único sitio donde
+  se escribe (`tools/version.ps1`). Se niega si no es desde `main` limpio y subido, si la versión
+  ya existe o no es la mayor, o si la firma no es la de siempre.
+- **Clave de firma propia** en `%USERPROFILE%\.prodocs\`, fuera del repositorio. `build-apk.ps1`
+  firma con ella si existe.
+- **Regla nueva** en `CLAUDE.md`: tras fusionar en `main` un cambio de la app, subir la versión y
+  publicarla. La receta de borrar prompts reescribe ahora también las etiquetas de las versiones.
+- **Móvil**: se desinstaló la versión de depuración (no guardaba datos) y está la publicada.
+- **Tests**: 4 nuevos (`tests/integration/version.rs`), 433 en verde; informe en
+  `tests/reports/2026-12-26-feat-publicar-versiones.md`.
+- **Siguiente**: `prompts/14f-actualizarse-sola.md`.
 
 ### 2026-12-26 — Prompt 14d2: el logo de la app
 

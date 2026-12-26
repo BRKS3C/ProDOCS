@@ -478,6 +478,8 @@ Pedido el 2026-12-26 y hecho el mismo día: la app se actualiza sola.
   `https://github.com/BRKS3C/ProDOCS/releases/latest/download/ProDOCS.apk`.
 - **Java**: `MainActivity.java` se amplió con `onNewIntent`, por donde llega lo que dice el
   instalador; sin una clase no hay cómo recibirlo.
+- **Pedido y pendiente** (2026-12-26, `prompts/20`): un botón para actualizar junto al menú de los
+  tres puntos cuando haya versión nueva y, tras actualizarse, un mensaje con los cambios.
 
 ## Decisiones abiertas
 

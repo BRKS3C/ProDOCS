@@ -31,7 +31,13 @@ Plantilla para cada receta nueva:
 - **Ojo**: si existe `graphify-out/graph.json`, se consulta el grafo **antes** de leer
   archivos a mano. Para una búsqueda puntual en poco código, `grep` sale más barato.
   `graphify-out/` está en `.gitignore` porque se puede regenerar.
-- **Comprobado**: ⚠️ pendiente; el grafo aún no se ha construido.
+- **Coste**: el grafo del código es gratis; los documentos, no. La primera vez (2026-12-26)
+  fueron unos 544 000 tokens con 4 subagentes, sin contar los textos de licencias ni los `.txt`
+  de `tests/fixtures/`, que no aportan nada: dejarlos fuera también al reconstruir.
+- **Ojo**: las relaciones `INFERRED` entre archivos se deducen por el nombre y pueden ser falsas
+  (una función privada de otro crate que se llama igual).
+- **Comprobado**: ✅ 2026-12-26: grafo de 2602 nodos; `graphify explain "CellRef"` da sus
+  conexiones con archivo y línea.
 
 ### Comandos de shell a segundo plano sin pulsar Ctrl+B
 - **Cuándo**: siempre (preferencia del usuario).

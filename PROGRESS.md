@@ -80,6 +80,13 @@ Actualizado el 2026-12-25:
 
 ## Historial
 
+### 2026-12-26 — Grafo del repositorio (graphify)
+
+Construido con `/graphify .` en `graphify-out/` (no se sube): 2602 nodos, 7402 relaciones y 117
+comunidades. Leídos 45 documentos; fuera quedaron las licencias y los `.txt` de fixtures. Coste y
+avisos en `SKILLS.md`, «Ahorrar tokens con graphify». No ha cambiado código, así que no se han
+pasado tests. Siguiente: el mismo de antes, `prompts/17-pdf-ver.md`.
+
 ### 2026-12-26 — Prompt 16: editar celdas de CSV y TSV
 
 Sin el móvil conectado: probado en el emulador. **Publicada la 0.5.0** (`ProDOCS.apk` de

@@ -8,7 +8,8 @@ pub mod edit;
 pub mod grid;
 pub mod hex;
 pub mod home;
-pub mod sample;
+#[cfg(test)]
+mod sample;
 pub mod save;
 pub mod search;
 pub mod table;

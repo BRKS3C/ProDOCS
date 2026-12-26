@@ -2,11 +2,11 @@ import { Dialog, IconButton, Icons, PrimaryButton, TextButton, TopBar } from "wi
 import { LineEditor } from "editor.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
-import { Sheet, SheetData, Span } from "sheet.slint";
+import { Grid, Span } from "grid.slint";
 import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
 import { BookCellData, BookColumn, BookData, BookMerge, BookView, FoundSheet } from "book.slint";
 
-export { Theme, SheetData, Span, ViewerData, ViewerRow }
+export { Theme, Grid, Span, ViewerData, ViewerRow }
 export { BookCellData, BookColumn, BookData, BookMerge, FoundSheet }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
@@ -96,8 +96,6 @@ export component MainWindow inherits Window {
     property <string> query;
     property <bool> menu-open;
     property <bool> about-open;
-    property <bool> sheet-open;
-    property <string> sheet-query;
     in-out property <string> viewer-query;
     /// Caracteres de la letra del visor que caben a lo ancho.
     out property <int> viewer-width:
@@ -115,7 +113,6 @@ export component MainWindow inherits Window {
 
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
-    changed sheet-query => { SheetData.search(root.sheet-query); }
     changed viewer-query => {
         if (BookData.open) {
             BookData.search(root.viewer-query);
@@ -163,13 +160,6 @@ export component MainWindow inherits Window {
         }
     }
 
-    function close-sheet() {
-        keys.focus(); // cierra el teclado
-        root.sheet-open = false;
-        root.sheet-query = "";
-        SheetData.close();
-    }
-
     // Recibe el botón Atrás de Android. Si no lo usa, el sistema cierra la app. Una misma
     // pulsación puede llegar dos veces (como tecla y como aviso de «Atrás»): se usan las dos
     // pulsadas y las dos soltadas, pero solo se retrocede una vez.
@@ -188,11 +178,6 @@ export component MainWindow inherits Window {
                     root.menu-open = false;
                 } else if (root.about-open) {
                     root.about-open = false;
-                } else if (root.sheet-open && root.sheet-query != "") {
-                    keys.focus(); // cierra el teclado
-                    root.sheet-query = "";
-                } else if (root.sheet-open) {
-                    root.close-sheet();
                 } else if (OpenedData.viewing && root.viewer-query != "") {
                     keys.focus(); // cierra el teclado
                     root.viewer-query = "";
@@ -223,30 +208,6 @@ export component MainWindow inherits Window {
             padding-bottom: root.inset-bottom;
             padding-left: root.inset-left;
             padding-right: root.inset-right;
-
-            if root.sheet-open: VerticalLayout {
-                TopBar {
-                    title: "Hoja de ejemplo";
-                    back: true;
-                    back-clicked => { root.close-sheet(); }
-                }
-
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    padding-top: 4px;
-                    padding-bottom: 8px;
-                    SearchBox {
-                        text <=> root.sheet-query;
-                        // Sin foco en ningún sitio, Atrás no llegaría a la app.
-                        accepted => { keys.focus(); }
-                    }
-                }
-
-                Sheet {
-                    vertical-stretch: 1;
-                }
-            }
 
             // Si el archivo ha llegado de otra app, Atrás no se usa aquí y se vuelve a ella.
             if OpenedData.open: VerticalLayout {
@@ -334,7 +295,7 @@ export component MainWindow inherits Window {
                 }
             }
 
-            if !root.about-open && !root.sheet-open && !OpenedData.open: VerticalLayout {
+            if !root.about-open && !OpenedData.open: VerticalLayout {
                 TopBar {
                     title: "ProDOCS";
                     IconButton {
@@ -537,7 +498,7 @@ export component MainWindow inherits Window {
             x: parent.width - self.width - root.inset-right - 8px;
             y: root.inset-top + 52px;
             width: 240px;
-            height: 112px;
+            height: 64px;
             border-radius: 12px;
             background: Theme.surface;
             drop-shadow-blur: 16px;
@@ -546,18 +507,6 @@ export component MainWindow inherits Window {
             MenuItem {
                 x: 8px;
                 y: 8px;
-                width: parent.width - 16px;
-                text: "Hoja de ejemplo";
-                clicked => {
-                    root.menu-open = false;
-                    SheetData.open-sample();
-                    root.sheet-open = true;
-                }
-            }
-
-            MenuItem {
-                x: 8px;
-                y: 56px;
                 width: parent.width - 16px;
                 text: "Acerca de ProDOCS";
                 clicked => {

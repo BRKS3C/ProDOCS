@@ -4,6 +4,11 @@
 actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
 quien usa la app, sin decir con qué está hecha. -->
 
+## 0.11.0
+
+- El botón «Actualizar» brilla de vez en cuando, para que se vea que hay una versión nueva.
+- Al actualizar, una barra enseña cuánto lleva.
+
 ## 0.10.0
 
 - Cuando hay una versión nueva, sale un botón «Actualizar» junto al menú.

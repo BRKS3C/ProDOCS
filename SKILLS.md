@@ -299,11 +299,14 @@ Plantilla para cada receta nueva:
 
 ### Empaquetar un APK sin Gradle
 - **Cómo**: `tools\build-apk.ps1 -CrateDir <carpeta> [-Abi x86_64,arm64-v8a]`. La carpeta lleva
-  `Cargo.toml` (`cdylib`) y `AndroidManifest.xml`. Usa `cargo ndk`, `aapt2 link`,
-  `jar --no-compress`, `zipalign -P 16` y `apksigner` (clave de depuración en
-  `~\.android\debug.keystore`, que crea si falta). Si la carpeta tiene `java\`, además compila
-  esas clases (`javac` y `d8`) y mete el `classes.dex`; el manifiesto necesita entonces
-  `android:hasCode="true"`.
+  `Cargo.toml` (`cdylib`) y `AndroidManifest.xml` (sin `versionCode` ni `versionName`: salen de
+  `Cargo.toml`). Usa `cargo ndk`, `aapt2 link`, `jar --no-compress`, `zipalign -P 16` y
+  `apksigner`: firma con la clave propia (`%USERPROFILE%\.prodocs\`) si existe y, si no, con la
+  de depuración (`~\.android\debug.keystore`, que crea si falta). Si la carpeta tiene `java\`,
+  además compila esas clases (`javac` y `d8`) y mete el `classes.dex`; el manifiesto necesita
+  entonces `android:hasCode="true"`.
+- **Firma distinta**: si lo instalado va firmado con otra clave, `adb install -r` falla con
+  `INSTALL_FAILED_UPDATE_INCOMPATIBLE`: hay que desinstalar antes.
 - **Por qué así** (2026-12-25): `cargo-apk` no publica desde 2023 y `xbuild`, desde 2022;
   `cargo-apk2` está activo pero es de un solo autor; Gradle obliga a escribir configuración en
   Kotlin o Groovy. `cargo-ndk` se mantiene y ya estaba instalado, y el resto son herramientas
@@ -315,6 +318,24 @@ Plantilla para cada receta nueva:
     los segmentos a 16 KB.
 - **Comprobado**: 2026-12-25. `hola-android` (725 KB, `x86_64`) en el emulador y `arm64-v8a` en
   el móvil.
+
+### Publicar una versión
+- **Cuándo**: tras fusionar en `main` un cambio de la app (regla en `CLAUDE.md`).
+- **Cómo**: subir `version` en el `Cargo.toml` de la raíz (parche para un arreglo, menor para una
+  función), `cargo update --workspace` (pone al día `Cargo.lock`), commit y push en `main`, y:
+  ```powershell
+  powershell -NoProfile -ExecutionPolicy Bypass -File tools\publish-release.ps1 -Notes "Qué cambia"
+  ```
+  Exige `main` limpio y subido, compila el APK de `arm64-v8a`, comprueba firma, versión y rutas,
+  crea la etiqueta y la *release* `vX.Y.Z` con `ProDOCS.apk` y `THIRD_PARTY_NOTICES.md`, y
+  comprueba que lo que se descarga sin iniciar sesión es lo compilado. El texto de la *release*
+  sale de `tools\release-notes.md`; las notas son públicas y no dicen con qué está hecha la app.
+- **La clave de firma** está en `%USERPROFILE%\.prodocs\` (`release.keystore` y
+  `release.password`), **nunca en el repositorio**. Si se pierde, no habrá más actualizaciones:
+  hay que tener una copia fuera del PC. No se crea otra: su huella está en
+  `publish-release.ps1`, que se niega a publicar con una distinta. En otro PC se copia la carpeta.
+- **Ojo**: el APK solo lleva `arm64-v8a`; el emulador `x86_64` de Android 37 lo ejecuta igual.
+- **Comprobado**: 2026-12-26.
 
 ### Que el APK no lleve rutas del PC
 - **Qué pasaba**: la librería llevaba ~400 rutas como `C:\Users\<usuario>\.cargo\…`, de los
@@ -650,23 +671,26 @@ Plantilla para cada receta nueva:
   ```bash
   P=prompts/NN-nombre.md
   S=<scratchpad de la sesión>
-  git pull && OLD=$(git rev-parse origin/main)
+  git pull && git fetch --tags && OLD=$(git rev-parse origin/main)
   git bundle create "$S/backup.bundle" --all    # copia temporal por si algo sale mal
   git rm -q "$P"    # y quitar su fila de prompts/README.md y los enlaces a él
   git commit -F "$S/msg.txt"                    # docs(prompts): borrar prompt NN (...)
   PRE=$(git rev-parse main)
   FILTER_BRANCH_SQUELCH_WARNING=1 git filter-branch --index-filter \
-    "git rm --cached --ignore-unmatch -q $P" --prune-empty -- main
-  git log main --oneline -- "$P"     # debe salir vacío
+    "git rm --cached --ignore-unmatch -q $P" --tag-name-filter cat --prune-empty -- main --tags
+  git log main --tags --oneline -- "$P"   # debe salir vacío
   git diff "$PRE" main --stat        # debe salir vacío: los archivos actuales no cambian
   git push --force-with-lease=main:$OLD origin main
+  git push --force origin --tags     # las releases siguen publicadas con su etiqueta movida
   rm -rf .git/refs/original
   git reflog expire --expire=now --all && git gc --prune=now --aggressive -q
   rm "$S/backup.bundle"              # cuando todo esté comprobado
   ```
 - **Ojo**:
-  - Reescribir solo `main` (`-- main`). Con `-- --all` también se reescribe `origin/main` y
-    `--force-with-lease` falla.
+  - Reescribir solo `main` y las etiquetas (`-- main --tags`). Con `-- --all` también se
+    reescribe `origin/main` y `--force-with-lease` falla.
+  - Las etiquetas de las versiones apuntan a commits que llevan el prompt: sin reescribirlas,
+    seguiría en el historial. Nunca se borran (la *release* pasaría a borrador): se mueven.
   - Si otra rama viva contiene el prompt, se nombra también (`-- main proto/…`) y se sube con
     su `--force-with-lease`; las ramas ya fusionadas se borran, o el prompt seguiría en ellas.
   - `git merge -F -` no lee la entrada estándar, ni `-F <(…)` funciona en Windows: el mensaje

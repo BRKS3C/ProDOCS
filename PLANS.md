@@ -374,12 +374,20 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 
 ## Actualizaciones
 
-Pedido el 2026-12-26, sin hacer (prompts 14d a 14f): la app se actualiza sola.
+Pedido el 2026-12-26: la app se actualiza sola. Las versiones ya se publican (prompt 14e); falta
+que la app las busque e instale (prompt 14f).
 
 - **De dónde**: de las *releases* del repositorio `BRKS3C/ProDOCS`, que el usuario ha puesto
   público. No hace falta cuenta ni clave, y a GitHub no se le envía nada más que la petición.
 - **Cómo**: cada versión, un APK firmado siempre con la misma clave (fuera del repositorio) y con
   un número mayor. La app pregunta al abrirse, descarga e instala.
+- **Versión** (elegido el 2026-12-26, se puede cambiar): se escribe solo en `Cargo.toml`; el
+  número de Android es mayor·10000 + menor·100 + parche. La app la conoce con
+  `env!("CARGO_PKG_VERSION")`.
+- **Cada release**: etiqueta `vX.Y.Z`, `ProDOCS.apk` (solo `arm64-v8a`) y
+  `THIRD_PARTY_NOTICES.md`. La última se descarga siempre de
+  `https://github.com/BRKS3C/ProDOCS/releases/latest/download/ProDOCS.apk`, y GitHub da el
+  SHA-256 en el campo `digest` del archivo (también va en las notas).
 - **Límites**: la primera vez Android pide permiso para instalar. Nunca se instala con cambios
   sin guardar.
 - **Java**: aprobado ampliar `MainActivity.java` lo mínimo si la instalación no se puede recibir
@@ -394,8 +402,8 @@ Pedido el 2026-12-26, sin hacer (prompts 14d a 14f): la app se actualiza sola.
 2. **CI en GitHub Actions**: decidir qué se ejecuta en cada push y qué solo antes de fusionar.
 3. **Licencia del proyecto**: con el repositorio público y sin licencia, nadie más puede
    reutilizar el código.
-4. **Identificador de la app** (`applicationId`): por ahora `app.prodocs` (provisional; se
-   puede cambiar mientras no se publique).
+4. ~~**Identificador de la app**~~: `app.prodocs`, fijado al publicar la primera versión
+   (2026-12-26): con otro, Android la trataría como una app distinta y no se actualizaría.
 
 ## Antes de publicar
 
@@ -414,9 +422,11 @@ Hecho el 2026-12-26 (prompt 14d):
   arriba del `README.md`. La variante simétrica (la fila asomando por los dos lados) se descartó
   porque parecía una impresora.
 
+- **Avisos en cada release** (prompt 14e): `tools/publish-release.ps1` adjunta
+  `THIRD_PARTY_NOTICES.md` junto al APK.
+
 Falta:
 
-- Adjuntar `THIRD_PARTY_NOTICES.md` a cada *release*, junto al APK (prompt 14e).
 - **Licencia del propio proyecto**: sin elegir; es cosa tuya (ver «Decisiones abiertas»).
 
 ## Decisiones tomadas
@@ -436,6 +446,7 @@ Falta:
 | 2026-12-25 | Lo de solo lectura se edita en una **copia** («Guardar una copia»); no se sube ni se escribe en Proton Drive de otra forma | El usuario no podía editar sus documentos: Proton Drive solo deja leer a otras apps y no permite crear archivos (comprobado en su código público) |
 | 2026-12-26 | El repositorio pasa a ser **público** | Lo ha puesto así el usuario |
 | 2026-12-26 | La app **se actualiza sola** desde las *releases* del repositorio (APK propio; ni Google Play ni F-Droid por ahora) | Petición del usuario |
+| 2026-12-26 | Cada cambio de la app que llega a `main` se publica como versión nueva, firmada con una clave propia guardada fuera del repositorio | Android solo instala encima lo firmado con la misma clave y con un número mayor |
 
 ## Hoja de ruta (borrador)
 

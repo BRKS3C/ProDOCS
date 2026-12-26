@@ -94,8 +94,9 @@ usuario hace `/clear` y pasa el siguiente. Por eso:
    - `git rm prompts/NN-nombre.md`, quitar su fila de `prompts/README.md`, corregir los
      enlaces que apuntaban a él y hacer commit
      `docs(prompts): borrar prompt NN (terminado|obsoleto)`.
-   - Sacarlo del historial de `main` con `git filter-branch`, subirlo con
-     `git push --force-with-lease` y limpiar los objetos viejos del PC con `git gc`.
+   - Sacarlo del historial de `main` y de las etiquetas de las versiones con
+     `git filter-branch`, subirlo con `git push --force-with-lease` y limpiar los objetos viejos
+     del PC con `git gc`.
    - **Solo para lo innecesario**: nunca se reescribe el historial para quitar archivos que
      siguen vivos ni sus versiones antiguas.
 
@@ -167,6 +168,14 @@ reales**, el programa se adapta a ellos, y nunca al revés.
 - Si Claude cree que el que está mal es el test (porque espera algo que no es lo correcto), lo
   explica al usuario con el motivo y solo lo cambia con su aprobación explícita (punto 5). El
   cambio y su motivo se anotan en el informe de `tests/reports/`.
+
+## Cada cambio de la app en `main` se publica
+
+La app se actualiza sola desde las *releases* del repositorio (`PLANS.md`, «Actualizaciones»).
+Por eso, **tras fusionar en `main` un cambio de la app** (lo que va dentro del APK: `crates/` o
+sus dependencias; no la documentación ni los tests), se sube la versión en `Cargo.toml` (parche
+para un arreglo, menor para una función) y se publica con `tools\publish-release.ps1` (receta en
+`SKILLS.md`, "Publicar una versión").
 
 ## Todo en Rust
 
@@ -257,7 +266,7 @@ ProDOCS/
 │   ├── prodocs-core/      La lógica, sin nada de Android (se testea en el PC)
 │   └── prodocs-app/       La app: interfaz (ui/), manifiesto, recursos y tests de interfaz
 ├── prompts/               Prompts por partes para sesiones futuras (ver prompts/README.md)
-├── tools/                 Guiones de compilación, empaquetado (APK) y avisos de terceros
+├── tools/                 Guiones de compilación, empaquetado (APK), publicación y avisos
 └── tests/                 Tests y material de pruebas (ver tests/README.md)
     ├── integration/       Tests de integración entre módulos
     ├── roundtrip/         Abrir y guardar sin cambios produce los mismos bytes

@@ -116,7 +116,7 @@ usuario hace `/clear` y pasa el siguiente. Por eso:
 4. Comprobar `prompts/`: ningún prompt terminado, obsoleto ni sustituido, y la línea
    **Siguiente** de `prompts/README.md` al día (reglas 4 y 6 de "Prompts por partes").
 5. Si existe `graphify-out/` y ha cambiado código, ponerlo al día con
-   `graphify update . --no-label` (solo relee el código y no gasta modelo).
+   `graphify update .` (solo relee el código y no gasta modelo).
 
 ## Todo se sube a GitHub, cada cambio
 

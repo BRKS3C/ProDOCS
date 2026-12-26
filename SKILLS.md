@@ -26,8 +26,8 @@ Plantilla para cada receta nueva:
   - Consultas, en la terminal (no cargan la skill, que es larga):
     `graphify query "<pregunta>" --budget 1500`, `graphify path "A" "B"` y
     `graphify explain "X"`.
-  - Tras cambiar código: `graphify update . --no-label` (solo código, sin modelo). Los documentos
-    solo se releen con `/graphify . --update`, que sí gasta.
+  - Tras cambiar código: `graphify update .` (solo código, sin modelo; la 0.9.127 ya no admite
+    `--no-label`). Los documentos solo se releen con `/graphify . --update`, que sí gasta.
 - **Ojo**: si existe `graphify-out/graph.json`, se consulta el grafo **antes** de leer
   archivos a mano. Para una búsqueda puntual en poco código, `grep` sale más barato.
   `graphify-out/` está en `.gitignore` porque se puede regenerar.

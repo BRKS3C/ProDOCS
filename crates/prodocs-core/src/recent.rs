@@ -16,6 +16,8 @@ pub enum Source {
     /// Quien lo entregó no deja volver a leerlo: hay una copia en la carpeta propia, con este
     /// nombre.
     Copy(String),
+    /// Se encontró al buscar en el teléfono: se vuelve a leer por su ruta.
+    Path(String),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -66,6 +68,7 @@ impl Recents {
                 let (kind, source) = match &item.source {
                     Source::Uri(uri) => ("uri", uri),
                     Source::Copy(copy) => ("copy", copy),
+                    Source::Path(path) => ("path", path),
                 };
                 json!({ kind: source, "name": item.name, "size": item.size })
             })
@@ -86,10 +89,11 @@ impl Recents {
 
 fn read(item: &Value) -> Option<Recent> {
     let text = |key| item.get(key).and_then(Value::as_str);
-    let source = match (text("uri"), text("copy")) {
-        (Some(uri), None) => Source::Uri(uri.to_owned()),
+    let source = match (text("uri"), text("copy"), text("path")) {
+        (Some(uri), None, None) => Source::Uri(uri.to_owned()),
         // Solo un nombre suelto: nada que salga de su carpeta.
-        (None, Some(copy)) if is_copy_name(copy) => Source::Copy(copy.to_owned()),
+        (None, Some(copy), None) if is_copy_name(copy) => Source::Copy(copy.to_owned()),
+        (None, None, Some(path)) if is_path(path) => Source::Path(path.to_owned()),
         _ => return None,
     };
     Some(Recent {
@@ -97,6 +101,12 @@ fn read(item: &Value) -> Option<Recent> {
         name: text("name")?.to_owned(),
         size: item.get("size")?.as_u64()?,
     })
+}
+
+/// Si `source` es la ruta de un archivo y no una dirección de Android, que nunca empieza por
+/// barra.
+pub fn is_path(source: &str) -> bool {
+    source.starts_with('/')
 }
 
 fn is_copy_name(name: &str) -> bool {

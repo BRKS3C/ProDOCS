@@ -3,9 +3,12 @@
 slint::include_modules!();
 
 #[cfg(target_os = "android")]
+use std::path::{Path, PathBuf};
+
+#[cfg(target_os = "android")]
 use prodocs_core::document::Document;
 #[cfg(target_os = "android")]
-use prodocs_core::recent::{Recent, Source};
+use prodocs_core::recent::{Recent, Source, is_path};
 
 #[cfg(target_os = "android")]
 mod android;
@@ -16,6 +19,7 @@ mod grid;
 pub mod news;
 pub mod opened;
 pub mod pdf;
+pub mod phone;
 pub mod picture;
 pub mod recents;
 #[cfg(test)]
@@ -77,6 +81,8 @@ fn android_main(app: slint::android::AndroidApp) {
                 updater::foreground(activity, true);
                 updater::handle_status(&ui, &app);
                 open_incoming(&ui, &app);
+                // Puede venir de dar el permiso, o de otra app que ha cambiado los archivos.
+                search_phone(&ui, &app);
                 // Después de abrir lo que haya llegado: instalar cierra la app.
                 updater::check(activity, &ui, &app);
                 updater::evaluate(activity, &ui, &app);
@@ -116,6 +122,7 @@ fn android_main(app: slint::android::AndroidApp) {
         show_news(&ui, &app, &folder);
         connect_recents(&ui, app.clone(), folder);
     }
+    connect_phone(&ui, app.clone());
     connect_saving(&ui, app.clone());
     connect_updating(&ui, app.clone(), activity);
     let weak = ui.as_weak();
@@ -207,6 +214,8 @@ enum Origin {
     Delivered(String),
     /// De la lista de recientes.
     Remembered(Recent),
+    /// Encontrado al buscar en el teléfono.
+    Found(PathBuf),
 }
 
 /// La lista de recientes del inicio. Tocar uno lo abre como si se eligiera en el selector.
@@ -222,13 +231,87 @@ fn connect_recents(ui: &MainWindow, app: slint::android::AndroidApp, folder: std
             let request = opened::opening_picked(ui);
             let data = ui.global::<OpenedData>();
             match &entry.source {
-                Source::Uri(uri) => data.set_source(uri.as_str().into()),
+                Source::Uri(source) | Source::Path(source) => {
+                    data.set_source(source.as_str().into());
+                }
                 Source::Copy(copy) => data.set_kept_copy(copy.as_str().into()),
             }
             read_in_background(ui, app.clone(), Origin::Remembered(entry), request);
         },
         move |uri| android::release_permission(&release_app, uri),
     );
+}
+
+/// «Buscar en todo el teléfono»: tocar uno de los encontrados lo abre como uno del selector.
+#[cfg(target_os = "android")]
+fn connect_phone(ui: &MainWindow, app: slint::android::AndroidApp) {
+    use slint::ComponentHandle;
+
+    let ask_app = app.clone();
+    phone::connect(
+        ui,
+        android::storage::explanation(&app),
+        move |_| {
+            updater::picking();
+            android::storage::ask(&ask_app);
+        },
+        move |ui, found| {
+            let request = opened::opening_picked(ui);
+            let path = found.path();
+            // Sin un nombre que se pueda escribir no se puede volver a él para guardar.
+            if let Some(source) = path.to_str() {
+                ui.global::<OpenedData>().set_source(source.into());
+            }
+            read_in_background(ui, app.clone(), Origin::Found(path), request);
+        },
+    );
+}
+
+/// Mira si hay permiso y, si lo hay, recorre el teléfono en otro hilo.
+#[cfg(target_os = "android")]
+fn search_phone(ui: &MainWindow, app: &slint::android::AndroidApp) {
+    use slint::ComponentHandle;
+
+    let allowed = android::storage::allowed(app);
+    phone::set_allowed(ui, allowed);
+    if !allowed {
+        return;
+    }
+    let storages = android::storage::storages(app);
+    let roots: Vec<PathBuf> = storages
+        .iter()
+        .map(|storage| storage.path.clone())
+        .collect();
+    let scan = phone::begin(ui, &storages);
+    let ui = ui.as_weak();
+    std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        let mut files = 0;
+        prodocs_core::finder::walk(&roots, &scan.cancel, |batch| {
+            files += batch.len();
+            let id = scan.id;
+            if ui
+                .upgrade_in_event_loop(move |ui| phone::add(&ui, id, batch))
+                .is_err()
+            {
+                scan.cancel
+                    .store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+        });
+        if scan.cancel.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        // Solo cuántos y cuánto: los nombres no van al registro.
+        log::info!(
+            "teléfono recorrido: {files} archivos en {} ms, almacenamientos {}",
+            started.elapsed().as_millis(),
+            roots.len()
+        );
+        let id = scan.id;
+        if let Err(error) = ui.upgrade_in_event_loop(move |ui| phone::finished(&ui, id)) {
+            log::warn!("la ventana ya no está: {error}");
+        }
+    });
 }
 
 /// Cómo volver a leer lo que se acaba de leer: conservando el permiso o, si no se puede, con una
@@ -241,6 +324,7 @@ fn recent_of(
 ) -> Option<Recent> {
     let source = match origin {
         Origin::Remembered(entry) => entry.source.clone(),
+        Origin::Found(path) => Source::Path(path.to_str()?.to_owned()),
         Origin::Delivered(uri) if android::keep_permission(app, uri) => Source::Uri(uri.clone()),
         Origin::Delivered(_) => Source::Copy(keep_copy(app, &document.name, &document.bytes)?),
     };
@@ -308,7 +392,13 @@ fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
         let (app, weak) = (app.clone(), weak.clone());
         std::thread::spawn(move || {
             let started = std::time::Instant::now();
-            let result = job.write(|content| android::write_document(&app, &uri, content));
+            let result = job.write(|content| {
+                if is_path(&uri) {
+                    prodocs_core::local::write(Path::new(&uri), content)
+                } else {
+                    android::write_document(&app, &uri, content)
+                }
+            });
             match &result {
                 Ok(()) => log::info!(
                     "archivo guardado: {} bytes en {} ms",
@@ -319,7 +409,9 @@ fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
             }
             // Lo que enseña la lista tiene que ser lo que se acaba de guardar.
             let entry = result.is_ok().then(|| {
-                let source = if old_copy.is_empty() {
+                let source = if is_path(&uri) {
+                    Some(Source::Path(uri.clone()))
+                } else if old_copy.is_empty() {
                     android::keep_permission(&app, &uri).then(|| Source::Uri(uri.clone()))
                 } else {
                     keep_copy(&app, &name, &job.snapshot.bytes).map(Source::Copy)
@@ -428,6 +520,17 @@ fn read_copy(
     Document::read(name.to_owned(), file, &folder)
 }
 
+/// El archivo del teléfono que está en `path`.
+#[cfg(target_os = "android")]
+fn read_path(app: &slint::android::AndroidApp, path: &Path) -> std::io::Result<Document> {
+    let folder = app
+        .internal_data_path()
+        .ok_or_else(|| std::io::Error::other("la app no tiene carpeta propia"))?;
+    // La carpeta de datos se crea la primera vez que se pide desde Java.
+    std::fs::create_dir_all(&folder)?;
+    prodocs_core::local::read(path, &folder)
+}
+
 /// Lee el archivo sin parar la interfaz y lo muestra cuando está.
 #[cfg(target_os = "android")]
 fn read_in_background(
@@ -448,10 +551,19 @@ fn read_in_background(
                 source: Source::Uri(uri),
                 ..
             }) => Some(uri.as_str()),
-            Origin::Remembered(_) => None,
+            Origin::Remembered(_) | Origin::Found(_) => None,
         };
-        let result = match (&origin, uri) {
-            (_, Some(uri)) => android::read_document(&app, uri),
+        let path = match &origin {
+            Origin::Found(path) => Some(path.as_path()),
+            Origin::Remembered(Recent {
+                source: Source::Path(path),
+                ..
+            }) => Some(Path::new(path)),
+            _ => None,
+        };
+        let result = match (&origin, uri, path) {
+            (_, Some(uri), _) => android::read_document(&app, uri),
+            (_, _, Some(path)) => read_path(&app, path),
             (
                 Origin::Remembered(Recent {
                     source: Source::Copy(copy),
@@ -459,12 +571,17 @@ fn read_in_background(
                     ..
                 }),
                 None,
+                None,
             ) => read_copy(&app, copy, name),
             _ => Err(std::io::ErrorKind::NotFound.into()),
         };
         // En una copia no se guarda: el original está donde estaba.
         // Sin haberlo podido leer no hay por qué pedirle nada más a quien lo guarda.
-        let writable = result.is_ok() && uri.is_some_and(|uri| android::can_write(&app, uri));
+        let writable = result.is_ok()
+            && (uri.is_some_and(|uri| android::can_write(&app, uri))
+                || path.is_some_and(|path| {
+                    path.to_str().is_some() && prodocs_core::local::can_write(path)
+                }));
         // Ni el nombre ni la dirección van al registro: pueden ser de una persona.
         match &result {
             Ok(document) => log::info!(

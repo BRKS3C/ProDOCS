@@ -28,6 +28,10 @@ Una app para Android que abre y edita archivos en el propio móvil.
 
 Lo que abres queda en «Recientes», para volver a ello sin buscarlo otra vez.
 
+**Buscar en todo el móvil**: escribe en la lupa del inicio un trozo del nombre o la extensión
+(`.xlsx`) y toca el resultado. Android pide antes un permiso («Acceso a todos los archivos»); solo
+se pide si tocas el botón, y sin él la app sigue como siempre.
+
 ## Instalación
 
 Necesitas Android 8 o posterior en un móvil de 64 bits (casi todos los de los últimos años).

@@ -1,6 +1,7 @@
 import { Dialog, IconButton, Icons, PrimaryButton, TextButton, TopBar, UpdateButton } from "widgets.slint";
 import { LineEditor } from "editor.slint";
 import { RecentList, RecentRow, RecentsData } from "recents.slint";
+import { PhoneData, PhoneResults, PhoneRow } from "phone.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Grid, Span } from "grid.slint";
@@ -17,6 +18,7 @@ export { PdfData, PdfPage }
 export { PictureData }
 export { DocCell, DocData, DocRow, DocText }
 export { ArchiveData, ArchiveRow }
+export { PhoneData, PhoneRow }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
@@ -205,7 +207,10 @@ export component MainWindow inherits Window {
         root.apply-query();
     }
     changed viewer-width => { ViewerData.resize(root.viewer-width); }
-    changed query => { RecentsData.filter(root.query); }
+    changed query => {
+        RecentsData.filter(root.query);
+        PhoneData.filter(root.query);
+    }
     // El editor se lleva el foco, y sin foco en ningún sitio Atrás no llega a la app.
     changed editing => {
         if (!self.editing) {
@@ -279,6 +284,8 @@ export component MainWindow inherits Window {
                     UpdateData.close();
                 } else if (!OpenedData.open && NewsData.text != "") {
                     NewsData.close();
+                } else if (!OpenedData.open && PhoneData.explaining) {
+                    PhoneData.explaining = false;
                 } else if (ViewerData.editing) {
                     ViewerData.editing = false;
                 } else if (root.menu-open) {
@@ -487,14 +494,34 @@ export component MainWindow inherits Window {
                     padding-top: 4px;
                     SearchBox {
                         text <=> root.query;
+                        // Sin foco en ningún sitio, Atrás no llegaría a la app.
+                        accepted => { keys.focus(); }
                     }
                 }
 
-                if RecentsData.any: RecentList {
+                if PhoneData.offer: HorizontalLayout {
+                    alignment: center;
+                    padding-top: 4px;
+                    TextButton {
+                        text: "Buscar en todo el teléfono";
+                        clicked => {
+                            keys.focus(); // cierra el teclado
+                            root.back-held = 0;
+                            PhoneData.explaining = true;
+                        }
+                    }
+                }
+
+                if PhoneData.searching: PhoneResults {
+                    vertical-stretch: 1;
+                    opening => { keys.focus(); } // cierra el teclado
+                }
+
+                if !PhoneData.searching && RecentsData.any: RecentList {
                     vertical-stretch: 1;
                 }
 
-                if RecentsData.any: HorizontalLayout {
+                if !PhoneData.searching && RecentsData.any: HorizontalLayout {
                     alignment: center;
                     padding: root.low ? 8px : 16px;
 
@@ -504,7 +531,7 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if !RecentsData.any: Rectangle {
+                if !PhoneData.searching && !RecentsData.any: Rectangle {
                     vertical-stretch: 1;
                     clip: true;
 
@@ -705,6 +732,30 @@ export component MainWindow inherits Window {
             PrimaryButton {
                 text: "Entendido";
                 clicked => { NewsData.close(); }
+            }
+        }
+
+        if !OpenedData.open && PhoneData.explaining: Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+            title: "Permiso para buscar";
+            detail: PhoneData.explanation;
+
+            TextButton {
+                text: "Ahora no";
+                clicked => { PhoneData.explaining = false; }
+            }
+
+            PrimaryButton {
+                text: "Continuar";
+                clicked => {
+                    PhoneData.explaining = false;
+                    PhoneData.grant();
+                }
             }
         }
 

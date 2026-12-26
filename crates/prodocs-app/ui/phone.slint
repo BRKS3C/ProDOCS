@@ -1,0 +1,117 @@
+import { Theme } from "theme.slint";
+import { FileItem, RecentItem, RecentsData } from "recents.slint";
+
+export struct PhoneRow {
+    name: string,
+    detail: string,
+}
+
+/// Buscar en todo el teléfono. Lo lleva la lógica en Rust.
+export global PhoneData {
+    /// No hay permiso para ver el teléfono: se ofrece pedirlo.
+    in property <bool> offer;
+    /// Para qué se pide, antes de ir a concederlo.
+    in property <string> explanation;
+    in-out property <bool> explaining;
+    /// Hay algo escrito que buscar en el teléfono.
+    in property <bool> searching;
+    /// Lo encontrado que coincide. Solo se escriben las filas que la interfaz pide.
+    in property <[PhoneRow]> rows;
+    in property <string> status;
+    /// Por dónde se iba en los resultados.
+    in-out property <length> offset;
+    callback filter(string);
+    /// Abre el que ocupa este lugar de `rows`.
+    callback open(int);
+    /// Lleva a conceder el permiso.
+    callback grant();
+}
+
+component PhoneItem inherits FileItem { }
+
+component Heading inherits HorizontalLayout {
+    in property <string> text;
+    in property <string> status;
+
+    height: 40px;
+    padding-left: 24px;
+    padding-right: 24px;
+    spacing: 8px;
+
+    Text {
+        text: root.text;
+        color: Theme.muted;
+        font-size: 14px;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+
+    Text {
+        horizontal-stretch: 1;
+        text: root.status;
+        color: Theme.muted;
+        font-size: 13px;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+/// Lo que coincide: primero los recientes y debajo lo del teléfono, del que solo existe lo que se
+/// ve.
+export component PhoneResults inherits Flickable {
+    /// Se va a abrir uno.
+    callback opening();
+
+    property <int> recents: RecentsData.rows.length;
+    property <length> recent-height: self.recents > 0 ? 40px + self.recents * 64px : 0px;
+    property <length> top: self.recent-height + 40px;
+    property <int> count: PhoneData.rows.length;
+    property <int> first: clamp(floor((-self.content-y - self.top) / 64px), 0, max(0, self.count - 1));
+    property <int> shown: max(0, min(self.count - self.first, ceil(self.height / 64px) + 1));
+
+    content-height: max(self.height, self.top + self.count * 64px);
+    content-y <=> PhoneData.offset;
+
+    if root.recents > 0: Heading {
+        x: 0px;
+        y: 0px;
+        width: parent.width;
+        text: "Recientes";
+    }
+
+    for entry[index] in RecentsData.rows: RecentItem {
+        x: 8px;
+        y: 40px + index * 64px;
+        width: parent.width - 16px;
+        name: entry.name;
+        detail: entry.detail;
+        open => {
+            root.opening();
+            RecentsData.open(index);
+        }
+        remove => { RecentsData.remove(index); }
+    }
+
+    Heading {
+        x: 0px;
+        y: root.recent-height;
+        width: parent.width;
+        text: "En el teléfono";
+        status: PhoneData.status;
+    }
+
+    for slot in root.shown: PhoneItem {
+        property <int> at: root.first + slot;
+
+        x: 8px;
+        y: root.top + self.at * 64px;
+        width: parent.width - 16px;
+        name: PhoneData.rows[self.at].name;
+        detail: PhoneData.rows[self.at].detail;
+        open => {
+            root.opening();
+            PhoneData.open(self.at);
+        }
+    }
+}

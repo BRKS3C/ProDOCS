@@ -24,16 +24,19 @@ export global RecentsData {
     callback forget(string, bool);
 }
 
-component RecentItem inherits Rectangle {
-    in property <RecentRow> entry;
+/// Un archivo de una lista: su nombre, lo que se sabe de él y abrirlo al tocarlo.
+export component FileItem inherits Rectangle {
+    in property <string> name;
+    in property <string> detail;
+    /// Lo que se deja libre a la derecha.
+    in property <length> trailing: 16px;
     callback open();
-    callback remove();
 
     height: 64px;
     border-radius: 12px;
     background: touch.pressed ? Theme.pressed : transparent;
     accessible-role: button;
-    accessible-label: root.entry.name;
+    accessible-label: root.name;
     accessible-action-default => { root.open(); }
 
     touch := TouchArea {
@@ -55,13 +58,13 @@ component RecentItem inherits Rectangle {
     VerticalLayout {
         x: 56px;
         y: 0px;
-        width: parent.width - self.x - 56px;
+        width: parent.width - self.x - root.trailing;
         height: parent.height;
         alignment: center;
         spacing: 2px;
 
         Text {
-            text: root.entry.name;
+            text: root.name;
             color: Theme.text;
             font-size: 16px;
             overflow: elide;
@@ -69,18 +72,24 @@ component RecentItem inherits Rectangle {
         }
 
         Text {
-            text: root.entry.detail;
+            text: root.detail;
             color: Theme.muted;
             font-size: 13px;
             overflow: elide;
         }
     }
+}
+
+export component RecentItem inherits FileItem {
+    callback remove();
+
+    trailing: 56px;
 
     // Encima de la fila: quitarlo no lo abre.
     IconButton {
         x: parent.width - self.width - 4px;
         y: (parent.height - self.height) / 2;
-        label: "Quitar «" + root.entry.name + "» de recientes";
+        label: "Quitar «" + root.name + "» de recientes";
         icon: Icons.close;
         clicked => { root.remove(); }
     }
@@ -124,7 +133,8 @@ export component RecentList inherits VerticalLayout {
             x: 0px;
             y: index * 64px;
             width: parent.width;
-            entry: entry;
+            name: entry.name;
+            detail: entry.detail;
             open => { RecentsData.open(index); }
             remove => { RecentsData.remove(index); }
         }

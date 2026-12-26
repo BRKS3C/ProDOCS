@@ -486,7 +486,7 @@ fn a_file_of_the_phone_is_kept_in_recents_by_its_path() {
     assert!(has(&ui, "5 bytes"), "sin decir que es una copia");
     recents::remember(&ui, &entry);
     settle();
-    assert_eq!(of_type(&ui, "RecentItem").len(), 1, "sin repetirse");
+    assert_eq!(placed(&ui, "RecentItem").len(), 1, "sin repetirse");
     recents::forget(&ui, &entry.source);
     settle();
     assert!(!has(&ui, "hoja.csv"));

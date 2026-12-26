@@ -1,5 +1,34 @@
 //! Los archivos a los que se llega por su ruta: los que se encuentran al buscar en el teléfono.
 
+use std::fs::{File, OpenOptions};
+use std::io::{self, Write};
+use std::path::Path;
+
+use crate::document::Document;
+
+/// Lee el archivo de `path`. Puede tardar: no se llama en el hilo de la interfaz.
+pub fn read(path: &Path, spill_dir: &Path) -> io::Result<Document> {
+    let name = path
+        .file_name()
+        .ok_or(io::ErrorKind::NotFound)?
+        .to_string_lossy()
+        .into_owned();
+    Document::read(name, File::open(path)?, spill_dir)
+}
+
+/// Si el archivo está y se puede escribir en él. No lo cambia.
+pub fn can_write(path: &Path) -> bool {
+    OpenOptions::new().write(true).open(path).is_ok()
+}
+
+/// Sustituye todo el contenido del archivo de `path`. Si ya no está, no lo vuelve a crear.
+pub fn write(path: &Path, content: &[u8]) -> io::Result<()> {
+    let mut file = OpenOptions::new().write(true).truncate(true).open(path)?;
+    file.write_all(content)?;
+    // Que un disco lleno se sepa ahora.
+    file.sync_data()
+}
+
 #[cfg(test)]
 mod tests {
     use std::fs;

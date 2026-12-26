@@ -14,7 +14,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en el visor de texto y hexadecimal (2026-12-25), en las tablas CSV y TSV, por filas, y en los PDF, por párrafos (2026-12-26) |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
-| R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; hecha la lógica (rama `feat/buscar-movil`), sin verse aún (`prompts/26` y `27`) |
+| R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; desde la 0.16.0 se busca y se abre; falta el aspecto muy moderno (`prompts/27`) |
 | R6 | **Cambiar el nombre** de cualquier archivo desde la app («Cambiar el nombre de un archivo») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/28`) |
 | R7 | **Rellenar PDF** y otros formularios («Rellenar formularios») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/29` a `32`) |
 
@@ -669,7 +669,24 @@ Cómo busca (elegido por Claude al hacer la lógica, `prodocs_core::finder`; se 
 - **Medido** en el PC (2026-12-26, `release`, 100.000 nombres inventados): la letra más lenta,
   8 ms (una sola «a», 91.000 resultados, con su orden y lo resaltado de los 50 primeros); con
   palabras enteras, de 2 a 4 ms; preparar los 100.000 nombres, 165 ms en total, repartidos en
-  las tandas del recorrido. En el móvil está por medir (`prompts/26`).
+  las tandas del recorrido.
+
+En la app (desde la 0.16.0; lo elegido por Claude se puede cambiar):
+
+- **Permiso**: el botón «Buscar en todo el teléfono», bajo la lupa del inicio, solo sale sin él.
+  Primero explica para qué es («Ahora no» / «Continuar») y después lleva a los ajustes (Android 11
+  o posterior, `isExternalStorageManager`) o lo pide con el aviso de Android (8 a 10, con
+  `requestLegacyExternalStorage`). Si en 8 a 10 ya no se puede preguntar, abre los ajustes de la
+  app. Al volver se mira si se tiene.
+- **Inicio**: sin nada escrito, como siempre. Al escribir, «Recientes» que coinciden y debajo
+  **«En el teléfono»**, con cuántos hay; mientras se recorre, «Buscando… N archivos», y la lista se
+  va llenando. «Abrir archivo» se quita mientras se busca, para dejar sitio. Solo se preparan las
+  filas que se ven.
+- **Recorrido**: en otro hilo cada vez que la app vuelve a primer plano, con las tarjetas SD. Si ya
+  había resultados de un recorrido entero, se siguen viendo hasta que acaba el nuevo.
+- **Abrir**: por su ruta, sin el selector. Se edita y se guarda en el mismo archivo (si Android
+  deja: en 8 a 10 una tarjeta SD solo se lee, y entonces se guarda una copia). Atrás vuelve a los
+  resultados, donde se estaba. Queda en «Recientes», que lo vuelve a leer por su ruta.
 
 ## Cambiar el nombre de un archivo
 

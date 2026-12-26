@@ -519,6 +519,23 @@ Plantilla para cada receta nueva:
     vista: ningún aviso de una que ya no manda puede contar (`prodocs_core::update::Front`).
 - **Comprobado**: 2026-12-26 (emuladores API 36 y 37).
 
+### Permiso para ver todo el teléfono, y probarlo
+- **Cómo** (`src/android/storage.rs`, sin Java): Android 11 o posterior,
+  `Environment.isExternalStorageManager()` y los ajustes con
+  `ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION` + `package:`; 8 a 10, `requestPermissions` y
+  `android:requestLegacyExternalStorage="true"`. No hace falta la respuesta: al volver llega
+  `Resume` y se mira otra vez.
+- **Desde `adb`**, para dar y quitar el permiso:
+  ```bash
+  adb shell appops set --uid app.prodocs MANAGE_EXTERNAL_STORAGE allow   # y "default" (11+)
+  adb shell pm grant app.prodocs android.permission.READ_EXTERNAL_STORAGE # y "revoke" (8 a 10)
+  ```
+- **Probarlo**: `tests\android\view-phone-search.ps1`; en `ProDOCS_API37`:
+  `-Search 500,357 -Clear 970,357 -Offer 540,498 -Continue 803,1423 -Row 540,640
+  -Line 300,525 -Done 940,205 -Save 910,205`, y `-RealDir` con archivos reales.
+- **Ojo**: `adb shell pm clear` hace que al abrir salgan las novedades (la app estaba
+  actualizada y ya no sabe cuáles vio): Atrás las cierra.
+
 ## Slint en Android
 
 ### La app: compilar, comprobar y empaquetar

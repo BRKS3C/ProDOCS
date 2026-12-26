@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
 use prodocs_core::document::size_text;
-use prodocs_core::recent::{Recent, Recents, Source, copy_name};
+use prodocs_core::recent::{Recent, Recents, Source, copy_name, is_path};
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::{MainWindow, RecentRow, RecentsData};
@@ -36,7 +36,7 @@ impl State {
                 let entry = &self.list.items()[at];
                 let copy = match entry.source {
                     Source::Copy(_) => " · copia guardada en la app",
-                    Source::Uri(_) => "",
+                    Source::Uri(_) | Source::Path(_) => "",
                 };
                 RecentRow {
                     name: entry.name.as_str().into(),
@@ -54,6 +54,8 @@ impl State {
         for entry in dropped {
             match &entry.source {
                 Source::Uri(uri) => (self.release)(uri),
+                // No hay permiso que devolver ni copia que borrar.
+                Source::Path(_) => {}
                 Source::Copy(copy) => {
                     if let Err(error) = std::fs::remove_file(copy_path(&self.folder, copy)) {
                         log::warn!("no se puede borrar una copia: {:?}", error.kind());
@@ -157,6 +159,8 @@ pub fn connect(
 fn source_of(source: String, copy: bool) -> Source {
     if copy {
         Source::Copy(source)
+    } else if is_path(&source) {
+        Source::Path(source)
     } else {
         Source::Uri(source)
     }
@@ -166,6 +170,7 @@ fn parts(source: &Source) -> (&str, bool) {
     match source {
         Source::Uri(uri) => (uri, false),
         Source::Copy(copy) => (copy, true),
+        Source::Path(path) => (path, false),
     }
 }
 

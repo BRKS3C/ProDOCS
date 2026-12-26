@@ -13,6 +13,14 @@
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
 
+    <!-- Para «Buscar en todo el teléfono», y solo si se concede desde la app: «Acceso a todos los
+         archivos» desde Android 11 y el de almacenamiento en 8 a 10. -->
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="29" />
+
     <!-- Solo hay una clase Java propia (java/), para lo que devuelven otras pantallas. La librería
          se carga sin extraerla del APK. -->
     <application
@@ -21,7 +29,8 @@
         android:roundIcon="@mipmap/ic_launcher"
         android:hasCode="true"
         android:extractNativeLibs="false"
-        android:allowBackup="false">
+        android:allowBackup="false"
+        android:requestLegacyExternalStorage="true">
         <activity
             android:name="app.prodocs.MainActivity"
             android:theme="@style/ProDOCS"

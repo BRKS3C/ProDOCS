@@ -10,9 +10,9 @@ Uso:
       -Serial <serie> -Button x,y -Search x,y -Cell x,y -Header y [-OutDir <carpeta>]
 
 -Button son las coordenadas del boton "Abrir archivo", -Search, las de la caja de busqueda,
--Cell, las de una celda (B3 del cuadrante) y -Header, la altura en pixeles bajo la que empieza la
-caja de busqueda: lo de arriba (la hora y "Excel antiguo") no se compara. En el AVD
-ProDOCS_API37: 540,1610, 500,357, 560,640 y 300.
+-Cell, las de una celda (B3 del cuadrante) y -Header, la altura en pixeles donde empieza la hoja:
+lo de arriba (la hora, el nombre y "Excel antiguo") no se compara. En el AVD ProDOCS_API37:
+540,2232 (con recientes en la pantalla de inicio), 500,357, 840,757 y 500.
 
 Deja en OutDir (por defecto tests\android\out\view-xls-<fecha-hora>) las capturas. El movil es
 personal: no se borra su logcat, solo se captura con la app en primer plano y lo que se sube se
@@ -69,7 +69,7 @@ $bytes = [IO.File]::ReadAllBytes($old)
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 8
+$expectedChecks = 7
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()

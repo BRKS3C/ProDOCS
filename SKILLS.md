@@ -888,11 +888,15 @@ Plantilla para cada receta nueva:
 ### Buscar archivos reales para probar
 - **Cuándo**: al probar la app con cualquier formato (decisión del usuario, 2026-12-26). Los
   inventados siguen siendo los de los tests; los reales destapan lo que hacen otros programas.
-- **Cómo**: en Google (navegador Helium), con *dorks*: `filetype:xls`, `filetype:xlsx`,
+- **Cómo**: con *dorks* de Google: `filetype:xls`, `filetype:xlsx`,
   `filetype:csv`, `filetype:pdf`, `filetype:docx`, combinados con lo que se quiera (`cuadrante
   turnos`, `calendario laboral`, `presupuesto`) y con `site:gob.es`, `site:edu` u otros. Se
   descargan con `curl`, cada uno en una carpeta nueva del scratchpad, y se compara lo que lee la
   app con lo que lee otro lector (`xlrd`, `openpyxl`…).
+- **Dónde**: Google pide un CAPTCHA al navegador Helium automatizado (no se resuelve ni se
+  esquiva). Las mismas *dorks* funcionan en **Startpage**, que sirve resultados de Google
+  (`https://www.startpage.com/sp/search?query=filetype%3Axls+…`); Bing y la búsqueda integrada
+  no respetan `filetype:`. La página tarda: los enlaces se leen unos segundos después.
 - **Ojo**:
   - Se eligen documentos publicados a propósito (datos abiertos, plantillas, ejemplos). Si uno
     trae datos de personas concretas, se descarta.

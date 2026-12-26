@@ -95,7 +95,39 @@ component DocParagraph inherits Rectangle {
         padding-top: root.entry.space;
         spacing: 8px;
 
-        if root.entry.marker != "": Text {
+        // Las casillas de una tarea se dibujan: la letra de Android no las tiene.
+        if root.entry.marker == "☑" || root.entry.marker == "☐": Rectangle {
+            property <bool> done: root.entry.marker == "☑";
+            property <length> side: root.entry.size * 0.85;
+            width: 16px;
+            accessible-role: AccessibleRole.text;
+            accessible-label: root.entry.marker;
+
+            Rectangle {
+                x: parent.width - self.width;
+                // A la altura de la primera línea del texto.
+                y: (root.entry.size * 1.2 - self.height) / 2;
+                width: parent.side;
+                height: parent.side;
+                border-radius: 3px;
+                border-width: 1.5px;
+                border-color: parent.done ? Theme.accent : Theme.muted;
+                background: parent.done ? Theme.accent : transparent;
+
+                if parent.done: Path {
+                    width: parent.width;
+                    height: parent.height;
+                    viewbox-width: 16;
+                    viewbox-height: 16;
+                    commands: "M 3 8.5 L 6.5 12 L 13 4.5";
+                    fill: transparent;
+                    stroke: Theme.on-accent;
+                    stroke-width: 2px;
+                }
+            }
+        }
+
+        if root.entry.marker != "" && root.entry.marker != "☑" && root.entry.marker != "☐": Text {
             min-width: 16px;
             text: root.entry.marker;
             color: Theme.text;

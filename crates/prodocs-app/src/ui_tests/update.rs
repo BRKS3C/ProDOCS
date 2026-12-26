@@ -193,6 +193,173 @@ fn many_changes_never_push_the_button_off_the_screen() {
     assert!(at.y + size.height <= HEIGHT - 40.0, "se sale: {}", at.y);
 }
 
+/// La barra de progreso, si se ve.
+fn bar(ui: &MainWindow) -> Option<ElementHandle> {
+    ElementQuery::from_root(ui)
+        .match_descendants()
+        .match_accessible_role(AccessibleRole::ProgressIndicator)
+        .find_first()
+}
+
+/// Lo que dice una actualización en marcha; con -1, sin porcentaje.
+fn updating(ui: &MainWindow, percent: i32) {
+    let data = ui.global::<UpdateData>();
+    data.set_title("Actualizando".into());
+    data.set_detail("La app se cerrará un momento.".into());
+    data.set_working(true);
+    data.set_percent(percent);
+}
+
+#[test]
+fn while_updating_a_bar_shows_how_far_it_is() {
+    let ui = window();
+    assert!(bar(&ui).is_none(), "sin actualizar no hay barra");
+    updating(&ui, 42);
+    let shown = bar(&ui).expect("barra de progreso");
+    assert_eq!(shown.accessible_value().as_deref(), Some("42"));
+    assert_eq!(shown.accessible_value_minimum(), Some(0.0));
+    assert_eq!(shown.accessible_value_maximum(), Some(100.0));
+    assert!(by_label(&ui, "42 %").is_some(), "y con el número");
+    ui.global::<UpdateData>().set_percent(80);
+    let shown = bar(&ui).expect("barra de progreso");
+    assert_eq!(shown.accessible_value().as_deref(), Some("80"));
+    assert!(by_label(&ui, "80 %").is_some());
+}
+
+#[test]
+fn while_android_installs_the_bar_has_no_percentage() {
+    let ui = window();
+    updating(&ui, -1);
+    let shown = bar(&ui).expect("barra de progreso");
+    assert_eq!(shown.accessible_value().filter(|v| !v.is_empty()), None);
+    assert!(!shows(&ui, "%"));
+}
+
+#[test]
+fn the_bar_fills_as_the_percentage_grows() {
+    let ui = window();
+    let filled = |ui: &MainWindow| {
+        // Lo que tarda en llegar a su sitio.
+        mock_elapsed_time(Duration::from_secs(1));
+        let fill = ElementHandle::find_by_element_id(ui, "ProgressBar::fill").next();
+        fill.map_or(0.0, |fill| fill.size().width)
+    };
+    updating(&ui, 0);
+    let whole = bar(&ui).expect("barra de progreso").size().width;
+    assert!(whole > 200.0, "se ve: {whole}");
+    assert!(filled(&ui) < 1.0);
+    for percent in [25, 50, 100] {
+        ui.global::<UpdateData>().set_percent(percent);
+        let expected = whole * percent as f32 / 100.0;
+        let width = filled(&ui);
+        assert!(
+            (width - expected).abs() < 1.0,
+            "{percent} %: {width} de {whole}"
+        );
+    }
+}
+
+// Si el relleno se encogiera poco a poco, parecería que la actualización va hacia atrás.
+#[test]
+fn what_was_filled_is_gone_at_once_when_the_percentage_is_no_longer_known() {
+    let ui = window();
+    updating(&ui, 100);
+    mock_elapsed_time(Duration::from_secs(1));
+    let filled = || {
+        let fill = ElementHandle::find_by_element_id(&ui, "ProgressBar::fill").next();
+        fill.map_or(0.0, |fill| fill.size().width)
+    };
+    assert!(filled() > 200.0);
+    ui.global::<UpdateData>().set_percent(-1);
+    assert!(filled() < 1.0, "queda {}", filled());
+}
+
+#[test]
+fn closing_the_notice_hides_the_bar_and_a_failure_has_none() {
+    let ui = window();
+    updating(&ui, 10);
+    click(&by_label(&ui, "Entendido").expect("se puede cerrar"));
+    assert!(bar(&ui).is_none());
+    // Lo que avance después no vuelve a abrir el aviso.
+    ui.global::<UpdateData>().set_percent(60);
+    assert!(bar(&ui).is_none());
+    assert!(by_label(&ui, "Actualizando").is_none());
+}
+
+#[test]
+fn the_button_keeps_its_place_and_size_while_updating() {
+    let ui = window();
+    ui.global::<UpdateData>().set_available(true);
+    let place = |ui: &MainWindow| {
+        let button = by_label(ui, UPDATE).expect("botón de actualizar");
+        (button.absolute_position(), button.size())
+    };
+    let before = place(&ui);
+    updating(&ui, 30);
+    mock_elapsed_time(Duration::from_millis(350));
+    assert_eq!(place(&ui), before);
+}
+
+/// Por dónde va el brillo que cruza el botón; `None` si no se ve.
+fn shine(ui: &MainWindow) -> Option<i32> {
+    ElementHandle::find_by_element_id(ui, "UpdateButton::shine")
+        .next()
+        .map(|shine| shine.absolute_position().x.round() as i32)
+}
+
+/// Deja pasar `tenths` décimas de segundo y dice en cuáles se ha movido el brillo.
+fn movements(ui: &MainWindow, tenths: usize) -> Vec<bool> {
+    let mut last = shine(ui);
+    (0..tenths)
+        .map(|_| {
+            mock_elapsed_time(Duration::from_millis(100));
+            let now = shine(ui);
+            std::mem::replace(&mut last, now) != now
+        })
+        .collect()
+}
+
+// La app presume de bajo consumo: el botón se anima a ratos, y entre una vez y otra nada se mueve.
+#[test]
+fn the_button_shines_from_time_to_time_without_moving() {
+    let ui = window();
+    ui.global::<UpdateData>().set_available(true);
+    let button = by_label(&ui, UPDATE).expect("botón de actualizar");
+    let place = (button.absolute_position(), button.size());
+
+    let moved = movements(&ui, 200);
+    assert!(moved[..15].contains(&true), "brilla nada más salir");
+    let total = moved.iter().filter(|&&moved| moved).count();
+    assert!(total < moved.len() / 3, "casi siempre quieto: {total}");
+    let bursts = moved.windows(2).filter(|w| !w[0] && w[1]).count();
+    assert!(bursts >= 2, "y de vez en cuando otra vez: {bursts}");
+    let rest = moved.split(|&moved| moved).map(<[bool]>::len).max();
+    assert!(
+        rest >= Some(30),
+        "con descansos de varios segundos: {rest:?}"
+    );
+
+    let button = by_label(&ui, UPDATE).expect("botón de actualizar");
+    assert_eq!((button.absolute_position(), button.size()), place);
+}
+
+#[test]
+fn tapping_the_button_makes_it_shine() {
+    let ui = window();
+    ui.global::<UpdateData>().set_available(true);
+    assert!(by_label(&ui, UPDATE).is_some());
+    // Hasta un descanso.
+    let mut still = 0;
+    for moved in movements(&ui, 100) {
+        still = if moved { 0 } else { still + 1 };
+    }
+    while still < 10 {
+        still = if movements(&ui, 1)[0] { 0 } else { still + 1 };
+    }
+    click(&by_label(&ui, UPDATE).expect("botón de actualizar"));
+    assert!(movements(&ui, 4).contains(&true));
+}
+
 #[test]
 fn the_changes_of_this_version_do_not_say_what_the_app_is_made_with() {
     let folder = TempDir::new().unwrap();

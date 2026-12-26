@@ -1,4 +1,4 @@
-import { Dialog, IconButton, Icons, PrimaryButton, TextButton, TopBar } from "widgets.slint";
+import { Dialog, IconButton, Icons, PrimaryButton, TextButton, TopBar, UpdateButton } from "widgets.slint";
 import { LineEditor } from "editor.slint";
 import { RecentList, RecentRow, RecentsData } from "recents.slint";
 import { SearchBox } from "search-box.slint";
@@ -51,6 +51,10 @@ export global UpdateData {
     /// Lo que se está diciendo sobre ella. Sin título, nada.
     in-out property <string> title;
     in-out property <string> detail;
+    /// Se está actualizando: el aviso lleva una barra.
+    in-out property <bool> working;
+    /// Cuánto va, de 0 a 100; -1 mientras instala Android, que no lo dice.
+    in-out property <int> percent: -1;
     /// Se ha tocado el botón.
     callback install();
 
@@ -415,8 +419,7 @@ export component MainWindow inherits Window {
                 TopBar {
                     title: "ProDOCS";
 
-                    if UpdateData.available: PrimaryButton {
-                        text: "Actualizar";
+                    if UpdateData.available: UpdateButton {
                         clicked => {
                             keys.focus(); // cierra el teclado
                             root.back-held = 0;
@@ -658,6 +661,8 @@ export component MainWindow inherits Window {
             inset-bottom: root.inset-bottom;
             title: UpdateData.title;
             detail: UpdateData.detail;
+            working: UpdateData.working;
+            percent: UpdateData.percent;
 
             PrimaryButton {
                 text: "Entendido";

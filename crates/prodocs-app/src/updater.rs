@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use prodocs_core::update::{
-    Front, History, LATEST_URL, Release, Situation, Step, Version, next_step, read_release,
-    requested_step,
+    Counted, Front, History, LATEST_URL, Release, Situation, Step, Version, next_step,
+    read_release, reopens, requested_step,
 };
 use slint::ComponentHandle;
 use slint::android::android_activity::AndroidApp;
@@ -54,6 +54,8 @@ struct State {
     downloading: bool,
     /// Se está entregando al instalador.
     installing: bool,
+    /// Cuánto va de la descarga o de la entrega, de 0 a 100; -1 mientras instala Android.
+    percent: i32,
     ready: Option<Ready>,
     session: Option<Session>,
 }
@@ -75,6 +77,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     requested: false,
     downloading: false,
     installing: false,
+    percent: 0,
     ready: None,
     session: None,
 });
@@ -130,41 +133,63 @@ pub fn picking() {
     state().picking = true;
 }
 
-/// Lo que se le cuenta a quien ha tocado «Actualizar».
+/// Lo que se cuenta mientras se actualiza.
 enum Notice {
     Downloading,
+    /// Entregando al instalador o, sin porcentaje, instalando Android.
     Installing,
     DownloadFailed,
     InstallFailed,
 }
 
 fn say(ui: &MainWindow, notice: Notice) {
-    let version = state().found.map(|version| version.to_string());
+    let (version, percent) = {
+        let state = state();
+        (state.found, state.percent)
+    };
+    let version = version.map(|version| version.to_string());
     let version = version.unwrap_or_default();
     let failed = "No se ha podido actualizar".to_owned();
-    let (title, detail) = match notice {
+    // Android no siempre deja que se abra sola: no se promete.
+    let reopen = "La app se cerrará un momento. Si no vuelve a abrirse sola, ábrela para ver las \
+                  novedades.";
+    let (title, detail, working) = match notice {
         Notice::Downloading => (
             format!("Descargando la versión {version}"),
-            "Se instalará en cuanto termine. La app se cerrará: vuelve a abrirla para ver las \
-             novedades.",
+            "Se instalará en cuanto termine. La app se cerrará un momento. Si no vuelve a \
+             abrirse sola, ábrela para ver las novedades.",
+            true,
         ),
-        Notice::Installing => (
-            format!("Actualizando a la versión {version}"),
-            "La app se cerrará al terminar. Vuelve a abrirla para ver las novedades.",
-        ),
+        Notice::Installing if percent >= 0 => {
+            (format!("Preparando la versión {version}"), reopen, true)
+        }
+        Notice::Installing => (format!("Instalando la versión {version}"), reopen, true),
         Notice::DownloadFailed => (
             failed,
             "No se ha podido descargar. Revisa la conexión a Internet y vuelve a tocar \
              «Actualizar».",
+            false,
         ),
         Notice::InstallFailed => (
             failed,
             "Android no ha instalado la versión nueva. Toca «Actualizar» para intentarlo otra vez.",
+            false,
         ),
     };
     let data = ui.global::<UpdateData>();
+    data.set_percent(percent);
+    data.set_working(working);
     data.set_title(title.into());
     data.set_detail(detail.into());
+}
+
+/// Apunta cuánto va y lo pone en la barra, sin abrir el aviso si se cerró. Desde cualquier hilo.
+fn advance(percent: u8) {
+    state().percent = i32::from(percent);
+    tell(|_, ui, _| {
+        let percent = state().percent;
+        ui.global::<UpdateData>().set_percent(percent);
+    });
 }
 
 /// Ejecuta `action` en la interfaz de la actividad que manda, desde cualquier hilo.
@@ -224,8 +249,8 @@ pub fn update_now(activity: u64, ui: &MainWindow, app: &AndroidApp) {
         evaluate(activity, ui, app);
     } else {
         // Rechazada antes, sin descargar o descargándose.
-        say(ui, Notice::Downloading);
         start_download(app);
+        say(ui, Notice::Downloading);
     }
 }
 
@@ -234,8 +259,12 @@ fn start_download(app: &AndroidApp) {
         log::warn!("no se puede preparar la actualización");
         return;
     };
-    if std::mem::replace(&mut state().downloading, true) {
-        return;
+    {
+        let mut state = state();
+        if std::mem::replace(&mut state.downloading, true) {
+            return;
+        }
+        state.percent = 0;
     }
     std::thread::spawn(move || {
         loop {
@@ -304,7 +333,7 @@ fn fetch_apk(context: &Context, release: &Release, apk: &Path) -> io::Result<()>
         fs::create_dir_all(parent)?;
     }
     let part = apk.with_extension("part");
-    let mut file = File::create(&part)?;
+    let mut file = Counted::new(File::create(&part)?, release.size, advance);
     let (size, hash) = context.fetch(&release.url, release.size, &mut file)?;
     drop(file);
     if !release.matches(size, &hash) {
@@ -380,6 +409,7 @@ pub fn evaluate(activity: u64, ui: &MainWindow, app: &AndroidApp) {
     };
     let requested = std::mem::take(&mut state.requested);
     state.installing = true;
+    state.percent = 0;
     drop(state);
     // Se apunta antes: instalar cierra la app.
     if ask {
@@ -392,18 +422,22 @@ pub fn evaluate(activity: u64, ui: &MainWindow, app: &AndroidApp) {
         "se instala la versión {version}{}",
         if ask { " a la vista" } else { "" }
     );
-    if requested && now.foreground {
+    if now.foreground {
         say(ui, Notice::Installing);
     }
-    std::thread::spawn(move || install(&context, ready, ask, requested));
+    let answer = reopens(requested, now);
+    std::thread::spawn(move || install(&context, ready, answer, requested));
 }
 
-fn install(context: &Context, ready: Ready, ask: bool, requested: bool) {
-    let installed = File::open(&ready.apk).and_then(|mut apk| {
+/// Entrega la versión al instalador. Con `answer`, lo que conteste llega a la actividad: es como se
+/// le pide a Android que vuelva a abrir la app al terminar.
+fn install(context: &Context, ready: Ready, answer: bool, requested: bool) {
+    let installed = File::open(&ready.apk).and_then(|apk| {
         let length = apk.metadata()?.len();
-        context.install(&mut apk, length, ask, |id| {
+        let mut apk = Counted::new(apk, length, advance);
+        context.install(&mut apk, length, answer, |id| {
             // Antes de entregarla: el aviso puede llegar enseguida.
-            if ask {
+            if answer {
                 state().session = Some(Session {
                     id,
                     ready: ready.copy(),
@@ -422,7 +456,17 @@ fn install(context: &Context, ready: Ready, ask: bool, requested: bool) {
         if requested {
             tell(|_, ui, _| say(ui, Notice::InstallFailed));
         }
+        return;
     }
+    // Ahora instala Android, y de eso no se sabe cuánto queda.
+    state.percent = -1;
+    drop(state);
+    tell(|_, ui, _| {
+        let data = ui.global::<UpdateData>();
+        if data.get_working() && !data.get_title().is_empty() {
+            say(ui, Notice::Installing);
+        }
+    });
 }
 
 /// Atiende lo que diga el instalador sobre lo que se ha pedido.
@@ -444,7 +488,13 @@ pub fn handle_status(ui: &MainWindow, app: &AndroidApp) {
         system::PENDING_USER_ACTION => {
             let now = state.front.visible() && idle(ui, state.picking);
             match status.confirm {
-                Some(confirm) if now => system::show_confirmation(app, confirm),
+                Some(confirm) if now => {
+                    state.percent = -1;
+                    drop(state);
+                    // Detrás de la pregunta de Android, la barra: es lo que se verá si se acepta.
+                    say(ui, Notice::Installing);
+                    system::show_confirmation(app, confirm);
+                }
                 _ => {
                     // Ha abierto algo mientras tanto: otra vez será.
                     if let Some(session) = state.session.take() {

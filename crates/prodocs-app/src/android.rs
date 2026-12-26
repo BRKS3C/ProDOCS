@@ -27,7 +27,8 @@ const CREATE_DOCUMENT: &str = "android.intent.action.CREATE_DOCUMENT";
 /// Los números de petición a otra pantalla: los que distingue `MainActivity`.
 const TO_OPEN: i32 = 1;
 const TO_COPY: i32 = 2;
-/// `Intent.FLAG_GRANT_WRITE_URI_PERMISSION`.
+/// `Intent.FLAG_GRANT_READ_URI_PERMISSION` y `FLAG_GRANT_WRITE_URI_PERMISSION`.
+const READ_PERMISSION: i32 = 1;
 const WRITE_PERMISSION: i32 = 2;
 /// `DocumentsContract.Document.FLAG_SUPPORTS_WRITE`.
 const SUPPORTS_WRITE: i32 = 2;
@@ -297,6 +298,43 @@ pub fn read_document(app: &AndroidApp, uri: &str) -> io::Result<Document> {
     // La carpeta de datos se crea la primera vez que se pide desde Java.
     std::fs::create_dir_all(&spill_dir)?;
     Document::read(name, file, &spill_dir)
+}
+
+/// Se queda con el permiso de `uri` para las próximas veces que se abra la app. `false` si quien lo
+/// ha entregado no lo deja conservar («Abrir con», casi siempre).
+pub fn keep_permission(app: &AndroidApp, uri: &str) -> bool {
+    permission(app, uri, jni_str!("takePersistableUriPermission"))
+}
+
+/// Devuelve el permiso conservado de `uri`.
+pub fn release_permission(app: &AndroidApp, uri: &str) {
+    permission(app, uri, jni_str!("releasePersistableUriPermission"));
+}
+
+/// Pide `method` al `ContentResolver` para leer y escribir y, si no puede ser, solo para leer.
+fn permission(app: &AndroidApp, uri: &str, method: &'static jni::strings::JNIStr) -> bool {
+    let done = with_activity(app, |env, activity| {
+        let resolver = resolver(env, activity)?;
+        let uri = parse(env, uri)?;
+        for flags in [READ_PERMISSION | WRITE_PERMISSION, READ_PERMISSION] {
+            let done = env.call_method(
+                &resolver,
+                method,
+                jni_sig!("(Landroid/net/Uri;I)V"),
+                &[JValue::Object(&uri), JValue::Int(flags)],
+            );
+            match done {
+                Ok(_) => return Ok(true),
+                // `SecurityException`: ese permiso no se tiene o no se puede conservar.
+                Err(_) => env.exception_clear(),
+            }
+        }
+        Ok(false)
+    });
+    done.unwrap_or_else(|error| {
+        log::warn!("no se puede cambiar el permiso conservado: {error}");
+        false
+    })
 }
 
 /// Quien ha entregado `uri` deja escribir en él («Abrir con», según la app que lo envía; el

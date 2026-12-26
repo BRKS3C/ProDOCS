@@ -27,5 +27,7 @@ slint-build.workspace = true
 [dev-dependencies]
 i-slint-backend-testing.workspace = true
 i-slint-core.workspace = true
+# Carpetas que se borran solas, para los recientes.
+tempfile.workspace = true
 # Para montar en los tests archivos ZIP que no son libros.
 zip.workspace = true

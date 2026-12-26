@@ -1,12 +1,13 @@
 import { Dialog, IconButton, Icons, PrimaryButton, TextButton, TopBar } from "widgets.slint";
 import { LineEditor } from "editor.slint";
+import { RecentList, RecentRow, RecentsData } from "recents.slint";
 import { SearchBox } from "search-box.slint";
 import { Theme } from "theme.slint";
 import { Grid, Span } from "grid.slint";
 import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
 import { BookCellData, BookColumn, BookData, BookMerge, BookView, FoundSheet } from "book.slint";
 
-export { Theme, Grid, Span, ViewerData, ViewerRow }
+export { Theme, Grid, Span, ViewerData, ViewerRow, RecentsData, RecentRow }
 export { BookCellData, BookColumn, BookData, BookMerge, FoundSheet }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
@@ -20,6 +21,8 @@ export global OpenedData {
     in-out property <string> source;
     /// El archivo ya está leído y su contenido a la vista.
     in-out property <bool> viewing;
+    /// El nombre de la copia propia de la que sale, si no se puede volver a leer de donde vino.
+    in-out property <string> kept-copy;
     /// El nombre del archivo o, si no se ve, qué le pasa.
     in property <string> title;
     in property <string> detail;
@@ -121,6 +124,7 @@ export component MainWindow inherits Window {
         }
     }
     changed viewer-width => { ViewerData.resize(root.viewer-width); }
+    changed query => { RecentsData.filter(root.query); }
     // El editor se lleva el foco, y sin foco en ningún sitio Atrás no llega a la app.
     changed editing => {
         if (!self.editing) {
@@ -158,6 +162,12 @@ export component MainWindow inherits Window {
         } else {
             OpenedData.close();
         }
+    }
+
+    function pick-file() {
+        keys.focus(); // cierra el teclado
+        root.back-held = 0;
+        root.open-file();
     }
 
     // Recibe el botón Atrás de Android. Si no lo usa, el sistema cierra la app. Una misma
@@ -319,7 +329,21 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                Rectangle {
+                if RecentsData.any: RecentList {
+                    vertical-stretch: 1;
+                }
+
+                if RecentsData.any: HorizontalLayout {
+                    alignment: center;
+                    padding: root.low ? 8px : 16px;
+
+                    PrimaryButton {
+                        text: "Abrir archivo";
+                        clicked => { root.pick-file(); }
+                    }
+                }
+
+                if !RecentsData.any: Rectangle {
                     vertical-stretch: 1;
                     clip: true;
 
@@ -372,11 +396,7 @@ export component MainWindow inherits Window {
                             padding-top: root.low ? 0px : 8px;
                             PrimaryButton {
                                 text: "Abrir archivo";
-                                clicked => {
-                                    keys.focus(); // cierra el teclado
-                                    root.back-held = 0;
-                                    root.open-file();
-                                }
+                                clicked => { root.pick-file(); }
                             }
                         }
                     }

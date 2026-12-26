@@ -41,7 +41,8 @@ pub fn show(ui: &MainWindow, result: io::Result<Document>) {
     show_content(ui, result);
 }
 
-fn is_current(ui: &MainWindow, request: i32) -> bool {
+/// `request` es todavía el archivo que se espera.
+pub fn is_current(ui: &MainWindow, request: i32) -> bool {
     ui.global::<OpenedData>().get_request() == request
 }
 
@@ -87,6 +88,8 @@ fn start(ui: &MainWindow, picked: bool) -> i32 {
     let request = data.get_request().wrapping_add(1);
     data.set_request(request);
     data.set_picked(picked);
+    data.set_source("".into());
+    data.set_kept_copy("".into());
     set(ui, "Abriendo el archivo…", "");
     request
 }

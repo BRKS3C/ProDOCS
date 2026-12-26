@@ -177,8 +177,8 @@ reales**, el programa se adapta a ellos, y nunca al revés.
 
 ## Cada cambio de la app en `main` se publica
 
-La app se actualiza sola desde las *releases* del repositorio (`PLANS.md`, «Actualizaciones»).
-Por eso, **tras fusionar en `main` un cambio de la app** (lo que va dentro del APK: `crates/` o
+La app ofrece actualizarse desde las *releases* del repositorio, con el botón «Actualizar»
+(`PLANS.md`, «Actualizaciones»). Por eso, **tras fusionar en `main` un cambio de la app** (lo que va dentro del APK: `crates/` o
 sus dependencias; no la documentación ni los tests), se sube la versión en `Cargo.toml` (parche
 para un arreglo, menor para una función), se escribe en `crates/prodocs-app/novedades.md` qué
 cambia para quien usa la app (lo enseña al actualizarse) y se publica con

@@ -22,8 +22,6 @@ const ACTIVITY: &str = "app.prodocs.MainActivity";
 pub const PENDING_USER_ACTION: i32 = -1;
 pub const SUCCESS: i32 = 0;
 pub const ABORTED: i32 = 3;
-/// Los fallos que no se arreglan reintentando: bloqueado, no válido, en conflicto e incompatible.
-pub const HOPELESS: [i32; 4] = [2, 4, 5, 7];
 
 /// El contexto de la aplicación.
 pub struct Context(Global<JObject<'static>>);
@@ -224,15 +222,13 @@ impl Context {
         })
     }
 
-    /// Entrega el APK de `source` al instalador del sistema. Con `answer`, lo que conteste llega a
-    /// la actividad: la confirmación, si hace falta, y el final, que la vuelve a abrir. Sin él, a
-    /// nadie, y la app se queda cerrada. `on_session` recibe el número de la sesión antes de
-    /// entregarla.
+    /// Entrega el APK de `source` al instalador del sistema. Lo que conteste llega a la actividad:
+    /// la confirmación, si hace falta, y el final, con el que se pide que la vuelva a abrir.
+    /// `on_session` recibe el número de la sesión antes de entregarla.
     pub fn install(
         &self,
         source: &mut dyn Read,
         length: u64,
-        answer: bool,
         on_session: impl FnOnce(i32),
     ) -> io::Result<()> {
         let mut failed = None;
@@ -331,7 +327,7 @@ impl Context {
                 env.call_method(&session, jni_str!("abandon"), jni_sig!("()V"), &[])?;
                 return Ok(());
             }
-            let sender = status_sender(env, context, sdk, id, answer)?;
+            let sender = status_sender(env, context, sdk, id)?;
             env.call_method(
                 &session,
                 jni_str!("commit"),
@@ -438,7 +434,6 @@ fn status_sender<'local>(
     context: &JObject,
     sdk: i32,
     id: i32,
-    answer: bool,
 ) -> jni::errors::Result<JObject<'local>> {
     let action = env.new_string(STATUS)?;
     let intent = env.new_object(
@@ -447,29 +442,20 @@ fn status_sender<'local>(
         &[JValue::Object(&action)],
     )?;
     let package = env.new_string(PACKAGE)?;
-    if answer {
-        let activity = env.new_string(ACTIVITY)?;
-        env.call_method(
-            &intent,
-            jni_str!("setClassName"),
-            jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"),
-            &[JValue::Object(&package), JValue::Object(&activity)],
-        )?;
-        // La actividad que ya está, sin crear otra (`SINGLE_TOP` y `CLEAR_TOP`).
-        env.call_method(
-            &intent,
-            jni_str!("addFlags"),
-            jni_sig!("(I)Landroid/content/Intent;"),
-            &[JValue::Int(0x2400_0000)],
-        )?;
-    } else {
-        env.call_method(
-            &intent,
-            jni_str!("setPackage"),
-            jni_sig!("(Ljava/lang/String;)Landroid/content/Intent;"),
-            &[JValue::Object(&package)],
-        )?;
-    }
+    let activity = env.new_string(ACTIVITY)?;
+    env.call_method(
+        &intent,
+        jni_str!("setClassName"),
+        jni_sig!("(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;"),
+        &[JValue::Object(&package), JValue::Object(&activity)],
+    )?;
+    // La actividad que ya está, sin crear otra (`SINGLE_TOP` y `CLEAR_TOP`).
+    env.call_method(
+        &intent,
+        jni_str!("addFlags"),
+        jni_sig!("(I)Landroid/content/Intent;"),
+        &[JValue::Int(0x2400_0000)],
+    )?;
     // `FLAG_UPDATE_CURRENT` y, desde Android 12, `FLAG_MUTABLE`: el instalador añade el estado.
     let flags = 0x0800_0000 | if sdk >= 31 { 0x0200_0000 } else { 0 };
     let pending_intent = jni_str!("android/app/PendingIntent");
@@ -479,7 +465,7 @@ fn status_sender<'local>(
         JValue::Object(&intent),
         JValue::Int(flags),
     ];
-    let pending = if answer && sdk >= 34 {
+    let pending = if sdk >= 34 {
         // Desde Android 14, quien crea el aviso tiene que permitir que abra la app, aunque esté a
         // la vista. No la abre si está en segundo plano.
         let options = env
@@ -516,14 +502,9 @@ fn status_sender<'local>(
         )?
         .l()?
     } else {
-        let kind = if answer {
-            jni_str!("getActivity")
-        } else {
-            jni_str!("getBroadcast")
-        };
         env.call_static_method(
             pending_intent,
-            kind,
+            jni_str!("getActivity"),
             jni_sig!(
                 "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;"
             ),

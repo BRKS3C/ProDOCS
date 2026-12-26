@@ -1,10 +1,11 @@
-//! La app se actualiza sola desde las versiones publicadas: qué versión hay, qué se descarga,
-//! cuánto va y cuándo se puede instalar. Lo que necesita Android (la red y el instalador) está en
-//! la app.
+//! La app se actualiza desde las versiones publicadas, solo cuando se toca «Actualizar»: qué
+//! versión hay, qué se descarga, cuánto va y cuándo se puede instalar. Lo que necesita Android (la
+//! red y el instalador) está en la app.
 
 use std::io::{self, Read, Write};
+use std::path::PathBuf;
 
-use serde_json::{Value, json};
+use serde_json::Value;
 
 /// El único archivo que se instala de una versión publicada.
 pub const ASSET: &str = "ProDOCS.apk";
@@ -104,39 +105,6 @@ pub fn read_release(json: &str) -> Option<Release> {
         size,
         sha256,
     })
-}
-
-/// Lo que ya se ha intentado, para no insistir.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct History {
-    /// El usuario rechazó instalar esta versión.
-    pub declined: Option<Version>,
-    /// Ya se le ha pedido confirmar esta.
-    pub asked: Option<Version>,
-    /// Se intentó instalar sin preguntar.
-    pub silent: Option<Version>,
-}
-
-impl History {
-    pub fn to_json(&self) -> String {
-        let text = |version: Option<Version>| version.map(|version| version.to_string());
-        json!({
-            "declined": text(self.declined),
-            "asked": text(self.asked),
-            "silent": text(self.silent),
-        })
-        .to_string()
-    }
-
-    pub fn from_json(text: &str) -> History {
-        let saved: Value = serde_json::from_str(text).unwrap_or_default();
-        let version = |key| Version::parse(saved.get(key)?.as_str()?);
-        History {
-            declined: version("declined"),
-            asked: version("asked"),
-            silent: version("silent"),
-        }
-    }
 }
 
 /// Cuánto va de `total`, de 0 a 100. Solo es 100 cuando está todo.
@@ -269,36 +237,9 @@ pub enum Step {
     Nothing,
 }
 
-/// Qué hacer con la versión `found` cuando la app es la `current`.
-///
-/// Sin preguntar se instala al salir de la app, para que no se cierre en la cara de quien la usa.
-/// Si hay que confirmar, se pide con la app a la vista, una sola vez por versión.
-pub fn next_step(current: Version, found: Version, history: &History, now: Situation) -> Step {
-    let found_is = |version: Option<Version>| version == Some(found);
-    if found <= current || found_is(history.declined) {
-        return Step::Nothing;
-    }
-    if !now.idle {
-        return Step::Wait;
-    }
-    // Si ya se intentó sin preguntar y aquí sigue la de antes, algo lo impide: se pide.
-    if now.silent_allowed && !found_is(history.silent) {
-        return if now.foreground {
-            Step::Wait
-        } else {
-            Step::InstallSilently
-        };
-    }
-    if now.foreground && !found_is(history.asked) {
-        Step::AskToInstall
-    } else {
-        Step::Wait
-    }
-}
-
-/// Qué hacer cuando el usuario toca «Actualizar»: lo pide ahora, así que no cuenta que antes
-/// rechazara esa versión ni que ya se le preguntara. Con la app a la vista se entrega al
-/// instalador y Android pregunta solo si tiene que hacerlo.
+/// Qué hacer con la versión `found`, que el usuario ha pedido con «Actualizar», cuando la app es la
+/// `current`. Con la app a la vista se entrega al instalador y Android pregunta solo si tiene que
+/// hacerlo; si se ha ido, solo se instala si no hace falta preguntar.
 pub fn requested_step(current: Version, found: Version, now: Situation) -> Step {
     if found <= current {
         Step::Nothing
@@ -313,18 +254,169 @@ pub fn requested_step(current: Version, found: Version, now: Situation) -> Step 
     }
 }
 
-/// Si al terminar de instalar hay que pedir a Android que vuelva a abrir la app, para enseñar las
-/// novedades: cuando se pidió con «Actualizar» o se instala con ella a la vista. La que se instala
-/// sola al salir no: saltaría delante de quien ya está en otra cosa.
-///
-/// Que se abra depende de Android: del 10 al 16 no deja que se abra sola una app cerrada por su
-/// actualización; el 17 la reabre él mismo si estaba a la vista.
-pub fn reopens(requested: bool, now: Situation) -> bool {
-    requested || now.foreground
+/// Lo descargado y comprobado.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Download {
+    pub version: Version,
+    pub apk: PathBuf,
+}
+
+/// Qué hay que hacer al tocar «Actualizar».
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Tap {
+    /// No hay versión nueva.
+    Nothing,
+    /// Descargarla.
+    Download,
+    /// Ya se está descargando: se instalará al terminar.
+    Downloading,
+    /// Ya está descargada: instalarla si se puede. Con `abandon`, antes hay que descartar la
+    /// instalación que quedó a medias.
+    Install { abandon: bool },
+    /// Ya se está entregando al instalador.
+    Installing,
+}
+
+/// La actualización de la app. **Nada se descarga ni se instala hasta que se toca «Actualizar»**:
+/// lo publicado solo hace que salga el botón.
+#[derive(Debug)]
+pub struct Updater {
+    /// La versión publicada, si es mayor que la instalada.
+    offered: Option<Version>,
+    /// Se ha tocado «Actualizar» y aún no se ha entregado al instalador.
+    requested: bool,
+    downloading: bool,
+    installing: bool,
+    ready: Option<Download>,
+    /// Entregada al instalador, que contesta con este número.
+    sent: Option<(i32, Download)>,
+}
+
+impl Updater {
+    #[expect(clippy::new_without_default, reason = "hace falta en un `static`")]
+    pub const fn new() -> Updater {
+        Updater {
+            offered: None,
+            requested: false,
+            downloading: false,
+            installing: false,
+            ready: None,
+            sent: None,
+        }
+    }
+
+    /// Lo último publicado es `latest` y la app es la `current`.
+    pub fn latest(&mut self, current: Version, latest: Version) {
+        self.offered = (latest > current).then_some(latest);
+        self.requested &= self.offered.is_some();
+    }
+
+    /// La versión que anuncia el botón; sin ella no hay botón.
+    pub fn offered(&self) -> Option<Version> {
+        self.offered
+    }
+
+    /// Se ha tocado «Actualizar».
+    pub fn tap(&mut self) -> Tap {
+        if self.offered.is_none() {
+            return Tap::Nothing;
+        }
+        if self.installing {
+            return Tap::Installing;
+        }
+        self.requested = true;
+        // Una confirmación que se quedó a medias: se vuelve a pedir.
+        let abandon = self.sent.is_some();
+        if let Some((_, download)) = self.sent.take() {
+            self.ready = Some(download);
+        }
+        if self.ready.is_some() {
+            Tap::Install { abandon }
+        } else if std::mem::replace(&mut self.downloading, true) {
+            Tap::Downloading
+        } else {
+            Tap::Download
+        }
+    }
+
+    pub fn downloaded(&mut self, download: Download) {
+        self.downloading = false;
+        self.ready = Some(download);
+    }
+
+    /// La descarga no ha llegado. `true` si hay que decirlo, porque se había pedido.
+    pub fn download_failed(&mut self) -> bool {
+        self.downloading = false;
+        std::mem::take(&mut self.requested)
+    }
+
+    /// Se ha pedido y está descargada: falta poder instalarla.
+    pub fn pending(&self) -> bool {
+        self.requested && self.ready.is_some()
+    }
+
+    /// Lo que hay que entregar ahora al instalador, si se ha pedido y ya se puede.
+    pub fn next(&mut self, current: Version, now: Situation) -> Option<Download> {
+        if !self.requested {
+            return None;
+        }
+        match requested_step(current, self.ready.as_ref()?.version, now) {
+            Step::Wait => None,
+            Step::Nothing => {
+                self.requested = false;
+                self.ready = None;
+                None
+            }
+            Step::InstallSilently | Step::AskToInstall => {
+                self.requested = false;
+                self.installing = true;
+                self.ready.take()
+            }
+        }
+    }
+
+    /// El instalador va a recibir `download` y contestará con el número `session`.
+    pub fn sent(&mut self, session: i32, download: Download) {
+        self.sent = Some((session, download));
+    }
+
+    /// Ya está entregada: ahora habla el instalador.
+    pub fn handed_over(&mut self) {
+        self.installing = false;
+    }
+
+    /// No se ha podido entregar: queda para cuando se vuelva a tocar el botón.
+    pub fn install_failed(&mut self, download: Download) {
+        self.installing = false;
+        self.sent = None;
+        self.ready = Some(download);
+    }
+
+    /// Solo se atiende lo que diga el instalador sobre lo que se le ha pedido ahora.
+    pub fn expects(&self, session: i32) -> bool {
+        self.sent.as_ref().is_some_and(|(id, _)| *id == session)
+    }
+
+    /// Android quiere preguntar y ahora no se puede: se deja para cuando se pueda.
+    pub fn postpone(&mut self) {
+        if let Some((_, download)) = self.sent.take() {
+            self.ready = Some(download);
+            self.requested = true;
+        }
+    }
+
+    /// Cancelada o fallida: no se repite sola.
+    pub fn not_installed(&mut self) {
+        if let Some((_, download)) = self.sent.take() {
+            self.ready = Some(download);
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
     use super::*;
 
     fn v(text: &str) -> Version {
@@ -480,129 +572,184 @@ mod tests {
         idle: true,
     };
 
-    fn step(history: &History, now: Situation) -> Step {
-        next_step(v("0.2.0"), v("0.3.0"), history, now)
+    /// Todas las formas en que puede estar la app y el teléfono.
+    fn situations() -> impl Iterator<Item = Situation> {
+        (0..8).map(|bits| Situation {
+            silent_allowed: bits & 1 != 0,
+            foreground: bits & 2 != 0,
+            idle: bits & 4 != 0,
+        })
     }
 
-    #[test]
-    fn the_same_or_an_older_version_is_never_installed() {
-        for found in ["0.2.0", "0.1.9"] {
-            for silent_allowed in [false, true] {
-                for foreground in [false, true] {
-                    let now = Situation {
-                        silent_allowed,
-                        foreground,
-                        idle: true,
-                    };
-                    assert_eq!(
-                        next_step(v("0.2.0"), v(found), &History::default(), now),
-                        Step::Nothing
-                    );
-                }
-            }
+    /// La app 0.2.0 recién abierta, cuando lo publicado es `latest`.
+    fn opened(latest: &str) -> Updater {
+        let mut updater = Updater::new();
+        updater.latest(v("0.2.0"), v(latest));
+        updater
+    }
+
+    /// Lo que se instalaría ahora.
+    fn next(updater: &mut Updater, now: Situation) -> Option<Download> {
+        updater.next(v("0.2.0"), now)
+    }
+
+    fn apk() -> Download {
+        Download {
+            version: v("0.3.0"),
+            apk: PathBuf::from("0.3.0.apk"),
+        }
+    }
+
+    /// Descargada tras tocar «Actualizar» y entregada al instalador, que contesta con el 7.
+    fn sent() -> Updater {
+        let mut updater = opened("0.3.0");
+        assert_eq!(updater.tap(), Tap::Download);
+        updater.downloaded(apk());
+        assert_eq!(next(&mut updater, HOME), Some(apk()));
+        updater.sent(7, apk());
+        updater.handed_over();
+        updater
+    }
+
+    /// Ni al abrirla, ni al salir, ni al volver: nada se instala.
+    fn assert_never_installs_by_itself(updater: &mut Updater) {
+        for now in situations() {
+            assert_eq!(next(updater, now), None, "{now:?}");
         }
     }
 
     #[test]
-    fn nothing_is_installed_while_something_could_be_lost() {
-        for silent_allowed in [false, true] {
-            for foreground in [false, true] {
-                let now = Situation {
-                    silent_allowed,
-                    foreground,
-                    idle: false,
-                };
-                assert_eq!(step(&History::default(), now), Step::Wait);
-            }
-        }
+    fn with_a_newer_version_nothing_is_downloaded_or_installed_by_itself() {
+        let mut updater = opened("0.3.0");
+        assert_eq!(updater.offered(), Some(v("0.3.0")), "sale el botón");
+        assert_never_installs_by_itself(&mut updater);
+        // Ni aunque el archivo ya estuviera descargado.
+        updater.downloaded(apk());
+        assert_never_installs_by_itself(&mut updater);
     }
 
     #[test]
-    fn when_android_must_ask_it_asks_with_the_app_in_view() {
-        assert_eq!(step(&History::default(), HOME), Step::AskToInstall);
+    fn each_opening_starts_from_scratch() {
+        // Lo que se pidió y no acabó en la vez anterior no se arrastra.
+        let mut before = sent();
+        before.not_installed();
+        let mut after = opened("0.3.0");
+        assert_eq!(after.offered(), Some(v("0.3.0")));
+        assert_never_installs_by_itself(&mut after);
+        assert_eq!(after.tap(), Tap::Download);
+    }
+
+    #[test]
+    fn tapping_the_button_downloads_and_then_installs() {
+        let mut updater = opened("0.3.0");
+        assert_eq!(updater.tap(), Tap::Download);
+        assert_eq!(updater.tap(), Tap::Downloading, "no se baja dos veces");
+        assert_eq!(next(&mut updater, HOME), None, "aún no ha llegado");
+        updater.downloaded(apk());
+        assert_eq!(next(&mut updater, HOME), Some(apk()));
+        assert_eq!(updater.tap(), Tap::Installing);
+        assert_eq!(next(&mut updater, HOME), None, "no se instala dos veces");
+    }
+
+    #[test]
+    fn leaving_the_app_after_tapping_does_not_forget_it() {
         let away = Situation {
             foreground: false,
             ..HOME
         };
-        assert_eq!(step(&History::default(), away), Step::Wait);
+        let mut updater = opened("0.3.0");
+        updater.tap();
+        updater.downloaded(apk());
+        assert_eq!(next(&mut updater, away), None, "Android no puede preguntar");
+        assert_eq!(next(&mut updater, HOME), Some(apk()), "al volver");
     }
 
     #[test]
-    fn when_it_needs_not_ask_it_waits_until_the_app_is_left() {
-        let using = Situation {
-            silent_allowed: true,
+    fn if_the_download_fails_it_is_said_and_can_be_tried_again() {
+        let mut updater = opened("0.3.0");
+        updater.tap();
+        assert!(updater.download_failed(), "lo ha pedido: se le dice");
+        assert!(!updater.download_failed(), "solo una vez");
+        assert_never_installs_by_itself(&mut updater);
+        assert_eq!(updater.tap(), Tap::Download);
+    }
+
+    #[test]
+    fn cancelling_androids_confirmation_leaves_the_button_working() {
+        let mut updater = sent();
+        assert!(updater.expects(7));
+        assert!(!updater.expects(8), "de otra sesión");
+        updater.not_installed();
+        assert!(!updater.expects(7), "ya ha contestado");
+        assert_eq!(updater.offered(), Some(v("0.3.0")), "el botón sigue");
+        assert_never_installs_by_itself(&mut updater);
+        assert_eq!(updater.tap(), Tap::Install { abandon: false });
+        assert_eq!(next(&mut updater, HOME), Some(apk()));
+    }
+
+    // Hay teléfonos que, al quitar la confirmación, no dicen nada.
+    #[test]
+    fn a_confirmation_left_halfway_is_abandoned_and_asked_again() {
+        let mut updater = sent();
+        assert_never_installs_by_itself(&mut updater);
+        assert_eq!(updater.tap(), Tap::Install { abandon: true });
+        assert_eq!(next(&mut updater, HOME), Some(apk()));
+    }
+
+    #[test]
+    fn if_handing_it_over_fails_the_button_works_again() {
+        let mut updater = opened("0.3.0");
+        updater.tap();
+        updater.downloaded(apk());
+        let download = next(&mut updater, HOME).unwrap();
+        updater.install_failed(download);
+        assert_never_installs_by_itself(&mut updater);
+        assert_eq!(updater.tap(), Tap::Install { abandon: false });
+    }
+
+    // Android va a preguntar cuando ya hay algo abierto: se deja para cuando se vuelva al inicio.
+    #[test]
+    fn a_question_that_cannot_be_asked_now_waits_for_the_home_screen() {
+        let mut updater = sent();
+        updater.postpone();
+        assert!(!updater.expects(7));
+        let busy = Situation {
+            idle: false,
             ..HOME
         };
-        assert_eq!(step(&History::default(), using), Step::Wait);
-        let left = Situation {
-            foreground: false,
-            ..using
-        };
-        assert_eq!(step(&History::default(), left), Step::InstallSilently);
+        assert_eq!(next(&mut updater, busy), None);
+        assert_eq!(next(&mut updater, HOME), Some(apk()));
     }
 
     #[test]
-    fn a_declined_version_is_not_offered_again_but_the_next_one_is() {
-        let history = History {
-            declined: Some(v("0.3.0")),
-            ..History::default()
-        };
-        for silent_allowed in [false, true] {
-            for foreground in [false, true] {
-                let now = Situation {
-                    silent_allowed,
-                    foreground,
-                    idle: true,
-                };
-                assert_eq!(step(&history, now), Step::Nothing);
-            }
+    fn the_same_or_an_older_version_is_never_installed() {
+        for latest in ["0.2.0", "0.1.9"] {
+            let mut updater = opened(latest);
+            assert_eq!(updater.offered(), None, "no hay botón");
+            assert_eq!(updater.tap(), Tap::Nothing);
+            assert_never_installs_by_itself(&mut updater);
         }
-        assert_eq!(
-            next_step(v("0.2.0"), v("0.3.1"), &history, HOME),
-            Step::AskToInstall
-        );
     }
 
     #[test]
-    fn it_asks_only_once_per_version() {
-        let history = History {
-            asked: Some(v("0.3.0")),
-            ..History::default()
-        };
-        assert_eq!(step(&history, HOME), Step::Wait);
-        // Si después se da el permiso, ya no hace falta preguntar.
-        let left = Situation {
-            silent_allowed: true,
-            foreground: false,
-            idle: true,
-        };
-        assert_eq!(step(&history, left), Step::InstallSilently);
-        assert_eq!(
-            next_step(v("0.2.0"), v("0.4.0"), &history, HOME),
-            Step::AskToInstall
-        );
+    fn a_withdrawn_version_is_not_installed() {
+        let mut updater = opened("0.3.0");
+        updater.tap();
+        updater.latest(v("0.2.0"), v("0.2.0"));
+        assert_eq!(updater.offered(), None);
+        updater.downloaded(apk());
+        assert_never_installs_by_itself(&mut updater);
     }
 
     #[test]
-    fn if_installing_without_asking_did_not_work_it_asks() {
-        let history = History {
-            silent: Some(v("0.3.0")),
-            ..History::default()
-        };
-        let using = Situation {
-            silent_allowed: true,
-            ..HOME
-        };
-        assert_eq!(step(&history, using), Step::AskToInstall);
-        let left = Situation {
-            foreground: false,
-            ..using
-        };
-        assert_eq!(
-            step(&history, left),
-            Step::Wait,
-            "no se repite a escondidas"
-        );
+    fn nothing_is_installed_while_something_could_be_lost() {
+        let mut updater = opened("0.3.0");
+        updater.tap();
+        updater.downloaded(apk());
+        for now in situations().filter(|now| !now.idle) {
+            assert_eq!(next(&mut updater, now), None, "{now:?}");
+        }
+        assert_eq!(next(&mut updater, HOME), Some(apk()), "al cerrarlo");
     }
 
     // Con cada «Abrir con» Android crea otra actividad, y avisa de que la anterior se ha detenido
@@ -720,38 +867,5 @@ mod tests {
         assert!(reader.into_inner().is_empty(), "se ha leído todo");
         assert_eq!(read, source, "lo leído no cambia");
         assert_eq!(told, [10, 20, 30, 40, 50, 60, 70, 80, 90, 100]);
-    }
-
-    // Instalar cierra la app: se vuelve a abrir sola para enseñar las novedades, salvo la que se
-    // instala al salir, que saltaría delante de quien ya está en otra cosa.
-    #[test]
-    fn it_opens_again_if_it_was_asked_for_or_done_in_view() {
-        for silent_allowed in [false, true] {
-            let in_view = Situation {
-                silent_allowed,
-                ..HOME
-            };
-            let away = Situation {
-                foreground: false,
-                ..in_view
-            };
-            assert!(reopens(true, in_view), "con el botón");
-            assert!(reopens(true, away), "con el botón, aunque se haya ido");
-            assert!(reopens(false, in_view), "a la vista");
-            assert!(!reopens(false, away), "al salir");
-        }
-    }
-
-    #[test]
-    fn what_was_tried_is_remembered() {
-        let history = History {
-            declined: Some(v("0.3.0")),
-            asked: Some(v("1.2.3")),
-            silent: None,
-        };
-        assert_eq!(History::from_json(&history.to_json()), history);
-        for text in ["", "no", "[]", "{}", r#"{"declined":"x"}"#] {
-            assert_eq!(History::from_json(text), History::default(), "{text}");
-        }
     }
 }

@@ -1,9 +1,9 @@
-//! La app se actualiza sola: al abrirla pregunta por la última versión publicada, descarga la
-//! nueva y la instala cuando no se puede perder nada. Qué hacer lo decide `prodocs_core::update`.
+//! La app **nunca se actualiza sola**. Al abrirla solo pregunta por la última versión publicada: si
+//! es mayor, el inicio tiene el botón «Actualizar». Al tocarlo se descarga y se instala en cuanto
+//! no se puede perder nada. Qué hacer lo decide `prodocs_core::update`.
 //!
-//! Si hay una versión nueva, el inicio tiene además el botón «Actualizar», que la instala ya.
-//! Solo se dice algo a quien lo toca: sin red o si algo falla por su cuenta, la app funciona igual
-//! y el motivo queda en el registro.
+//! Solo se dice algo a quien toca el botón: sin red al abrirla, la app funciona igual y el motivo
+//! queda en el registro.
 
 use std::fs::{self, File};
 use std::io;
@@ -11,8 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
 
 use prodocs_core::update::{
-    Counted, Front, History, LATEST_URL, Release, Situation, Step, Version, next_step,
-    read_release, reopens, requested_step,
+    Counted, Download, Front, LATEST_URL, Release, Situation, Tap, Updater, Version, read_release,
 };
 use slint::ComponentHandle;
 use slint::android::android_activity::AndroidApp;
@@ -23,21 +22,6 @@ use crate::{MainWindow, OpenedData, UpdateData, ViewerData};
 /// Lo que contesta GitHub cabe de sobra.
 const REPLY_LIMIT: u64 = 1_000_000;
 
-/// Una versión descargada y comprobada.
-struct Ready {
-    version: Version,
-    apk: PathBuf,
-}
-
-impl Ready {
-    fn copy(&self) -> Ready {
-        Ready {
-            version: self.version,
-            apk: self.apk.clone(),
-        }
-    }
-}
-
 struct State {
     /// Ya se ha preguntado en este proceso.
     checked: bool,
@@ -47,25 +31,9 @@ struct State {
     picking: bool,
     /// La ventana de la actividad que manda, para contarle lo que pasa en otro hilo.
     window: Option<(u64, slint::Weak<MainWindow>, AndroidApp)>,
-    /// La versión publicada, si es mayor que la instalada: con ella sale el botón.
-    found: Option<Version>,
-    /// Se ha tocado «Actualizar» y aún no se ha entregado al instalador.
-    requested: bool,
-    downloading: bool,
-    /// Se está entregando al instalador.
-    installing: bool,
+    updater: Updater,
     /// Cuánto va de la descarga o de la entrega, de 0 a 100; -1 mientras instala Android.
     percent: i32,
-    ready: Option<Ready>,
-    session: Option<Session>,
-}
-
-/// Una instalación pedida en este proceso que puede contestar: solo se atienden sus avisos.
-struct Session {
-    id: i32,
-    ready: Ready,
-    /// La pidió el botón: si falla, se dice.
-    requested: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -73,13 +41,8 @@ static STATE: Mutex<State> = Mutex::new(State {
     front: Front::new(),
     picking: false,
     window: None,
-    found: None,
-    requested: false,
-    downloading: false,
-    installing: false,
+    updater: Updater::new(),
     percent: 0,
-    ready: None,
-    session: None,
 });
 
 fn state() -> MutexGuard<'static, State> {
@@ -94,23 +57,6 @@ fn current() -> Option<Version> {
 
 fn folder(app: &AndroidApp) -> Option<PathBuf> {
     Some(app.internal_data_path()?.join("actualizacion"))
-}
-
-fn history(folder: &Path) -> History {
-    fs::read_to_string(folder.join("historia.json"))
-        .map(|text| History::from_json(&text))
-        .unwrap_or_default()
-}
-
-fn remember(folder: &Path, history: &History) {
-    let saved = fs::create_dir_all(folder)
-        .and_then(|()| fs::write(folder.join("historia.json"), history.to_json()));
-    if let Err(error) = saved {
-        log::warn!(
-            "no se puede guardar lo de la actualización: {:?}",
-            error.kind()
-        );
-    }
 }
 
 /// Hay una actividad nueva. Devuelve el número con el que se presenta después.
@@ -145,7 +91,7 @@ enum Notice {
 fn say(ui: &MainWindow, notice: Notice) {
     let (version, percent) = {
         let state = state();
-        (state.found, state.percent)
+        (state.updater.offered(), state.percent)
     };
     let version = version.map(|version| version.to_string());
     let version = version.unwrap_or_default();
@@ -204,12 +150,12 @@ fn tell(action: impl FnOnce(u64, &MainWindow, &AndroidApp) + Send + 'static) {
 }
 
 fn show_button(ui: &MainWindow) {
-    let available = state().found.is_some();
+    let available = state().updater.offered().is_some();
     ui.global::<UpdateData>().set_available(available);
 }
 
-/// Cada vez que la app pasa a la vista. Busca una versión nueva, una vez por proceso y sin parar
-/// la interfaz.
+/// Cada vez que la app pasa a la vista. Pregunta si hay una versión nueva, una vez por proceso y
+/// sin parar la interfaz.
 pub fn check(activity: u64, ui: &MainWindow, app: &AndroidApp) {
     let first = {
         let mut state = state();
@@ -218,111 +164,122 @@ pub fn check(activity: u64, ui: &MainWindow, app: &AndroidApp) {
     };
     show_button(ui);
     if first {
-        start_download(app);
+        look(app);
     }
 }
 
-/// Se ha tocado «Actualizar»: se instala ya, o en cuanto esté descargada.
-pub fn update_now(activity: u64, ui: &MainWindow, app: &AndroidApp) {
-    let mut state = state();
-    if state.found.is_none() {
+/// Solo pregunta: con una versión mayor sale el botón. No descarga ni instala nada.
+fn look(app: &AndroidApp) {
+    let (Some(folder), Ok(context)) = (folder(app), system::context(app)) else {
+        log::warn!("no se puede buscar la versión nueva");
         return;
-    }
-    state.requested = true;
-    if state.installing {
-        drop(state);
-        say(ui, Notice::Installing);
-        return;
-    }
-    // Una confirmación que se quedó a medias: se vuelve a pedir.
-    let unfinished = state.session.take();
-    let again = unfinished.is_some();
-    if let Some(session) = unfinished {
-        state.ready = Some(session.ready);
-    }
-    let ready = state.ready.is_some();
-    drop(state);
-    if again && let Ok(context) = system::context(app) {
+    };
+    std::thread::spawn(move || {
+        // Lo que quedó a medias otra vez.
         context.abandon_sessions();
-    }
-    if ready {
-        evaluate(activity, ui, app);
-    } else {
-        // Rechazada antes, sin descargar o descargándose.
-        start_download(app);
-        say(ui, Notice::Downloading);
+        match latest(&context) {
+            Ok(release) => {
+                // Lo descargado de otra versión ya no hace falta.
+                let newer = current().is_some_and(|current| release.version > current);
+                delete_downloads(
+                    &folder,
+                    newer.then(|| apk_path(&folder, &release)).as_deref(),
+                );
+                note(&release);
+                tell(|_, ui, _| show_button(ui));
+            }
+            Err(error) => log::info!("no se puede buscar la versión nueva: {error}"),
+        }
+    });
+}
+
+/// Lo último publicado.
+fn latest(context: &Context) -> io::Result<Release> {
+    let mut reply = Vec::new();
+    context.fetch(LATEST_URL, REPLY_LIMIT, &mut reply)?;
+    read_release(&String::from_utf8_lossy(&reply))
+        .ok_or_else(|| io::Error::other("la última versión publicada no se entiende"))
+}
+
+/// Apunta lo publicado. `true` si es mayor que la instalada.
+fn note(release: &Release) -> bool {
+    let Some(current) = current() else {
+        return false;
+    };
+    let mut state = state();
+    state.updater.latest(current, release.version);
+    state.updater.offered().is_some()
+}
+
+/// Solo tiene ese nombre lo que ya se ha comprobado.
+fn apk_path(folder: &Path, release: &Release) -> PathBuf {
+    folder.join(format!("{}.apk", release.sha256))
+}
+
+/// Se ha tocado «Actualizar»: se descarga y se instala.
+pub fn update_now(activity: u64, ui: &MainWindow, app: &AndroidApp) {
+    // Antes del `match`: dentro se vuelve a pedir el estado.
+    let tap = state().updater.tap();
+    match tap {
+        Tap::Nothing => {}
+        Tap::Download => {
+            start_download(app);
+            say(ui, Notice::Downloading);
+        }
+        Tap::Downloading => say(ui, Notice::Downloading),
+        Tap::Installing => say(ui, Notice::Installing),
+        Tap::Install { abandon } => {
+            if abandon && let Ok(context) = system::context(app) {
+                context.abandon_sessions();
+            }
+            evaluate(activity, ui, app);
+        }
     }
 }
 
 fn start_download(app: &AndroidApp) {
+    state().percent = 0;
     let (Some(folder), Ok(context)) = (folder(app), system::context(app)) else {
         log::warn!("no se puede preparar la actualización");
+        state().updater.download_failed();
         return;
     };
-    {
-        let mut state = state();
-        if std::mem::replace(&mut state.downloading, true) {
-            return;
+    std::thread::spawn(move || match download(&context, &folder) {
+        Ok(Some(download)) => {
+            log::info!("versión {} descargada", download.version);
+            state().updater.downloaded(download);
+            tell(evaluate);
         }
-        state.percent = 0;
-    }
-    std::thread::spawn(move || {
-        loop {
-            let result = download(&context, &folder);
-            let mut state = state();
-            match result {
-                Ok(Some(ready)) => {
-                    log::info!("versión {} descargada", ready.version);
-                    state.ready = Some(ready);
-                }
-                // Se ha pedido mientras se veía que estaba rechazada: ahora sí se descarga.
-                Ok(None) if state.requested && state.found.is_some() => continue,
-                Ok(None) => log::info!("no hay versión nueva que instalar"),
-                Err(error) => {
-                    log::info!("no se puede buscar o descargar la versión nueva: {error}");
-                    if std::mem::take(&mut state.requested) {
-                        state.downloading = false;
-                        drop(state);
-                        tell(|_, ui, _| say(ui, Notice::DownloadFailed));
-                        return;
-                    }
-                }
+        // La han retirado desde que salió el botón.
+        Ok(None) => {
+            state().updater.download_failed();
+            tell(|_, ui, _| {
+                ui.global::<UpdateData>().invoke_close();
+                show_button(ui);
+            });
+        }
+        Err(error) => {
+            log::info!("no se puede descargar la versión nueva: {error}");
+            if state().updater.download_failed() {
+                tell(|_, ui, _| say(ui, Notice::DownloadFailed));
             }
-            state.downloading = false;
-            break;
         }
-        tell(evaluate);
     });
 }
 
-/// La versión nueva, descargada y con la huella publicada. `None` si no hay ninguna que instalar.
-fn download(context: &Context, folder: &Path) -> io::Result<Option<Ready>> {
-    // Lo que quedó a medias otra vez: se vuelve a empezar.
-    context.abandon_sessions();
-    let mut reply = Vec::new();
-    context.fetch(LATEST_URL, REPLY_LIMIT, &mut reply)?;
-    let release = read_release(&String::from_utf8_lossy(&reply))
-        .ok_or_else(|| io::Error::other("la última versión publicada no se entiende"))?;
-    let newer = current().is_some_and(|current| release.version > current);
-    let requested = {
-        let mut state = state();
-        state.found = newer.then_some(release.version);
-        state.requested
-    };
-    // El botón sale ya, aunque la descarga tarde.
-    tell(|_, ui, _| show_button(ui));
-    // Lo rechazado no se descarga solo; si se pide, sí.
-    let wanted = newer && (requested || history(folder).declined != Some(release.version));
-    let apk = folder.join(format!("{}.apk", release.sha256));
-    delete_downloads(folder, wanted.then_some(apk.as_path()));
-    if !wanted {
+/// La versión nueva, descargada y con la huella publicada. `None` si ya no hay ninguna.
+fn download(context: &Context, folder: &Path) -> io::Result<Option<Download>> {
+    let release = latest(context)?;
+    if !note(&release) {
         return Ok(None);
     }
-    // Solo tiene ese nombre lo que ya se ha comprobado.
+    let apk = apk_path(folder, &release);
+    delete_downloads(folder, Some(&apk));
+    // Si ya se descargó y no llegó a instalarse, no se vuelve a bajar.
     if fs::metadata(&apk).map(|data| data.len()).ok() != Some(release.size) {
         fetch_apk(context, &release, &apk)?;
     }
-    Ok(Some(Ready {
+    Ok(Some(Download {
         version: release.version,
         apk,
     }))
@@ -368,96 +325,52 @@ fn idle(ui: &MainWindow, picking: bool) -> bool {
         && !viewer.get_unsaved()
 }
 
-/// Instala la versión descargada, si la hay y ya se puede. `activity` es la de `ui`: lo que diga
-/// una que ya no manda no cuenta.
+/// Instala la versión descargada, si se ha pedido y ya se puede. `activity` es la de `ui`: lo que
+/// diga una que ya no manda no cuenta.
 pub fn evaluate(activity: u64, ui: &MainWindow, app: &AndroidApp) {
-    let (Some(folder), Some(current)) = (folder(app), current()) else {
-        return;
-    };
+    let Some(current) = current() else { return };
     let mut state = state();
-    if !state.front.leads(activity) {
+    if !state.front.leads(activity) || !state.updater.pending() {
         return;
     }
-    let Some(version) = state.ready.as_ref().map(|ready| ready.version) else {
-        return;
-    };
     let Ok(context) = system::context(app) else {
         return;
     };
-    let mut history = history(&folder);
     let now = Situation {
         silent_allowed: context.can_install_silently(),
         foreground: state.front.visible(),
         idle: idle(ui, state.picking),
     };
-    let step = if state.requested {
-        requested_step(current, version, now)
-    } else {
-        next_step(current, version, &history, now)
-    };
-    let ask = match step {
-        Step::Wait => return,
-        Step::Nothing => {
-            state.ready = None;
-            return;
-        }
-        Step::InstallSilently => false,
-        Step::AskToInstall => true,
-    };
-    let Some(ready) = state.ready.take() else {
+    let Some(download) = state.updater.next(current, now) else {
         return;
     };
-    let requested = std::mem::take(&mut state.requested);
-    state.installing = true;
     state.percent = 0;
     drop(state);
-    // Se apunta antes: instalar cierra la app.
-    if ask {
-        history.asked = Some(version);
-    } else {
-        history.silent = Some(version);
-    }
-    remember(&folder, &history);
-    log::info!(
-        "se instala la versión {version}{}",
-        if ask { " a la vista" } else { "" }
-    );
+    log::info!("se instala la versión {}", download.version);
     if now.foreground {
         say(ui, Notice::Installing);
     }
-    let answer = reopens(requested, now);
-    std::thread::spawn(move || install(&context, ready, answer, requested));
+    std::thread::spawn(move || install(&context, download));
 }
 
-/// Entrega la versión al instalador. Con `answer`, lo que conteste llega a la actividad: es como se
-/// le pide a Android que vuelva a abrir la app al terminar.
-fn install(context: &Context, ready: Ready, answer: bool, requested: bool) {
-    let installed = File::open(&ready.apk).and_then(|apk| {
+/// Entrega la versión al instalador.
+fn install(context: &Context, download: Download) {
+    let installed = File::open(&download.apk).and_then(|apk| {
         let length = apk.metadata()?.len();
         let mut apk = Counted::new(apk, length, advance);
-        context.install(&mut apk, length, answer, |id| {
+        context.install(&mut apk, length, |id| {
             // Antes de entregarla: el aviso puede llegar enseguida.
-            if answer {
-                state().session = Some(Session {
-                    id,
-                    ready: ready.copy(),
-                    requested,
-                });
-            }
+            state().updater.sent(id, download.clone());
         })
     });
-    let mut state = state();
-    state.installing = false;
     if let Err(error) = installed {
         log::warn!("no se puede instalar: {error}");
-        state.session = None;
-        state.ready = Some(ready);
-        drop(state);
-        if requested {
-            tell(|_, ui, _| say(ui, Notice::InstallFailed));
-        }
+        state().updater.install_failed(download);
+        tell(|_, ui, _| say(ui, Notice::InstallFailed));
         return;
     }
+    let mut state = state();
+    state.updater.handed_over();
     // Ahora instala Android, y de eso no se sabe cuánto queda.
     state.percent = -1;
     drop(state);
@@ -474,14 +387,12 @@ pub fn handle_status(ui: &MainWindow, app: &AndroidApp) {
     let Some(status) = system::take_status(app) else {
         return;
     };
-    let Some(folder) = folder(app) else { return };
     let mut state = state();
     // Cualquier app puede mandar un *intent*: solo vale el de la sesión pedida aquí.
-    if state.session.as_ref().map(|session| session.id) != Some(status.session) {
+    if !state.updater.expects(status.session) {
         log::info!("aviso de una instalación que no se ha pedido ahora");
         return;
     }
-    let mut history = history(&folder);
     // Lo que se estaba diciendo ya no vale: ahora habla Android.
     ui.global::<UpdateData>().invoke_close();
     match status.status {
@@ -497,12 +408,7 @@ pub fn handle_status(ui: &MainWindow, app: &AndroidApp) {
                 }
                 _ => {
                     // Ha abierto algo mientras tanto: otra vez será.
-                    if let Some(session) = state.session.take() {
-                        state.ready = Some(session.ready);
-                        state.requested = session.requested;
-                    }
-                    history.asked = None;
-                    remember(&folder, &history);
+                    state.updater.postpone();
                     drop(state);
                     if let Ok(context) = system::context(app) {
                         context.abandon_sessions();
@@ -513,16 +419,10 @@ pub fn handle_status(ui: &MainWindow, app: &AndroidApp) {
         system::SUCCESS => log::info!("versión instalada"),
         code => {
             log::info!("no se ha instalado: estado {code} {}", status.message);
-            let Some(session) = state.session.take() else {
-                return;
-            };
+            state.updater.not_installed();
             drop(state);
-            if code == system::ABORTED || system::HOPELESS.contains(&code) {
-                history.declined = Some(session.ready.version);
-                remember(&folder, &history);
-            }
             // Cancelar es cosa suya: no hay nada que contarle.
-            if session.requested && code != system::ABORTED {
+            if code != system::ABORTED {
                 say(ui, Notice::InstallFailed);
             }
         }

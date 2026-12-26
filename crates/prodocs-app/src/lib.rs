@@ -79,7 +79,7 @@ fn android_main(app: slint::android::AndroidApp) {
                 updater::check(activity, &ui, &app);
                 updater::evaluate(activity, &ui, &app);
             }
-            // Al salir de la app se puede instalar sin cerrársela a nadie en la cara.
+            // Quien tocó «Actualizar» y se ha ido antes de que acabara la descarga.
             if matches!(event, PollEvent::Main(MainEvent::Stop))
                 && updater::foreground(activity, false)
                 && let Some(ui) = ui()
@@ -116,7 +116,7 @@ fn android_main(app: slint::android::AndroidApp) {
     connect_saving(&ui, app.clone());
     connect_updating(&ui, app.clone(), activity);
     let weak = ui.as_weak();
-    // De vuelta en el inicio: si hay una versión esperando, puede ser el momento.
+    // De vuelta en el inicio: si se pidió actualizar y está esperando, puede ser el momento.
     ui.on_returned_home(move || {
         if let Some(ui) = weak.upgrade() {
             updater::evaluate(activity, &ui, &app);

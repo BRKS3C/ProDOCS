@@ -37,7 +37,8 @@ Necesitas Android 8 o posterior en un móvil de 64 bits (casi todos los de los �
 2. Ábrelo en el móvil. La primera vez, Android te pedirá permiso para instalar apps desde el
    navegador o el gestor de archivos que uses.
 
-A partir de ahí **se actualiza sola**. La primera vez, Android te pide permiso para que ProDOCS
+Cuando hay una versión nueva, sale el botón **«Actualizar»** en el inicio: la app **nunca se
+actualiza sola**, solo al tocarlo. La primera vez, Android te pide permiso para que ProDOCS
 instale su versión nueva.
 
 ## Avisos de terceros

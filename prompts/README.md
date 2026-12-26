@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`15-csv-ver.md`](15-csv-ver.md).
+**Siguiente**: [`16-csv-editar.md`](16-csv-editar.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,7 +16,6 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
-| 15 | [Ver CSV y TSV como tabla, con búsqueda con enfoque](15-csv-ver.md) | pendiente |
 | 16 | [Editar una celda de CSV y guardar](16-csv-editar.md) | pendiente |
 | 17 | [Ver PDF](17-pdf-ver.md) | pendiente |
 | 18 | [Ver DOCX, con búsqueda con enfoque](18-docx-ver.md) | pendiente |

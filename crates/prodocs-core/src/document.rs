@@ -84,6 +84,11 @@ impl Document {
         })
     }
 
+    /// Dónde se deja lo que no cabe en memoria.
+    pub(crate) fn spill_dir(&self) -> &Path {
+        &self.spill_dir
+    }
+
     /// Cambia los bytes de `range` por `with`. Si falla, se quedan como estaban.
     pub fn replace(&mut self, range: Range<usize>, with: &[u8]) -> io::Result<()> {
         let length = self.bytes.len() - range.len() + with.len();

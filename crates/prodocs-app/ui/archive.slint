@@ -1,0 +1,140 @@
+import { Theme } from "theme.slint";
+import { Grid, Span } from "grid.slint";
+import { TapArea } from "tap.slint";
+import { Icons } from "widgets.slint";
+
+/// Un archivo de dentro del ZIP.
+export struct ArchiveRow {
+    name: string,
+    /// Su carpeta, su tamaño y si va con contraseña.
+    detail: string,
+}
+
+/// La lista de lo que lleva un ZIP. La lleva la lógica en Rust.
+export global ArchiveData {
+    /// La lista está a la vista.
+    in-out property <bool> open;
+    /// Se ha entrado en algo de dentro: Atrás vuelve a una lista.
+    in-out property <bool> inside;
+    /// Las entradas a la vista: todas o las que deja la búsqueda. Solo se escriben las que se piden.
+    in-out property <[ArchiveRow]> rows;
+    /// Qué se está viendo.
+    in property <string> description;
+    /// La búsqueda tiene la lista reducida.
+    in property <bool> focused;
+    in-out property <length> offset-y;
+    out property <length> row-height: 64px;
+    /// Por qué no se ha podido sacar un archivo.
+    in-out property <string> failure;
+
+    /// Busca por nombre.
+    callback search(string);
+    /// Abre el que ocupa este lugar de `rows`.
+    callback open-entry(int);
+    /// Vuelve a la lista de la que se venía.
+    callback back();
+
+    public function close() {
+        self.open = false;
+        self.inside = false;
+        self.rows = [];
+        self.failure = "";
+    }
+}
+
+component ArchiveItem inherits Rectangle {
+    in property <ArchiveRow> entry;
+
+    accessible-role: button;
+    accessible-label: root.entry.name;
+    accessible-action-default => { ArchiveData.open-entry(root.index); }
+    in property <int> index;
+
+    Path {
+        x: 16px;
+        y: (parent.height - self.height) / 2;
+        width: 24px;
+        height: 24px;
+        viewbox-width: 24;
+        viewbox-height: 24;
+        commands: Icons.document;
+        stroke: Theme.accent;
+        stroke-width: 2px;
+    }
+
+    VerticalLayout {
+        x: 56px;
+        y: 0px;
+        width: parent.width - self.x - 12px;
+        height: parent.height;
+        alignment: center;
+        spacing: 2px;
+
+        Text {
+            text: root.entry.name;
+            color: Theme.text;
+            font-size: 16px;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        Text {
+            text: root.entry.detail;
+            color: Theme.muted;
+            font-size: 13px;
+            overflow: elide;
+        }
+    }
+}
+
+/// La lista. Solo existen las filas que caben en la pantalla (y una de más).
+export component ArchiveView inherits Rectangle {
+    property <length> row-height: ArchiveData.row-height;
+    property <int> count: ArchiveData.rows.length;
+    property <Span> shown:
+        Grid.span(-body.content-y, body.height, root.row-height, root.count);
+    // Dónde cae la primera fila dibujada respecto a la vista (ver `viewer.slint`).
+    property <length> first-y: root.shown.first * root.row-height + body.content-y;
+
+    // La fila que le toca al hueco `slot` del tramo: solo cambia cuando sale.
+    pure function index-of(slot: int) -> int {
+        return root.shown.first + Math.mod(slot - root.shown.first, root.shown.count);
+    }
+
+    clip: true;
+
+    // Recibe los gestos; las filas van fuera, colocadas respecto a la vista.
+    body := Flickable {
+        content-height: max(root.count * root.row-height, root.height);
+        content-y <=> ArchiveData.offset-y;
+
+        TapArea {
+            tap(x, y) => {
+                if (floor(y / root.row-height) < root.count) {
+                    ArchiveData.open-entry(floor(y / root.row-height));
+                }
+            }
+        }
+    }
+
+    for slot in root.shown.count: ArchiveItem {
+        property <int> at: root.index-of(slot);
+
+        x: 0px;
+        y: (self.at - root.shown.first) * root.row-height + root.first-y;
+        width: root.width;
+        height: root.row-height;
+        index: self.at;
+        entry: ArchiveData.rows[self.at];
+    }
+
+    if root.count == 0: Text {
+        width: root.width;
+        height: root.height;
+        text: ArchiveData.focused ? "Sin coincidencias" : "El ZIP no tiene archivos";
+        color: Theme.muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        wrap: word-wrap;
+    }
+}

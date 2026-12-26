@@ -29,6 +29,7 @@ fn show_writable(ui: &MainWindow, request: i32, bytes: &[u8]) {
         Content::Rows(_) => panic!("es un libro"),
         Content::Pdf(_) => panic!("es un libro"),
         Content::Rich(_) => panic!("es un libro"),
+        Content::Archive(_) => panic!("es un libro"),
     }
     opened::show_view_if_current(ui, request, Ok(content));
     settle();

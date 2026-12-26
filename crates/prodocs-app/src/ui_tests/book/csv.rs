@@ -176,6 +176,7 @@ fn show_writable_csv(ui: &MainWindow, request: i32, name: &str, bytes: &[u8]) {
         Content::Rows(_) => panic!("es una tabla"),
         Content::Pdf(_) => panic!("es una tabla"),
         Content::Rich(_) => panic!("es una tabla"),
+        Content::Archive(_) => panic!("es una tabla"),
     }
     opened::show_view_if_current(ui, request, Ok(content));
     settle();

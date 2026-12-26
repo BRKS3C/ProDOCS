@@ -21,6 +21,7 @@ Una app para Android que abre y edita archivos en el propio móvil.
 | PDF | Verlo página a página, ampliarlo y buscar con enfoque (solo lectura) |
 | Word (`.docx`) | Leerlo con sus títulos, listas y tablas, y buscar con enfoque (solo lectura) |
 | Markdown | Leerlo con formato, buscar por secciones y editar su texto |
+| ZIP | Ver lo que lleva, buscar por nombre y abrir cada archivo (solo lectura) |
 | Imágenes (PNG, JPEG, GIF, WebP y BMP) | Verlas y ampliarlas (solo lectura; de las animadas, el primer fotograma) |
 | Texto | Verlo, buscar y editarlo |
 | Cualquier otro | Verlo como hexadecimal |

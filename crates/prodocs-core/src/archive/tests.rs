@@ -42,10 +42,7 @@ fn names(archive: &Archive, rows: &[usize]) -> Vec<String> {
 }
 
 fn found(archive: &Archive, query: &str) -> Vec<String> {
-    names(
-        archive,
-        &archive.matching(query).expect("se está buscando"),
-    )
+    names(archive, &archive.matching(query).expect("se está buscando"))
 }
 
 /// El bit de «con contraseña» en todas las entradas del directorio central.
@@ -116,10 +113,7 @@ fn las_carpetas_no_son_entradas_y_las_barras_invertidas_son_carpetas() {
     zip.write_all(b"b").expect("escribir");
     let bytes = zip.finish().expect("cerrar").into_inner();
     let archive = archive("x.zip", &bytes);
-    assert_eq!(
-        listed(&archive),
-        [("a".to_owned(), "b.txt".to_owned(), 1)]
-    );
+    assert_eq!(listed(&archive), [("a".to_owned(), "b.txt".to_owned(), 1)]);
 }
 
 #[test]

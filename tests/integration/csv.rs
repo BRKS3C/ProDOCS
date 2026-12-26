@@ -18,6 +18,7 @@ fn open(name: &str) -> (Book, Vec<u8>) {
         Content::Rows(view) => panic!("{name} no se ve como tabla: {:?}", view.notice()),
         Content::Pdf(_) => panic!("{name} se ve como PDF"),
         Content::Rich(_) => panic!("{name} se ve como documento"),
+        Content::Archive(_) => panic!("{name} se ve como ZIP"),
     }
 }
 

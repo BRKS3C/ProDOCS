@@ -13,7 +13,7 @@ use prodocs_core::save::replace_content;
 use prodocs_core::view::{Snapshot, View};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker};
 
-use crate::{BookData, MainWindow, OpenedData, ViewerData, ViewerRow, book, doc};
+use crate::{ArchiveData, BookData, MainWindow, OpenedData, ViewerData, ViewerRow, book, doc};
 
 /// Menos caracteres de ancho que esto es que la ventana todavía no sabe lo que mide.
 const NARROWEST: i32 = 20;
@@ -280,7 +280,7 @@ fn connect_editor(ui: &MainWindow) {
         if let Some(ui) = weak.upgrade() {
             let data = ui.global::<ViewerData>();
             if data.get_read_only() {
-                refuse(&data);
+                refuse(&ui);
             } else if let Some(found) = fragment_at(&data, usize::try_from(index).unwrap_or(0)) {
                 open_editor(&data, &found);
                 fragment.replace(Some(found));
@@ -320,9 +320,16 @@ fn connect_editor(ui: &MainWindow) {
     });
 }
 
-/// Dice por qué no se puede cambiar el archivo y ofrece guardar una copia.
-pub fn refuse(data: &ViewerData) {
+/// Dice por qué no se puede cambiar el archivo y ofrece guardar una copia. Lo que va dentro de
+/// un ZIP solo se ve.
+pub fn refuse(ui: &MainWindow) {
+    let data = ui.global::<ViewerData>();
     log::info!("no se puede cambiar: el archivo es de solo lectura");
+    if ui.global::<ArchiveData>().get_inside() {
+        data.set_failure("Está dentro de un ZIP: solo se puede ver.".into());
+        data.set_dialog("locked".into());
+        return;
+    }
     let failure = format!(
         "{} Puedes guardar una copia y cambiar esa.",
         prodocs_core::xlsx::EditError::ReadOnly

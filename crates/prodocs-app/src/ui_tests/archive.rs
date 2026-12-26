@@ -186,7 +186,10 @@ fn volver_deja_la_busqueda_como_estaba() {
     // Lo de dentro empieza sin búsqueda.
     assert_eq!(search_box(&ui).accessible_value().as_deref(), Some(""));
     assert!(back(&ui));
-    assert_eq!(search_box(&ui).accessible_value().as_deref(), Some("verano"));
+    assert_eq!(
+        search_box(&ui).accessible_value().as_deref(),
+        Some("verano")
+    );
     assert_eq!(listed(&ui), ["playa.txt"]);
 }
 
@@ -308,7 +311,10 @@ fn un_zip_sin_archivos_lo_dice() {
 #[test]
 fn con_miles_de_entradas_se_desplaza_y_se_vuelve_al_mismo_sitio() {
     let names: Vec<String> = (0..10_000).map(|n| format!("{n:05}.txt")).collect();
-    let parts: Vec<(&str, &[u8])> = names.iter().map(|name| (name.as_str(), &b"x"[..])).collect();
+    let parts: Vec<(&str, &[u8])> = names
+        .iter()
+        .map(|name| (name.as_str(), &b"x"[..]))
+        .collect();
     let ui = window();
     open_zip(&ui, "muchos.zip", &zip_of(&parts));
     assert_eq!(ui.global::<ArchiveData>().get_rows().row_count(), 10_000);

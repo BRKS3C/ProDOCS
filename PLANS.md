@@ -133,7 +133,7 @@ Todo lo que ProDOCS debe abrir y editar a largo plazo. Falta decidir el orden.
 | Química | Molfile, SDF, RXN, SMILES | por decidir |
 | Subtítulos | SRT, WebVTT, ASS/SSA con forma de onda | por decidir |
 | Trazas y perfiles | Perfetto, systrace, pprof, perf y otros (línea de tiempo y gráfico de llama) | por decidir |
-| Archivos comprimidos | ZIP, TAR, 7z, RAR: explorar, abrir y editar dentro | por decidir |
+| Archivos comprimidos | ZIP, TAR, 7z, RAR: explorar, abrir y editar dentro | ver ZIP, hecho (2026-12-26) |
 | Resto | Texto desconocido como texto y binario desconocido como hexadecimal | **primero** (garantía básica): visor y edición de texto hechos (2026-12-25) |
 | Transversal | Edición colaborativa P2P, 12 idiomas, autoguardado del trabajo en curso, archivos con contraseña | por decidir |
 
@@ -573,6 +573,30 @@ Hecho el 2026-12-26 (`prodocs-core`: `markdown.rs` y `rich.rs`; en la app, `doc.
   texto, y lo dice.
 - **Falta** (no pedido): abrir enlaces, ver las imágenes, colorear el código, saltar de un
   índice a su sección, seleccionar y copiar.
+
+## Ver lo que hay en un ZIP
+
+Hecho el 2026-12-26 (`prodocs-core`: `archive.rs`; en la app, `archive.rs` y `archive.slint`). Lo
+decidido al implementarlo (se puede cambiar):
+
+- **Qué es un ZIP**: lo que acaba en `.zip` o llega como `application/zip` **y** no es por dentro
+  un libro, un documento, un PDF o una imagen. Uno que dice ser otra cosa (`archivo.xlsx`) se
+  sigue viendo como bytes.
+- **La lista**: solo archivos (las carpetas salen como texto bajo cada uno), por carpeta y
+  nombre; cada uno con su carpeta, su tamaño descomprimido y «con contraseña» si la lleva. Los
+  nombres sin marca de UTF-8 se leen como UTF-8 si lo son y, si no, como los escribe Windows.
+- **Buscar** (R2): en el nombre y en las carpetas; la unidad es el archivo. Debajo dice cuántos
+  de cuántos quedan.
+- **Abrir**: cada uno con su vista, como si llegara suelto, incluido otro ZIP. Atrás y la flecha
+  vuelven a la lista como estaba (búsqueda y sitio). El ZIP es lo único que va a «Recientes».
+- **Solo se ve**: el ZIP no se toca y lo de dentro no se edita; al tocar una línea o una celda,
+  lo dice. No hay «Guardar una copia» de lo de dentro.
+- **Con contraseña, roto o comprimido de otra forma** (solo se admite sin comprimir y *deflate*):
+  se dice al tocarlo y se sigue en la lista. Un ZIP cortado se ve como bytes, con su aviso.
+- **Límites**: más de 100.000 archivos, no se hace la lista; uno que descomprimido pasa de 256 MB
+  no se saca, aunque el ZIP mienta sobre su tamaño. Lo que no cabe en memoria va a disco.
+- **Falta** (no pedido): guardar fuera un archivo de dentro, editar el ZIP, contraseñas, y TAR,
+  7z y RAR.
 
 ## Integración con Android
 

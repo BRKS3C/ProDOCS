@@ -8,6 +8,7 @@ pub mod detect;
 pub mod document;
 pub mod docx;
 pub mod edit;
+pub mod finder;
 pub mod grid;
 pub mod hex;
 pub mod home;

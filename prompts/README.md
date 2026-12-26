@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`18-docx-ver.md`](18-docx-ver.md).
+**Siguiente**: [`19-markdown-ver.md`](19-markdown-ver.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,6 +16,5 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
-| 18 | [Ver DOCX, con búsqueda con enfoque](18-docx-ver.md) | pendiente |
 | 19 | [Ver Markdown con formato](19-markdown-ver.md) | pendiente |
 | 20 | [Botón de actualizar y mensaje de novedades](20-actualizar-boton-y-novedades.md) | pendiente |

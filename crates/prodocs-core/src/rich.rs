@@ -481,6 +481,40 @@ mod tests {
         assert_eq!(found(&doc, "  "), None);
     }
 
+    /// Las líneas de un bloque de código.
+    fn code(lines: &[&str]) -> Vec<Block> {
+        lines
+            .iter()
+            .enumerate()
+            .map(|(number, &line)| {
+                let mut piece = paragraph(Role::Code, line);
+                piece.continues = number > 0;
+                Block::Paragraph(piece)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn en_un_bloque_de_codigo_se_ven_dos_lineas_antes_y_despues() {
+        let mut blocks = vec![heading(1, "Guion")];
+        blocks.extend(code(&["a", "b", "c", "clave", "d", "e", "f"]));
+        blocks.push(body("fin"));
+        blocks.extend(code(&["clave", "g"]));
+        let doc = RichDoc::new(blocks);
+        assert_eq!(
+            found(&doc, "clave").unwrap(),
+            ["Guion", "b", "c", "clave", "d", "e", "clave", "g"]
+        );
+    }
+
+    #[test]
+    fn el_contexto_del_codigo_no_pasa_de_un_bloque_a_otro() {
+        let mut blocks = code(&["uno", "dos"]);
+        blocks.extend(code(&["tres", "cuatro"]));
+        let doc = RichDoc::new(blocks);
+        assert_eq!(found(&doc, "tres").unwrap(), ["tres", "cuatro"]);
+    }
+
     #[test]
     fn la_vineta_no_se_busca() {
         let mut item = paragraph(Role::Body, "Pedir material");

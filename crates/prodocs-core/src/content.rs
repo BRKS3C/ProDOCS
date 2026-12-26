@@ -296,6 +296,56 @@ mod tests {
         assert!(why.contains("dañado"), "{why}");
     }
 
+    fn is_markdown(content: &Content) -> bool {
+        matches!(content, Content::Markdown(..))
+    }
+
+    #[test]
+    fn un_markdown_lo_dicen_el_nombre_o_el_tipo() {
+        const TEXT: &[u8] = b"# Uno\n\ntexto\n";
+        for name in ["notas.md", "NOTAS.MD", "a.markdown", "a.mdown", "a.mkd", "a.mkdn"] {
+            assert!(is_markdown(&prepared(name, TEXT)), "{name}");
+        }
+        for mime in ["text/markdown", "text/x-markdown", "Text/Markdown; charset=utf-8"] {
+            assert!(is_markdown(&delivered("sin nombre", mime, TEXT)), "{mime}");
+        }
+        for name in ["notas.txt", "notas", "notas.mdx.txt", "md"] {
+            assert!(matches!(prepared(name, TEXT), Content::Rows(_)), "{name}");
+        }
+        // En UTF-16 también es un texto.
+        let wide: Vec<u8> = [0xFF, 0xFE]
+            .into_iter()
+            .chain("# Año\n".encode_utf16().flat_map(u16::to_le_bytes))
+            .collect();
+        let Content::Markdown(_, doc) = prepared("a.md", &wide) else {
+            panic!("no es un Markdown");
+        };
+        assert_eq!(doc.len(), 1);
+    }
+
+    #[test]
+    fn un_binario_con_nombre_de_markdown_se_ve_como_bytes() {
+        assert!(matches!(
+            prepared("x.md", b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"),
+            Content::Rows(_)
+        ));
+        // Y lo que lleva dentro manda: un libro sigue siendo un libro.
+        assert!(matches!(
+            prepared("x.md", &book_of(&[("Uno", "", "")])),
+            Content::Book(_)
+        ));
+    }
+
+    #[test]
+    fn un_markdown_demasiado_grande_se_ve_como_texto_y_lo_dice() {
+        let bytes = b"# a\n\n".repeat(crate::markdown::MAX_BYTES / 5 + 1);
+        let Content::Rows(view) = prepared("enorme.md", &bytes) else {
+            panic!("se prepara con formato");
+        };
+        let notice = view.notice().expect("un aviso");
+        assert!(notice.contains("grande"), "{notice}");
+    }
+
     #[test]
     fn un_excel_con_nombre_de_csv_es_un_excel() {
         let content = prepared("datos.csv", &book_of(&[("Uno", "", "")]));

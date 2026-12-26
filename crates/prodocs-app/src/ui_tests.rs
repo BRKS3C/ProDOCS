@@ -4,6 +4,7 @@
 mod book;
 mod copy;
 mod docx;
+mod markdown;
 mod pdf;
 mod recents;
 mod two_fingers;

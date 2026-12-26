@@ -47,9 +47,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Al lanzar el prompt 16** cambiarán dos tests que hoy dicen que un CSV aún no se edita
-  (están nombrados en el prompt). Si no quieres, dilo antes.
-- **Siguiente paso**: `prompts/16-csv-editar.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/17-pdf-ver.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 

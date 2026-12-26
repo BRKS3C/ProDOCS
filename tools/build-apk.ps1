@@ -1,6 +1,10 @@
 <#
-Compila una libreria Rust para Android y la empaqueta en un APK firmado con la clave de
-depuracion, sin Gradle: cargo-ndk, aapt2, javac y d8 (si hay Java), jar, zipalign y apksigner.
+Compila una libreria Rust para Android y la empaqueta en un APK firmado, sin Gradle: cargo-ndk,
+aapt2, javac y d8 (si hay Java), jar, zipalign y apksigner.
+
+La version (versionName y versionCode) sale del Cargo.toml (version.ps1). Se firma con la clave
+propia de las versiones publicadas (%USERPROFILE%\.prodocs\) si existe, para que lo que se prueba
+se pueda instalar encima de lo publicado; si no, con la de depuracion.
 
 La carpeta del crate necesita Cargo.toml (crate-type cdylib) y AndroidManifest.xml, y puede
 tener res\ con recursos de Android y java\ con las clases Java que necesite. El nombre de la
@@ -61,6 +65,10 @@ if (-not $libName) { throw "El manifiesto no declara android.app.lib_name" }
 $minSdk = $xml.manifest.'uses-sdk'.GetAttribute('minSdkVersion', $androidNs)
 if (-not $minSdk) { throw "El manifiesto no declara minSdkVersion" }
 
+$versionLine = & (Join-Path $PSScriptRoot 'version.ps1') -CrateDir $CrateDir
+Assert-Success 'version.ps1'
+$versionName, $versionCode = "$versionLine" -split ' '
+
 $buildTools = (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'build-tools')).FullName
 $androidJar = Join-Path (Get-LatestDirectory (Join-Path $env:ANDROID_HOME 'platforms')).FullName 'android.jar'
 # Slint compila su ayudante Java con android-build, que no entiende las plataformas con version
@@ -118,7 +126,8 @@ if (Test-Path -LiteralPath $resDir) {
     Assert-Success 'aapt2 compile'
     $resources += $compiled
 }
-& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest @resources
+& (Join-Path $buildTools 'aapt2.exe') link -o $unaligned -I $androidJar --manifest $manifest `
+    --version-name $versionName --version-code $versionCode --replace-version @resources
 Assert-Success 'aapt2 link'
 & (Join-Path $env:JAVA_HOME 'bin\jar.exe') --update --file $unaligned --no-manifest --no-compress -C $staging lib
 Assert-Success 'jar'
@@ -142,23 +151,34 @@ if (Test-Path -LiteralPath $javaDir) {
     Assert-Success 'jar (dex)'
 }
 
-# 3. Alineado a paginas de 16 KB y firma de depuracion
+# 3. Alineado a paginas de 16 KB y firma
 & (Join-Path $buildTools 'zipalign.exe') -P 16 -f 4 $unaligned $aligned
 Assert-Success 'zipalign'
 
-$keystore = Join-Path $env:USERPROFILE '.android\debug.keystore'
-if (-not (Test-Path -LiteralPath $keystore)) {
-    # Clave de depuracion estandar de Android: publica y solo para pruebas. Fuera del repositorio.
-    New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
-    & (Join-Path $env:JAVA_HOME 'bin\keytool.exe') -genkeypair -keystore $keystore -storepass android `
-        -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 `
-        -dname 'CN=Android Debug,O=Android,C=US'
-    Assert-Success 'keytool'
+$releaseDir = Join-Path $env:USERPROFILE '.prodocs'
+$releaseKey = Join-Path $releaseDir 'release.keystore'
+if (Test-Path -LiteralPath $releaseKey) {
+    $releasePassword = Join-Path $releaseDir 'release.password'
+    if (-not (Test-Path -LiteralPath $releasePassword)) { throw "Falta la contrasena de la clave: $releasePassword" }
+    # En PKCS12 la clave lleva la misma contrasena que el almacen.
+    $signing = @('--ks', $releaseKey, '--ks-key-alias', 'prodocs', '--ks-pass', "file:$releasePassword")
+}
+else {
+    $keystore = Join-Path $env:USERPROFILE '.android\debug.keystore'
+    if (-not (Test-Path -LiteralPath $keystore)) {
+        # Clave de depuracion estandar de Android: publica y solo para pruebas.
+        New-Item -ItemType Directory -Force -Path (Split-Path $keystore) | Out-Null
+        & (Join-Path $env:JAVA_HOME 'bin\keytool.exe') -genkeypair -keystore $keystore -storepass android `
+            -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 `
+            -dname 'CN=Android Debug,O=Android,C=US'
+        Assert-Success 'keytool'
+    }
+    $signing = @('--ks', $keystore, '--ks-key-alias', 'androiddebugkey', '--ks-pass', 'pass:android',
+        '--key-pass', 'pass:android')
 }
 
 $apksigner = Join-Path $buildTools 'apksigner.bat'
-& $apksigner sign --ks $keystore --ks-key-alias androiddebugkey --ks-pass pass:android `
-    --key-pass pass:android --out $Out $aligned
+& $apksigner sign @signing --out $Out $aligned
 Assert-Success 'apksigner sign'
 & $apksigner verify $Out
 Assert-Success 'apksigner verify'
@@ -174,5 +194,5 @@ if ($LASTEXITCODE -ne 0) {
     throw "El APK se ha borrado: llevaba rutas de este PC"
 }
 $size = (Get-Item -LiteralPath $Out).Length
-Write-Output "APK: $size bytes, ABI $($Abi -join ', ')"
+Write-Output "APK: $size bytes, ABI $($Abi -join ', '), version $versionName ($versionCode)"
 Write-Output $Out

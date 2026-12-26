@@ -3,7 +3,8 @@ resolver = "3"
 members = ["crates/prodocs-app", "crates/prodocs-core", "tests"]
 
 [workspace.package]
-version = "0.1.0"
+# La version de la app: la unica que hay que cambiar (tools/version.ps1).
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.95"
 publish = false

@@ -451,6 +451,17 @@ Plantilla para cada receta nueva:
   - `adb shell cat` en Windows convierte cada `\n` en `\r\n`: para comparar bytes, `adb pull`.
 - **Comprobado**: 2026-12-25 (emulador API 37, sobre MediaStore y «Documentos»).
 
+### Un archivo en la nube que no llega
+- **Síntoma**: se queda en «Abriendo el archivo…» y, minutos después, `FileNotFoundException`. Es
+  `openFileDescriptor`, que espera a que el proveedor lo descargue.
+- **Cómo mirarlo** sin abrir nada: `adb shell top -H -b -n 1 -p <pid>` de la app (0 % = está
+  esperando, no calculando) y de la app que guarda el archivo (si trabaja, lo está intentando).
+- **Probarlo** sin ella: un registro de MediaStore con nombre y sin archivo, `adb shell content
+  insert --uri content://media/external/downloads --bind _display_name:s:fantasma.txt --bind
+  relative_path:s:Download/`, y abrirlo con `am start -a android.intent.action.VIEW -d
+  content://media/external/downloads/<id> --grant-read-uri-permission`.
+- **Comprobado**: 2026-12-26 (emulador API 37).
+
 ## Slint en Android
 
 ### La app: compilar, comprobar y empaquetar

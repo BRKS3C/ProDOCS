@@ -495,6 +495,47 @@ fn an_opened_file_shows_its_name_size_and_content() {
     assert_no_technology_names(&ui);
 }
 
+const SLOW: &str =
+    "Está tardando: la app que lo guarda puede estar descargándolo. Puedes volver atrás.";
+
+#[test]
+fn a_file_that_takes_long_says_what_it_is_waiting_for() {
+    let ui = window();
+    opened::opening_picked(&ui);
+    settle();
+    mock_elapsed_time(Duration::from_secs(2));
+    assert!(by_label(&ui, SLOW).is_none(), "no todo tarda");
+    mock_elapsed_time(Duration::from_secs(10));
+    settle();
+    assert!(by_label(&ui, SLOW).is_some());
+    assert!(by_label(&ui, "Abriendo el archivo…").is_some());
+
+    // Otro archivo empieza de cero y, cuando llega, el aviso se va.
+    let request = opened::opening_picked(&ui);
+    settle();
+    assert!(by_label(&ui, SLOW).is_none());
+    mock_elapsed_time(Duration::from_secs(10));
+    settle();
+    assert!(by_label(&ui, SLOW).is_some());
+    opened::show_if_current(&ui, request, Ok(document("llega.txt", 5)));
+    settle();
+    assert!(by_label(&ui, SLOW).is_none());
+    assert!(by_label(&ui, "llega.txt").is_some());
+}
+
+#[test]
+fn a_file_that_fails_after_a_while_no_longer_says_it_is_waiting() {
+    let ui = window();
+    opened::opening(&ui);
+    settle();
+    mock_elapsed_time(Duration::from_secs(10));
+    settle();
+    opened::show(&ui, Err(std::io::ErrorKind::NotConnected.into()));
+    settle();
+    assert!(by_label(&ui, SLOW).is_none());
+    assert!(by_label(&ui, "No se ha podido abrir el archivo").is_some());
+}
+
 #[test]
 fn a_file_that_cannot_be_read_says_why() {
     let ui = window();

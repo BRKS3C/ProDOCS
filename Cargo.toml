@@ -29,6 +29,8 @@ quick-xml = "0.43"
 android_logger = { version = "0.15", default-features = false }
 # Lo que contesta GitHub y la lista de recientes.
 serde_json = "1"
+# PDF: lo interpreta y lo dibuja, todo en Rust.
+hayro = "0.10.0"
 
 [profile.release]
 lto = true

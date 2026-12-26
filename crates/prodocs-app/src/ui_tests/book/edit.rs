@@ -27,6 +27,7 @@ fn show_writable(ui: &MainWindow, request: i32, bytes: &[u8]) {
     match &mut content {
         Content::Book(book) => book.allow_saving(),
         Content::Rows(_) => panic!("es un libro"),
+        Content::Pdf(_) => panic!("es un libro"),
     }
     opened::show_view_if_current(ui, request, Ok(content));
     settle();

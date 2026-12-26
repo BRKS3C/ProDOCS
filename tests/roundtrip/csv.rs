@@ -33,6 +33,7 @@ fn read(name: &str, bytes: &[u8]) -> Book {
             book
         }
         Content::Rows(view) => panic!("{name} se ve como texto: {:?}", view.notice()),
+        Content::Pdf(_) => panic!("{name} se ve como PDF"),
     }
 }
 

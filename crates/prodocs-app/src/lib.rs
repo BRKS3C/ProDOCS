@@ -12,6 +12,7 @@ mod android;
 mod book;
 mod grid;
 pub mod opened;
+pub mod pdf;
 pub mod recents;
 #[cfg(test)]
 mod ui_tests;
@@ -33,6 +34,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
     grid::connect(&ui);
     viewer::connect(&ui);
     book::connect(&ui);
+    pdf::connect(&ui);
     Ok(ui)
 }
 
@@ -426,6 +428,13 @@ fn read_in_background(
             let started = std::time::Instant::now();
             let mut content = prepare(document, width);
             match &mut content {
+                Content::Pdf(file) => {
+                    log::info!(
+                        "PDF preparado: {} páginas en {} ms",
+                        file.page_count(),
+                        started.elapsed().as_millis()
+                    );
+                }
                 Content::Rows(view) => {
                     if writable {
                         view.allow_saving();

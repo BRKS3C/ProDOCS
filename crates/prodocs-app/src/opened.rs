@@ -9,7 +9,7 @@ use prodocs_core::content::{Content, prepare};
 use prodocs_core::document::{Document, failure_text};
 use slint::ComponentHandle;
 
-use crate::{BookData, MainWindow, OpenedData, book, viewer};
+use crate::{BookData, MainWindow, OpenedData, PdfData, book, pdf, viewer};
 
 /// Se está leyendo un archivo que ha llegado de otra app.
 pub fn opening(ui: &MainWindow) -> i32 {
@@ -58,6 +58,11 @@ fn show_content(ui: &MainWindow, result: io::Result<Content>) {
             book::show(ui, found);
             ui.global::<OpenedData>().set_viewing(true);
         }
+        Ok(Content::Pdf(file)) => {
+            set(ui, file.name(), "");
+            pdf::show(ui, file);
+            ui.global::<OpenedData>().set_viewing(true);
+        }
         Err(error) => set(ui, "No se ha podido abrir el archivo", failure_text(&error)),
     }
 }
@@ -100,6 +105,7 @@ fn set(ui: &MainWindow, title: &str, detail: &str) {
     ui.set_viewer_query("".into());
     viewer::release(ui);
     ui.global::<BookData>().invoke_close();
+    ui.global::<PdfData>().invoke_close();
     let data = ui.global::<OpenedData>();
     data.set_viewing(false);
     data.set_loading(false);

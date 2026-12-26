@@ -5,17 +5,20 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan y los PDF se ven; lo siguiente es buscar
-  en los PDF.
-- **Último hito**: **publicada la 0.6.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se ven los PDF. Cada cambio de la app
-  que llegue a `main` se publica como versión nueva.
+- **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan y en los PDF se ve y se busca; lo
+  siguiente es ver DOCX.
+- **Último hito**: **publicada la 0.7.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se busca en los PDF. Cada cambio de la
+  app que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.6.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.7.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app.
 - **Por probar por ti**:
+  - **Buscar en un PDF** en tu móvil (la lupa, arriba): el móvil no estaba conectado, probado en
+    el emulador. Sobre todo con uno tuyo de verdad: qué es un párrafo o una fila se deduce de
+    dónde está cada letra, y los inventados son más ordenados que los reales.
   - **Ver un PDF** en tu móvil: desplazar, ampliar con los dedos y que la letra salga nítida (el
     móvil no estaba conectado: probado en el emulador). Con esto la app pasa de 14 a 20 MB.
   - La actualización en tu móvil (comprobada entera en el emulador, no en el móvil).
@@ -30,6 +33,10 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
   emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
   móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
+- **Pendiente de tu permiso**: en un PDF la búsqueda se abre con una **lupa** y no está siempre
+  puesta como en las demás vistas, porque un test que ya había exige que al abrir un PDF no haya
+  caja. Con la lupa las páginas tienen más sitio y el test sigue valiendo; si la prefieres
+  siempre visible, hay que cambiar esa comprobación.
 - **Pendiente de tu permiso**: `tests/android/view-files.ps1` falla en el móvil («se esperaban
   500 filas y hay 700») aunque la app está bien: cuenta filas de pantalla y da por hecho dos por
   línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
@@ -82,6 +89,24 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 17b: buscar en los PDF
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.7.0** (`ProDOCS.apk` de
+`arm64-v8a`, SHA-256 `fe5b63e4…`).
+
+- **Buscar en PDF** (`feat/pdf-buscar`, fusión `29b1d84`): con la lupa; quedan a la vista solo las
+  franjas de cada página que coinciden, con su número y en cuántas está. Borrar o Atrás vuelven
+  donde se estaba. Un escaneo sin texto lo dice. El texto se lee la primera vez que se busca: el
+  PDF de 300 páginas, en 0,7 s en el emulador.
+- **Elegido sin preguntarte** (se puede cambiar; detalle en `PLANS.md`, «Ver PDF»): la lupa; las
+  franjas van a todo lo ancho; párrafo entero y, de uno largo o de una tabla, la línea con 2 a
+  cada lado y la cabecera; además, el título de encima.
+- **Tests**: 584 en verde; `view-pdf.ps1` pasa de 8 a 14 comprobaciones (14 de 14) y pide
+  `-Lens`. Informe `tests/reports/2026-12-26-feat-pdf-buscar.md`. Ningún test que existiera se ha
+  cambiado. Un test nuevo se corrigió porque enumeraba mal las filas que él mismo pedía.
+- **Historial**: el prompt 17b se borró también de él; la etiqueta `v0.6.0` se movió.
+- **Siguiente**: `prompts/18-docx-ver.md`.
 
 ### 2026-12-26 — Prompt 17: ver PDF
 

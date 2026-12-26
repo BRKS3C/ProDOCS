@@ -2,6 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/pdf-buscar`
+- **Commit**: `0554a91` (fusión: `29b1d84`)
 - **Qué cambia**: se busca en los PDF con enfoque: solo quedan a la vista las franjas de cada página
   que coinciden, con su número, y en cuántas páginas está. La caja se abre con una lupa.
 

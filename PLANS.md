@@ -14,7 +14,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en el visor de texto y hexadecimal (2026-12-25), en las tablas CSV y TSV, por filas, y en los PDF, por párrafos (2026-12-26) |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
-| R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/25` a `27`) |
+| R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; hecha la lógica (rama `feat/buscar-movil`), sin verse aún (`prompts/26` y `27`) |
 | R6 | **Cambiar el nombre** de cualquier archivo desde la app («Cambiar el nombre de un archivo») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/28`) |
 | R7 | **Rellenar PDF** y otros formularios («Rellenar formularios») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/29` a `32`) |
 

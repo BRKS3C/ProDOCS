@@ -42,6 +42,8 @@ export global BookData {
     in-out property <bool> open;
     in-out property <[string]> tabs;
     in property <int> tab;
+    /// Hay pestañas que enseñar: un CSV es una sola tabla, sin ellas.
+    in property <bool> tabbed: true;
     /// Cambia con cada libro y cada hoja: así se vuelve a preguntar lo que va en pantalla.
     in property <int> revision;
     in property <string> description;
@@ -341,7 +343,7 @@ component BookTab inherits Rectangle {
 export component BookView inherits Rectangle {
     property <float> zoom: BookData.zoom;
     property <length> header-height: 28px * root.zoom;
-    property <length> tabs-height: 48px;
+    property <length> tabs-height: BookData.tabbed ? 48px : 0px;
     property <length> row-height: BookData.row-height * root.zoom;
     property <length> number-width: BookData.number-width * root.zoom;
     property <length> frozen-width: BookData.frozen-width * root.zoom;
@@ -669,7 +671,7 @@ export component BookView inherits Rectangle {
     }
 
     // Las pestañas, abajo.
-    Rectangle {
+    if BookData.tabbed: Rectangle {
         x: 0px;
         y: root.height - root.tabs-height;
         width: root.width;

@@ -1,30 +1,38 @@
 //! Un libro abierto para verlo: las hojas que tienen pestaña y, de cada una, dónde va cada fila,
 //! cada columna y cada bloque combinado. Las medidas son las de Excel: un píxel suyo, un punto de
-//! pantalla (dp).
+//! pantalla (dp). Un CSV o un TSV es un libro de una sola hoja (ver `table`).
 
 mod edit;
 mod focus;
+mod table;
 
 use std::ops::Range;
 
 pub use edit::Target;
 pub use focus::{Found, SheetIndex};
 
+use crate::csv::{CsvTable, MAX_CELL as MAX_CELL_TEXT};
 use crate::document::size_text;
 use crate::grid::Span;
 use crate::xlsx::{Align, CellRef, Look, Sheet, Workbook, column_name};
 
-/// Lo más largo que se enseña de una celda: el resto no cabe en ninguna pantalla.
-const MAX_CELL_TEXT: usize = 500;
-
 pub struct Book {
     name: String,
     size: u64,
-    workbook: Workbook,
-    /// Las hojas con pestaña, por su número en el libro.
-    tabs: Vec<usize>,
+    sheets: Sheets,
     /// Lo que hace falta para cambiarlo; sin ello solo se puede ver.
     source: Option<edit::Source>,
+}
+
+/// De dónde salen las hojas.
+enum Sheets {
+    Excel {
+        workbook: Workbook,
+        /// Las hojas con pestaña, por su número en el libro.
+        tabs: Vec<usize>,
+    },
+    /// Un CSV o un TSV: una sola hoja.
+    Table(CsvTable),
 }
 
 /// Lo que se enseña de una celda.
@@ -86,8 +94,7 @@ impl Book {
         Book {
             name,
             size,
-            workbook,
-            tabs,
+            sheets: Sheets::Excel { workbook, tabs },
             source: None,
         }
     }
@@ -98,25 +105,38 @@ impl Book {
 
     /// Qué se está viendo, en una línea.
     pub fn description(&self) -> String {
+        let kind = match &self.sheets {
+            Sheets::Excel { .. } => "Excel".to_owned(),
+            Sheets::Table(table) => table::kind(table),
+        };
         format!(
-            "Excel · {} · {}",
+            "{kind} · {} · {}",
             size_text(self.current_size()),
             self.state()
         )
     }
 
-    /// Los nombres de las pestañas.
+    /// Los nombres de las pestañas. La única de una tabla lleva el nombre del archivo.
     pub fn tabs(&self) -> impl Iterator<Item = &str> {
-        self.tabs
-            .iter()
-            .map(|&sheet| self.workbook.sheets()[sheet].name())
+        let (sheets, only) = match &self.sheets {
+            Sheets::Excel { workbook, tabs } => {
+                let names = tabs.iter().map(|&sheet| workbook.sheets()[sheet].name());
+                (Some(names), None)
+            }
+            Sheets::Table(_) => (None, Some(self.name.as_str())),
+        };
+        sheets.into_iter().flatten().chain(only)
     }
 
     /// La rejilla de la hoja de la pestaña `tab`; vacía si no la hay.
     pub fn grid(&self, tab: usize) -> Grid {
-        match self.tabs.get(tab) {
-            Some(&sheet) => Grid::new(sheet, &self.workbook.sheets()[sheet]),
-            None => Grid::empty(),
+        match &self.sheets {
+            Sheets::Excel { workbook, tabs } => match tabs.get(tab) {
+                Some(&sheet) => Grid::new(sheet, &workbook.sheets()[sheet]),
+                None => Grid::empty(),
+            },
+            Sheets::Table(table) if tab == 0 => table::whole(table),
+            Sheets::Table(_) => Grid::empty(),
         }
     }
 
@@ -149,10 +169,15 @@ impl Book {
     }
 
     fn shown(&self, sheet: usize, row: usize, column: usize) -> Shown {
-        let sheet = &self.workbook.sheets()[sheet];
-        Shown {
-            text: one_line(&sheet.text(row, column)),
-            look: sheet.look(row, column),
+        match &self.sheets {
+            Sheets::Excel { workbook, .. } => {
+                let sheet = &workbook.sheets()[sheet];
+                Shown {
+                    text: one_line(&sheet.text(row, column)),
+                    look: sheet.look(row, column),
+                }
+            }
+            Sheets::Table(table) => table::shown(table, row, column),
         }
     }
 }

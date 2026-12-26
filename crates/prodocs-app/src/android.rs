@@ -296,10 +296,12 @@ pub fn read_document(app: &AndroidApp, uri: &str) -> io::Result<Document> {
     let spill_dir = app
         .internal_data_path()
         .ok_or_else(|| io::Error::other("la app no tiene carpeta propia"))?;
-    let (name, file) = open(app, uri)?;
+    let (name, mime, file) = open(app, uri)?;
     // La carpeta de datos se crea la primera vez que se pide desde Java.
     std::fs::create_dir_all(&spill_dir)?;
-    Document::read(name, file, &spill_dir)
+    let mut document = Document::read(name, file, &spill_dir)?;
+    document.mime = mime;
+    Ok(document)
 }
 
 /// Se queda con el permiso de `uri` para las próximas veces que se abra la app. `false` si quien lo
@@ -571,12 +573,31 @@ fn name(env: &mut Env, resolver: &JObject, uri: &JObject) -> jni::errors::Result
     Ok((display_name(given.as_deref(), last.as_deref()), known))
 }
 
-/// Pide al dueño de `uri` el nombre del archivo y un descriptor para leerlo.
-fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
+/// El tipo que dice el proveedor (`text/csv`…). Sin él no se deja de abrir.
+fn mime_type(env: &mut Env, resolver: &JObject, uri: &JObject) -> Option<String> {
+    let asked = env
+        .call_method(
+            resolver,
+            jni_str!("getType"),
+            jni_sig!("(Landroid/net/Uri;)Ljava/lang/String;"),
+            &[JValue::Object(uri)],
+        )
+        .and_then(|value| value.l())
+        .and_then(|value| string(env, value));
+    asked.unwrap_or_else(|error| {
+        env.exception_clear();
+        log::warn!("no se puede saber el tipo: {error}");
+        None
+    })
+}
+
+/// Pide al dueño de `uri` el nombre del archivo, su tipo y un descriptor para leerlo.
+fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, Option<String>, File)> {
     let opened = with_activity(app, |env, activity| {
         let resolver = resolver(env, activity)?;
         let uri = parse(env, uri)?;
         let (name, known) = name(env, &resolver, &uri)?;
+        let mime = mime_type(env, &resolver, &uri);
 
         let descriptor = match descriptor(env, &resolver, &uri, "r") {
             Ok(descriptor) => descriptor,
@@ -591,7 +612,7 @@ fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
             .i()?;
         // SAFETY: `detachFd` entrega el descriptor: desde aquí solo lo cierra este `File`.
         let file = unsafe { File::from_raw_fd(fd) };
-        Ok(Ok((name, file)))
+        Ok(Ok((name, mime, file)))
     });
     opened.map_err(io::Error::other)?
 }

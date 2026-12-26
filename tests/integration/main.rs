@@ -2,6 +2,7 @@
 //! de lo que se publica junto a la app (`notices`), de su versión (`version`) y de su icono
 //! (`icon`).
 
+mod csv;
 mod formats;
 mod icon;
 mod notices;

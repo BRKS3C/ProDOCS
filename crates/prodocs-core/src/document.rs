@@ -33,6 +33,8 @@ impl Deref for Bytes {
 pub struct Document {
     pub name: String,
     pub bytes: Bytes,
+    /// El tipo que dice quien lo entrega (`text/csv`…), si lo dice.
+    pub mime: Option<String>,
     /// Dónde dejar lo que no quepa en memoria, y a partir de cuánto.
     spill_dir: PathBuf,
     limit: usize,
@@ -70,6 +72,7 @@ impl Document {
         Ok(Document {
             name,
             bytes,
+            mime: None,
             spill_dir: spill_dir.to_owned(),
             limit,
         })

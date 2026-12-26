@@ -11,7 +11,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | # | Requisito | Prioridad | Estado |
 | --- | --- | --- | --- |
 | R1 | **Todo en Rust**, interfaz incluida, para que sea muy rápida y consuma pocos recursos (nativa, sin WebView ni JavaScript) | P0 | Decidido (2026-12-18) |
-| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados) y en el visor de texto y hexadecimal (2026-12-25) |
+| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en el visor de texto y hexadecimal (2026-12-25) y en las tablas CSV y TSV, por filas (2026-12-26) |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 
@@ -356,6 +356,36 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - **Se edita** tocando una celda, si quien entrega el archivo deja escribir (ver «Editar celdas de
   Excel»); si no, es de solo lectura y la pantalla lo dice.
 - **Búsqueda con enfoque** (R2, ver arriba): la misma caja que en el visor de texto.
+
+## Ver CSV y TSV
+
+Hecho el 2026-12-26 (`prodocs-core`, módulos `csv` y `book/table`). Se ve en la misma rejilla que
+un libro de Excel. Lo decidido al implementarlo (se puede cambiar):
+
+- **Reconocerlo**: lo sugiere el nombre (`.csv`, `.tsv`) o el tipo que declara quien lo entrega
+  (`text/csv`, `text/comma-separated-values`, `application/csv`, `text/tab-separated-values`…;
+  manda el nombre) y lo confirma el contenido. Cualquier otro texto sigue siendo texto, y un
+  libro de Excel con nombre `.csv` se ve como libro.
+- **Si no se puede leer como tabla** se ve como texto (o como bytes) y se dice por qué: no es un
+  texto, es una página web o un XML, tiene unas comillas sin cerrar o más de 16.384 columnas.
+  Uno vacío se ve como un texto vacío.
+- **Separador**: en un `.tsv`, el tabulador. En un `.csv`, coma, punto y coma o tabulador: el que
+  parte en celdas más filas de las primeras 100. En un empate, `;`, tabulador y `,`, porque los
+  decimales llevan comas.
+- **Comillas**, como Excel: solo envuelven si la celda empieza por ellas; dentro caben
+  separadores, saltos de línea y comillas dobladas, y lo que haya tras las de cierre se queda en
+  la celda.
+- **Codificación**: la del visor de texto (UTF-8 con y sin marca, UTF-16 y Windows-1252).
+- **Tabla**: sin formato, con la primera fila fija, letras de columna y números de fila, y sin
+  pestañas. El ancho de cada columna sale de las primeras 200 filas (de 4 a 36 letras); lo que no
+  cabe acaba en «…» y los saltos de línea se ven como espacios. Se amplía con dos dedos como un
+  libro.
+- **Archivos grandes**: al abrir se recorren una vez para saber dónde empieza cada fila; las
+  celdas se descifran al pintarlas.
+- **Búsqueda con enfoque**: por filas, con la primera como cabecera.
+- **Solo lectura** por ahora: tocar una celda lo dice. Editarlo es el siguiente paso.
+- **Conocido**: un archivo sin `.csv` en el nombre, que se ve como tabla por su tipo, si
+  «Recientes» tiene que guardar una copia, al abrirla desde ahí se ve como texto.
 
 ## Integración con Android
 

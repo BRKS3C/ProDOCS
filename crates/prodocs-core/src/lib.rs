@@ -2,6 +2,7 @@
 
 pub mod book;
 pub mod content;
+pub mod csv;
 pub mod detect;
 pub mod document;
 pub mod edit;

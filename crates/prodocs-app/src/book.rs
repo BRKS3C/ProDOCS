@@ -280,6 +280,18 @@ fn find(open: &mut Open) -> Option<Vec<Found>> {
 /// Se ha tocado una celda: se abre su editor o se dice por qué no se puede cambiar.
 fn edit(ui: &MainWindow, row: usize, x: f32) {
     let data = ui.global::<BookData>();
+    // Las tablas, de momento, solo se ven.
+    let view_only = shown(&data, |tabs| {
+        let open = tabs.open.borrow();
+        open.book.is_table() && open.grid.column_at(x).is_some() && row < open.grid.rows()
+    });
+    if view_only == Some(true) {
+        log::info!("no se puede cambiar: es una tabla");
+        let viewer = ui.global::<ViewerData>();
+        viewer.set_failure("De momento, los archivos CSV y TSV solo se pueden ver.".into());
+        viewer.set_dialog("locked".into());
+        return;
+    }
     let target = shown(&data, |tabs| {
         let mut open = tabs.open.borrow_mut();
         let column = open.grid.column_at(x)?;
@@ -443,6 +455,7 @@ fn present(ui: &MainWindow, at: Option<(f32, f32)>) {
             })
             .collect();
         let description = describe(&open);
+        let tabbed = !open.book.is_table();
         let place = at.unwrap_or_else(|| match &open.found {
             // Los resultados empiezan arriba.
             Some(_) => (0.0, 0.0),
@@ -458,14 +471,16 @@ fn present(ui: &MainWindow, at: Option<(f32, f32)>) {
             ),
             (digits * 8 + 12).max(36) as f32,
             (open.found.is_some(), matches, elsewhere),
-            description,
+            (description, tabbed),
             place,
         )
     });
-    let Some((tab, size, frozen, widths, numbers, search, description, place)) = measures else {
+    let Some((tab, size, frozen, widths, numbers, search, described, place)) = measures else {
         return;
     };
     let (focused, matches, elsewhere) = search;
+    let (description, tabbed) = described;
+    data.set_tabbed(tabbed);
     data.set_description(description.into());
     data.set_tab_matches(ModelRc::new(VecModel::from(
         matches.into_iter().map(int).collect::<Vec<_>>(),

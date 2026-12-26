@@ -407,9 +407,10 @@ fn read_in_background(
         // Ni el nombre ni la dirección van al registro: pueden ser de una persona.
         match &result {
             Ok(document) => log::info!(
-                "archivo leído: {} bytes en {} ms",
+                "archivo leído: {} bytes en {} ms, tipo {}",
                 document.bytes.len(),
-                started.elapsed().as_millis()
+                started.elapsed().as_millis(),
+                document.mime.as_deref().unwrap_or("sin declarar")
             ),
             Err(error) => log::warn!("no se puede abrir el archivo: {:?}", error.kind()),
         }
@@ -439,11 +440,15 @@ fn read_in_background(
                     if writable {
                         book.allow_saving();
                     }
-                    log::info!(
-                        "libro preparado: {} hojas en {} ms",
-                        book.tabs().count(),
-                        started.elapsed().as_millis()
-                    );
+                    if book.is_table() {
+                        log::info!("tabla preparada en {} ms", started.elapsed().as_millis());
+                    } else {
+                        log::info!(
+                            "libro preparado: {} hojas en {} ms",
+                            book.tabs().count(),
+                            started.elapsed().as_millis()
+                        );
+                    }
                 }
             }
             content

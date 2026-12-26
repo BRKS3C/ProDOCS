@@ -13,6 +13,7 @@ use zip::write::SimpleFileOptions;
 use super::*;
 use crate::BookData;
 
+mod csv;
 mod edit;
 mod zoom;
 

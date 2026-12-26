@@ -255,6 +255,11 @@ Plantilla para cada receta nueva:
     -Total 610,979`.
   - Con archivos en «Recientes», «Abrir archivo» está abajo y `-Button` es otro: `558,2300`
     en el nubia y `540,2231` en `ProDOCS_API37`. La lista se llena antes con `open-with.ps1`.
+    Vale también para `edit-save.ps1`, que usa el botón en su último paso.
+  - En `ProDOCS_API37` (1080 × 2400): `view-xlsx.ps1` `-Tab 378,2230 -Search 500,357`;
+    `edit-xlsx.ps1` `-CellOne 840,756 -CellTwo 840,903 -Done 940,205 -Save 910,205
+    -Total 640,903`; `view-files.ps1` `-Search 500,330`; `view-csv.ps1`
+    `-Search 500,357 -Cell 250,683`.
   - Pasan uno detrás de otro, nunca a la vez: todos usan la pantalla y la misma carpeta del
     móvil, y la borran al acabar.
 - **Comprobado**: 2026-12-25 (los cinco guiones).
@@ -617,20 +622,27 @@ Plantilla para cada receta nueva:
 - **Comprobado**: 2026-12-25 (tests; el nubia, con `monkey`).
 
 ### Tocar un punto de algo que además se pellizca
-- **Cuándo**: un toque abre algo de una rejilla que se desplaza y se amplía (`ui/book.slint`).
-- **Cómo**: un `TouchArea` dentro del `Flickable`; sus coordenadas son las del contenido, y con
-  `content-x`/`content-y` se sabe si el toque cae en lo inmovilizado. El toque se decide en
-  `pointer-event` (`kind` `up`), no en `clicked`.
+- **Cuándo**: un toque abre algo de algo que se desplaza (`ui/book.slint`, `ui/viewer.slint`).
+- **Cómo**: `TapArea` (`ui/tap.slint`) dentro del `Flickable`, nunca `clicked`; sus coordenadas
+  son las del contenido, y con `content-x`/`content-y` se sabe si el toque cae en lo
+  inmovilizado. El toque se decide en `pointer-event` (`kind` `up`).
 - **Ojo** (Slint 1.19.1, `input.rs`):
   - Al apoyar el segundo dedo, Slint **finge que se suelta el primero** y salta `clicked`. Esa
     suelta lleva el `touch-finger-id` del segundo: se compara con el del `down`.
+  - Con dos dedos quietos (sin pellizco) no hay gesto, pero al levantar uno finge que el otro se
+    apoya. Si el segundo llega antes de 100 ms, el `down` retrasado del primero llega **después**
+    de la suelta fingida. Por eso `TapArea` recuerda que hubo dos dedos hasta que se levanta el
+    último, y olvida el número del dedo al soltar (si no, la suelta fingida del gesto siguiente
+    parece la suya).
   - Tras un pellizco, si un dedo se levanta antes que el otro, **finge que el que queda se apoya**:
     al levantarlo sería un toque. Se ignora el primer toque tras el gesto.
   - La suelta fingida no anula el toque que el `Flickable` retrasa 100 ms (lleva otro número de
     dedo): llega al `TouchArea` a mitad del pellizco y este pierde un paso. Por eso
     `enabled: !gesture.active`.
-  - `mock_single_click` no ve nada de esto: los tests usan toques de verdad (ver arriba).
-- **Comprobado**: 2026-12-25 (tests; el nubia, con `zoom.ps1`).
+  - `mock_single_click` no ve nada de esto: los tests usan toques de verdad (ver arriba; las
+    combinaciones de dos dedos, en `ui_tests/two_fingers.rs`).
+  - En el emulador, `uinput` (como en `zoom.ps1`) sirve también para dos dedos quietos.
+- **Comprobado**: 2026-12-26 (tests y emulador); el pellizco, el 2026-12-25 en el nubia.
 
 ### Buscar mientras se escribe
 - **Cuándo**: algo tiene que reaccionar al texto de una caja.
@@ -655,7 +667,7 @@ Plantilla para cada receta nueva:
   personal); `adb shell input tap|swipe|text`; captura con `adb exec-out screencap -p > x.png`.
 - **Ojo**: `input text` manda teclas sueltas y **no prueba el teclado de Android**. Para eso hay
   que tocar las teclas en pantalla (en el nubia, a 1116 × 2480: `z` 225,2173 y borrar
-  1025,2173).
+  1025,2173). Y **corta en los espacios**: un espacio se escribe `%s`.
 - **Comprobado**: 2026-12-25.
 
 ### Escribir tildes en el móvil desde `adb`

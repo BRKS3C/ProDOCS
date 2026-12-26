@@ -278,7 +278,12 @@ impl Body<'_> {
         let (bold, italic) = (look.bold == Some(true), look.italic == Some(true));
         match building.runs.last_mut() {
             Some(last) if last.bold == bold && last.italic == italic => last.text.push_str(&text),
-            _ => building.runs.push(Run { text, bold, italic }),
+            _ => building.runs.push(Run {
+                text,
+                bold,
+                italic,
+                ..Run::default()
+            }),
         }
     }
 

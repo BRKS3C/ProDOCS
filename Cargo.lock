@@ -2370,6 +2370,7 @@ version = "0.8.0"
 dependencies = [
  "hayro",
  "memmap2",
+ "pulldown-cmark",
  "quick-xml",
  "serde_json",
  "tempfile",

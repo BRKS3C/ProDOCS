@@ -48,9 +48,12 @@ pub fn is_current(ui: &MainWindow, request: i32) -> bool {
 
 fn show_content(ui: &MainWindow, result: io::Result<Content>) {
     match result {
-        Ok(Content::Rows(view)) => {
+        Ok(Content::Rows(mut view)) => {
             set(ui, view.name(), "");
-            viewer::show(ui, view);
+            match view.take_formatted() {
+                Some(formatted) => doc::show_markdown(ui, view, formatted),
+                None => viewer::show(ui, view),
+            }
             ui.global::<OpenedData>().set_viewing(true);
         }
         Ok(Content::Book(found)) => {

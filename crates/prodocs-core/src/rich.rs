@@ -1,5 +1,6 @@
-//! Un documento con formato: títulos, párrafos, listas y tablas, y qué queda de él al buscar.
-//! Lo llenan los lectores (el de Word) y lo enseña la app. Es solo de lectura.
+//! Un documento con formato: títulos, párrafos, listas, tablas y código, y qué queda de él al
+//! buscar. Lo llenan los lectores (el de Word y el de Markdown) y lo enseña la app. No se edita
+//! desde aquí.
 
 use crate::document::size_text;
 use crate::search::SearchIndex;
@@ -10,6 +11,11 @@ pub struct Run {
     pub text: String,
     pub bold: bool,
     pub italic: bool,
+    /// Letra de ancho fijo: código.
+    pub code: bool,
+    pub strike: bool,
+    /// Es un enlace: se ve como tal y no se abre.
+    pub link: bool,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -29,6 +35,10 @@ pub enum Role {
     Title,
     /// Un título de sección, de 1 a 9.
     Heading(u8),
+    /// Una línea de un bloque de código, tal cual.
+    Code,
+    /// Una raya que separa.
+    Rule,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -42,6 +52,11 @@ pub struct Paragraph {
     pub runs: Vec<Run>,
     /// Imágenes que lleva y no se enseñan.
     pub images: usize,
+    /// Cuántas citas lo rodean.
+    pub quote: u8,
+    /// Sigue a la pieza de arriba: otra línea de su bloque de código, o el resto de un párrafo
+    /// demasiado largo para una sola.
+    pub continues: bool,
 }
 
 impl Paragraph {
@@ -107,6 +122,9 @@ pub struct Unit {
     pub row: usize,
 }
 
+/// Las líneas que se ven antes y después de una de código que coincide, como en un texto.
+const CONTEXT: usize = 2;
+
 /// El contenido de un documento, pieza a pieza.
 pub struct RichDoc {
     blocks: Vec<Block>,
@@ -129,7 +147,7 @@ impl RichDoc {
                     let level = match paragraph.role {
                         Role::Title => Some(0),
                         Role::Heading(level) => Some(level),
-                        Role::Body => None,
+                        Role::Body | Role::Code | Role::Rule => None,
                     };
                     if let Some(level) = level {
                         while headings.last().is_some_and(|&(above, _)| above >= level) {
@@ -200,8 +218,14 @@ impl RichDoc {
         }
         shown[at] = true;
         let unit = self.units[at];
-        let Block::Table(table) = &self.blocks[unit.block] else {
-            return;
+        let table = match &self.blocks[unit.block] {
+            Block::Table(table) => table,
+            Block::Paragraph(paragraph) => {
+                if paragraph.role == Role::Code {
+                    self.keep_around(at, shown);
+                }
+                return;
+            }
         };
         // Las filas de una tabla van seguidas.
         let first = at - unit.row;
@@ -224,6 +248,25 @@ impl RichDoc {
             end += 1;
         }
         shown[first + start..=first + end].fill(true);
+    }
+
+    /// Las líneas de alrededor de una de código, sin salir de su bloque.
+    fn keep_around(&self, at: usize, shown: &mut [bool]) {
+        let continues = |at: usize| {
+            self.units.get(at).is_some_and(|unit| {
+                matches!(&self.blocks[unit.block], Block::Paragraph(p)
+                    if p.role == Role::Code && p.continues)
+            })
+        };
+        let mut start = at;
+        while start > 0 && at - start < CONTEXT && continues(start) {
+            start -= 1;
+        }
+        let mut end = at;
+        while end - at < CONTEXT && continues(end + 1) {
+            end += 1;
+        }
+        shown[start..=end].fill(true);
     }
 }
 
@@ -257,6 +300,10 @@ impl RichFile {
 
     pub fn doc(&self) -> &RichDoc {
         &self.doc
+    }
+
+    pub fn into_doc(self) -> RichDoc {
+        self.doc
     }
 }
 

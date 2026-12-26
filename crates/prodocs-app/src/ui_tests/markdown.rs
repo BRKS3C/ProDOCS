@@ -3,8 +3,10 @@
 
 use super::*;
 use crate::DocData;
+use prodocs_core::content::{Content, prepare};
 
-const NOTES: &[u8] = include_bytes!("../../../../tests/fixtures/documents/markdown/notas-sinteticas.md");
+const NOTES: &[u8] =
+    include_bytes!("../../../../tests/fixtures/documents/markdown/notas-sinteticas.md");
 
 const TO_TEXT: &str = "Ver el texto";
 const TO_FORMAT: &str = "Ver con formato";
@@ -24,16 +26,13 @@ fn open_md(ui: &MainWindow, name: &str, bytes: &[u8]) {
 fn open_writable_md(ui: &MainWindow, bytes: &[u8]) -> Written {
     let written = save_with(ui, || Ok(()));
     let request = opened::opening_picked(ui);
-    let content = prodocs_core::content::prepare(document_with("notas.md", bytes), viewer::width(ui));
-    let prodocs_core::content::Content::Markdown(mut view, doc) = content else {
-        panic!("no se reconoce como Markdown");
+    let content = prepare(document_with("notas.md", bytes), viewer::width(ui));
+    let Content::Rows(mut view) = content else {
+        panic!("no se abre como texto");
     };
+    assert!(view.formatted().is_some(), "no se reconoce como Markdown");
     view.allow_saving();
-    opened::show_view_if_current(
-        ui,
-        request,
-        Ok(prodocs_core::content::Content::Markdown(view, doc)),
-    );
+    opened::show_view_if_current(ui, request, Ok(view));
     settle_twice();
     written
 }
@@ -100,7 +99,10 @@ fn un_markdown_se_ve_con_su_formato() {
         "Markdown · {} · Solo lectura",
         prodocs_core::document::size_text(NOTES.len() as u64)
     );
-    assert!(seen(&ui, &description).is_some(), "no se ve «{description}»");
+    assert!(
+        seen(&ui, &description).is_some(),
+        "no se ve «{description}»"
+    );
     assert!(by_label(&ui, "Guardar").is_none());
     assert!(by_label(&ui, TO_TEXT).is_some());
     assert!(by_label(&ui, "notas.md").is_some(), "el nombre arriba");
@@ -136,7 +138,10 @@ fn el_boton_ensena_el_texto_y_atras_vuelve_al_formato() {
     assert!(seen(&ui, "# Notas de ejemplo").is_none());
     switch_to(&ui, TO_TEXT);
     back(&ui);
-    assert!(seen(&ui, "Notas de ejemplo").is_some(), "Atrás vuelve al formato");
+    assert!(
+        seen(&ui, "Notas de ejemplo").is_some(),
+        "Atrás vuelve al formato"
+    );
     assert!(seen(&ui, "# Notas de ejemplo").is_none());
     back(&ui);
     assert!(by_label(&ui, "Ningún archivo abierto").is_some());
@@ -156,9 +161,11 @@ fn lo_editado_en_el_texto_se_ve_con_formato_y_se_guarda() {
     assert!(state.ends_with("Sin guardar"), "{state}");
     assert!(seen(&ui, &state).is_some());
     tap_button(&ui, "Guardar");
-    let expected = String::from_utf8(NOTES.to_vec())
-        .unwrap()
-        .replacen("# Notas de ejemplo", "# Apuntes del lunes", 1);
+    let expected = String::from_utf8(NOTES.to_vec()).unwrap().replacen(
+        "# Notas de ejemplo",
+        "# Apuntes del lunes",
+        1,
+    );
     assert_eq!(*written.borrow(), [expected.into_bytes()]);
     let state = ui.global::<DocData>().get_description().to_string();
     assert!(state.ends_with("Guardado"), "{state}");
@@ -174,7 +181,10 @@ fn salir_con_cambios_pregunta_tambien_desde_el_formato() {
     change_line(&ui, "# Notas de ejemplo", "# Otra cosa");
     back(&ui);
     back(&ui);
-    assert!(by_label(&ui, "Seguir editando").is_some(), "no se ha preguntado");
+    assert!(
+        by_label(&ui, "Seguir editando").is_some(),
+        "no se ha preguntado"
+    );
 }
 
 #[test]
@@ -242,7 +252,10 @@ fn la_busqueda_sigue_al_cambiar_de_vista() {
     settle_twice();
     assert!(lines(&ui).len() > 10);
     switch_to(&ui, TO_FORMAT);
-    assert!(seen(&ui, "Ana Ejemplo").is_some(), "sin búsqueda se ve todo");
+    assert!(
+        seen(&ui, "Ana Ejemplo").is_some(),
+        "sin búsqueda se ve todo"
+    );
 }
 
 fn long_notes() -> Vec<u8> {
@@ -308,6 +321,17 @@ fn un_word_no_tiene_boton_de_texto() {
     assert!(by_label(&ui, TO_FORMAT).is_none());
 }
 
+/// Cuántas filas del documento existen. La consulta da cada una varias veces.
+fn created_rows(ui: &MainWindow) -> usize {
+    let mut tops: Vec<i64> = of_type(ui, "DocRowView")
+        .iter()
+        .map(|row| row.absolute_position().y as i64)
+        .collect();
+    tops.sort_unstable();
+    tops.dedup();
+    tops.len()
+}
+
 #[test]
 fn un_markdown_enorme_solo_crea_lo_que_se_ve() {
     let ui = window();
@@ -316,9 +340,9 @@ fn un_markdown_enorme_solo_crea_lo_que_se_ve() {
         .collect();
     open_md(&ui, "enorme.md", text.as_bytes());
     assert!(seen(&ui, "Sección 1").is_some());
-    assert!(of_type(&ui, "DocRowView").len() < 80, "{}", of_type(&ui, "DocRowView").len());
+    assert!(created_rows(&ui) < 40, "{}", created_rows(&ui));
     scroll_by(&ui, -100_000.0);
-    assert!(of_type(&ui, "DocRowView").len() < 80);
+    assert!(created_rows(&ui) < 40, "{}", created_rows(&ui));
     search(&ui, "párrafo 29999");
     settle_twice();
     assert!(seen(&ui, "Párrafo 29999 con negrita.").is_some());

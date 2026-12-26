@@ -4,12 +4,18 @@
 use prodocs_core::content::{Content, prepare};
 use prodocs_core::document::Document;
 use prodocs_core::rich::{Block, RichDoc};
+use prodocs_core::view::View;
 
 const NOTES: &[u8] = include_bytes!("../fixtures/documents/markdown/notas-sinteticas.md");
 
-fn opened(name: &str, bytes: &[u8]) -> Content {
+/// El texto abierto y su vista con formato.
+fn opened(name: &str, bytes: &[u8]) -> (View, RichDoc) {
     let document = Document::read(name.into(), bytes, &std::env::temp_dir()).expect("se lee");
-    prepare(document, 48)
+    let Content::Rows(mut view) = prepare(document, 48) else {
+        panic!("no se abre como texto");
+    };
+    let doc = view.take_formatted().expect("no se reconoce como Markdown");
+    (view, doc)
 }
 
 /// El texto de una pieza, con «|» entre celdas.
@@ -35,9 +41,7 @@ fn found(doc: &RichDoc, query: &str) -> Vec<String> {
 
 #[test]
 fn las_notas_se_ven_con_formato_y_el_texto_sigue_ahi() {
-    let Content::Markdown(view, doc) = opened("notas.md", NOTES) else {
-        panic!("no se reconoce");
-    };
+    let (view, doc) = opened("notas.md", NOTES);
     let all: Vec<String> = (0..doc.len()).map(|index| text(&doc, index)).collect();
     assert_eq!(all[0], "Notas de ejemplo");
     assert!(all.iter().all(|line| !line.contains("comentario")));
@@ -52,9 +56,7 @@ fn las_notas_se_ven_con_formato_y_el_texto_sigue_ahi() {
 
 #[test]
 fn al_buscar_un_nombre_queda_su_fila_con_la_cabecera_y_los_titulos() {
-    let Content::Markdown(_, doc) = opened("notas.md", NOTES) else {
-        panic!("no se reconoce");
-    };
+    let (_, doc) = opened("notas.md", NOTES);
     assert_eq!(
         found(&doc, "berta"),
         [
@@ -84,14 +86,13 @@ fn al_buscar_un_nombre_queda_su_fila_con_la_cabecera_y_los_titulos() {
 
 #[test]
 fn editar_una_linea_solo_cambia_esa_linea() {
-    let Content::Markdown(mut view, _) = opened("notas.md", NOTES) else {
-        panic!("no se reconoce");
-    };
+    let (mut view, _) = opened("notas.md", NOTES);
     view.allow_saving();
     let line = view.fragment(0).expect("la primera línea");
     view.replace(&line, "# Apuntes").expect("se cambia");
-    let expected = String::from_utf8(NOTES.to_vec())
-        .unwrap()
-        .replacen("# Notas de ejemplo", "# Apuntes", 1);
+    let expected =
+        String::from_utf8(NOTES.to_vec())
+            .unwrap()
+            .replacen("# Notas de ejemplo", "# Apuntes", 1);
     assert_eq!(&view.snapshot().bytes[..], expected.as_bytes());
 }

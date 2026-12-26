@@ -1,5 +1,6 @@
 import { ListView } from "std-widgets.slint";
 import { Theme } from "theme.slint";
+import { Mono } from "viewer.slint";
 
 /// Un párrafo, listo para verse.
 export struct DocText {
@@ -34,13 +35,28 @@ export struct DocRow {
     header: bool,
     /// Antes de esta fila faltan otras: la búsqueda las ha quitado.
     gap: bool,
-    /// Sigue a otra fila de la misma tabla.
+    /// Sigue a otra fila de la misma tabla, a otra línea del mismo bloque de código o al trozo
+    /// anterior de un párrafo muy largo.
     joined: bool,
+    /// Una línea de código; `last` si es la última que se ve de su bloque.
+    code: bool,
+    last: bool,
+    /// Una raya que separa.
+    rule: bool,
+    /// Cuántas citas la rodean.
+    quote: int,
 }
 
 /// El documento abierto. Lo rellena la lógica en Rust.
 export global DocData {
+    /// Se está viendo con su formato.
     in-out property <bool> open;
+    /// Es un Markdown: además se puede ver y editar su texto.
+    in-out property <bool> markdown;
+    /// Se ha pasado a ver el texto: Atrás vuelve al formato.
+    in-out property <bool> as-text;
+    /// Por dónde va la vista entera.
+    in-out property <length> offset-y;
     /// Qué se está viendo.
     in property <string> description;
     /// Todo el documento.
@@ -53,6 +69,8 @@ export global DocData {
     in property <int> searches;
 
     callback search(string);
+    /// Pasa del formato al texto, o del texto al formato.
+    callback switch-view();
 
     /// Suelta el documento.
     public function close() {
@@ -60,6 +78,9 @@ export global DocData {
         self.focused = false;
         self.rows = [];
         self.found = [];
+        self.markdown = false;
+        self.as-text = false;
+        self.offset-y = 0px;
     }
 }
 
@@ -87,6 +108,8 @@ component DocParagraph inherits Rectangle {
             horizontal-stretch: 1;
             text: root.entry.content;
             default-color: Theme.text;
+            // Los enlaces se ven como tales y no se abren: nadie atiende a `link-clicked`.
+            link-color: Theme.accent;
             default-font-size: root.entry.size;
             horizontal-alignment: root.entry.align == 1 ? center
                 : root.entry.align == 2 ? right : left;
@@ -100,8 +123,17 @@ component DocRowView inherits Rectangle {
     in property <length> avail;
     property <length> inner: max(0px, self.avail - 32px);
 
+    // Las rayas de las citas, a la izquierda de todo lo que rodean.
+    for level in min(root.line.quote, 4): Rectangle {
+        x: 16px + level * 12px;
+        y: 0px;
+        width: 3px;
+        height: parent.height;
+        background: Theme.line;
+    }
+
     VerticalLayout {
-        padding-left: 16px;
+        padding-left: 16px + min(root.line.quote, 4) * 12px;
         padding-right: 16px;
 
         if root.line.gap: VerticalLayout {
@@ -113,8 +145,46 @@ component DocRowView inherits Rectangle {
             }
         }
 
-        if !root.line.table: DocParagraph {
+        if !root.line.table && !root.line.code && !root.line.rule: DocParagraph {
             entry: root.line.text;
+        }
+
+        if root.line.rule: VerticalLayout {
+            padding-top: 10px;
+            padding-bottom: 10px;
+            Rectangle {
+                height: 1px;
+                background: Theme.line;
+            }
+        }
+
+        if root.line.code: VerticalLayout {
+            padding-top: root.line.joined ? 0px : 6px;
+            // Dentro de una lista, a la altura de su texto.
+            padding-left: root.line.text.indent * 20px;
+            Rectangle {
+                background: Theme.field;
+                accessible-role: AccessibleRole.text;
+                accessible-label: root.line.text.plain;
+
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    padding-top: root.line.joined ? 0px : 8px;
+                    padding-bottom: root.line.last ? 8px : 0px;
+
+                    Text {
+                        horizontal-stretch: 1;
+                        // Una línea vacía también ocupa su sitio.
+                        text: root.line.text.plain == "" ? " " : root.line.text.plain;
+                        color: Theme.text;
+                        font-family: Mono.family;
+                        font-size: Mono.size;
+                        wrap: word-wrap;
+                        accessible-role: none;
+                    }
+                }
+            }
         }
 
         // Las líneas son lo que asoma del fondo entre las celdas: así no se doblan.
@@ -130,7 +200,7 @@ component DocRowView inherits Rectangle {
                 padding-bottom: 1px;
 
                 for cell in root.line.cells: Rectangle {
-                    width: max(0px, cell.width * (root.inner - 1px) - 1px);
+                    width: max(0px, cell.width * (root.inner - min(root.line.quote, 4) * 12px - 1px) - 1px);
                     background: root.line.header && !cell.blank ? Theme.field : Theme.background;
 
                     VerticalLayout {
@@ -165,6 +235,7 @@ export component DocView inherits Rectangle {
         vertical-scrollbar-policy: always-off;
         horizontal-scrollbar-policy: always-off;
         content-width: self.visible-width;
+        content-y <=> DocData.offset-y;
         visible: !DocData.focused;
         for row in DocData.rows: DocRowView {
             width: whole.visible-width;

@@ -1,44 +1,46 @@
 //! Une la vista de un documento con formato con lo que de él lee `prodocs-core`: sus párrafos y
-//! filas, y la búsqueda.
+//! filas, la búsqueda y, en un Markdown, el paso al texto y vuelta.
 
 use std::any::Any;
 use std::rc::Rc;
 use std::time::Instant;
 
-use prodocs_core::rich::{Align, Block, Paragraph, RichFile, Role, Table};
+use prodocs_core::markdown::read;
+use prodocs_core::rich::{Align, Block, Paragraph, RichDoc, RichFile, Role, Run, Table};
+use prodocs_core::view::View;
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker, StyledText, VecModel};
 
-use crate::{DocCell, DocData, DocRow, DocText, MainWindow};
+use crate::{DocCell, DocData, DocRow, DocText, MainWindow, viewer};
 
 /// Los párrafos y filas que se ven. Solo se preparan los que la interfaz pide.
 struct Rows {
-    file: Rc<RichFile>,
+    doc: Rc<RichDoc>,
     /// Las piezas que deja la búsqueda; `None` si se ven todas.
     shown: Option<Vec<usize>>,
+    /// Con cuántos cambios del texto se leyó el documento.
+    version: u64,
 }
 
 impl Model for Rows {
     type Data = DocRow;
 
     fn row_count(&self) -> usize {
-        self.shown
-            .as_ref()
-            .map_or_else(|| self.file.doc().len(), Vec::len)
+        self.shown.as_ref().map_or_else(|| self.doc.len(), Vec::len)
     }
 
     fn row_data(&self, row: usize) -> Option<DocRow> {
-        if row >= self.row_count() {
+        let count = self.row_count();
+        if row >= count {
             return None;
         }
         let piece = |row: usize| self.shown.as_ref().map_or(row, |shown| shown[row]);
         let at = piece(row);
         let before = row.checked_sub(1).map(piece);
-        // Las filas de una tabla se ven juntas, aunque la búsqueda haya quitado las de en medio.
-        let block = |at: usize| self.file.doc().unit(at).block;
-        let joined = before.is_some_and(|before| block(before) == block(at))
-            && matches!(self.file.doc().blocks()[block(at)], Block::Table(_));
+        let after = Some(row + 1).filter(|&row| row < count).map(piece);
+        let joined = before.is_some_and(|before| follows(&self.doc, before, at));
         let gap = !joined && before.is_some_and(|before| at != before + 1);
-        Some(entry(&self.file, at, gap, joined))
+        let last = !after.is_some_and(|after| follows(&self.doc, at, after));
+        Some(entry(&self.doc, at, gap, joined, last))
     }
 
     fn model_tracker(&self) -> &dyn ModelTracker {
@@ -50,12 +52,27 @@ impl Model for Rows {
     }
 }
 
-fn entry(file: &RichFile, at: usize, gap: bool, joined: bool) -> DocRow {
-    let unit = file.doc().unit(at);
-    match &file.doc().blocks()[unit.block] {
+/// La pieza `at` se ve pegada a la pieza `before`, que es la de encima: otra fila de su tabla
+/// (aunque la búsqueda haya quitado las de en medio) o la continuación de la misma.
+fn follows(doc: &RichDoc, before: usize, at: usize) -> bool {
+    let block = doc.unit(at).block;
+    match &doc.blocks()[block] {
+        Block::Table(_) => doc.unit(before).block == block,
+        Block::Paragraph(paragraph) => paragraph.continues && at == before + 1,
+    }
+}
+
+fn entry(doc: &RichDoc, at: usize, gap: bool, joined: bool, last: bool) -> DocRow {
+    let unit = doc.unit(at);
+    match &doc.blocks()[unit.block] {
         Block::Paragraph(paragraph) => DocRow {
             text: text(paragraph, false),
             gap,
+            joined,
+            code: paragraph.role == Role::Code,
+            last,
+            rule: paragraph.role == Role::Rule,
+            quote: paragraph.quote.into(),
             ..DocRow::default()
         },
         Block::Table(table) => DocRow {
@@ -113,6 +130,14 @@ fn cells(table: &Table, row: usize) -> ModelRc<DocCell> {
 
 /// Un párrafo tal como se ve, dentro o fuera de una tabla.
 fn text(paragraph: &Paragraph, in_table: bool) -> DocText {
+    // El código se ve tal cual, con su letra: no lleva marcas.
+    if paragraph.role == Role::Code {
+        return DocText {
+            plain: paragraph.text().into(),
+            indent: paragraph.indent.into(),
+            ..DocText::default()
+        };
+    }
     let (mut size, mut space) = match paragraph.role {
         Role::Title => (26.0, 8.0),
         Role::Heading(1) => (22.0, 16.0),
@@ -120,23 +145,33 @@ fn text(paragraph: &Paragraph, in_table: bool) -> DocText {
         Role::Heading(3) => (17.0, 10.0),
         Role::Heading(_) => (16.0, 8.0),
         Role::Body if paragraph.indent > 0 => (16.0, 2.0),
-        Role::Body => (16.0, 6.0),
+        Role::Body | Role::Code | Role::Rule => (16.0, 6.0),
     };
     if in_table {
         (size, space) = (14.0, 0.0);
     }
-    let heading = paragraph.role != Role::Body;
-    let mut runs: Vec<(String, bool, bool)> = paragraph
+    if paragraph.continues {
+        space = 0.0;
+    }
+    let heading = matches!(paragraph.role, Role::Title | Role::Heading(_));
+    let mut runs: Vec<Run> = paragraph
         .runs
         .iter()
-        .map(|run| (run.text.clone(), run.bold || heading, run.italic))
+        .map(|run| Run {
+            bold: run.bold || heading,
+            ..run.clone()
+        })
         .collect();
     // Las imágenes no se enseñan, pero se dice dónde hay una.
     for _ in 0..paragraph.images {
         let gap = if runs.is_empty() { "" } else { " " };
-        runs.push((format!("{gap}[Imagen]"), false, true));
+        runs.push(Run {
+            text: format!("{gap}[Imagen]"),
+            italic: true,
+            ..Run::default()
+        });
     }
-    let plain: String = runs.iter().map(|(text, ..)| text.as_str()).collect();
+    let plain: String = runs.iter().map(|run| run.text.as_str()).collect();
     // Un párrafo vacío solo separa: ocupa menos que una línea de texto.
     if plain.is_empty() && paragraph.marker.is_empty() && !in_table {
         (size, space) = (8.0, 0.0);
@@ -158,17 +193,65 @@ fn text(paragraph: &Paragraph, in_table: bool) -> DocText {
     }
 }
 
-/// Entre las marcas de la negrita y la cursiva y un signo: no se ve, y hace que las marcas se
-/// entiendan como tales.
+/// Entre las marcas del aspecto y un signo: no se ve, y hace que las marcas se entiendan como
+/// tales.
 const JOINER: char = '\u{34f}';
 
-/// Los trozos de un párrafo (texto, negrita y cursiva) escritos como los entiende `StyledText`,
-/// que solo admite el aspecto como marcas dentro del texto: todo lo demás va escapado para que
-/// se vea tal cual.
-fn markdown(runs: &[(String, bool, bool)]) -> String {
-    let mut lines: Vec<Vec<(String, bool, bool)>> = vec![Vec::new()];
-    for (text, bold, italic) in runs {
-        for (number, piece) in text.split('\n').enumerate() {
+/// El aspecto de un trozo de texto.
+#[derive(Clone, Copy, Default, PartialEq)]
+struct Look {
+    bold: bool,
+    italic: bool,
+    code: bool,
+    strike: bool,
+    link: bool,
+}
+
+/// Un trozo de texto y su aspecto.
+trait Styled {
+    fn text(&self) -> &str;
+    fn look(&self) -> Look;
+}
+
+impl Styled for Run {
+    fn text(&self) -> &str {
+        &self.text
+    }
+
+    fn look(&self) -> Look {
+        Look {
+            bold: self.bold,
+            italic: self.italic,
+            code: self.code,
+            strike: self.strike,
+            link: self.link,
+        }
+    }
+}
+
+/// En las pruebas, un trozo se escribe como texto, negrita y cursiva.
+#[cfg(test)]
+impl Styled for (String, bool, bool) {
+    fn text(&self) -> &str {
+        &self.0
+    }
+
+    fn look(&self) -> Look {
+        Look {
+            bold: self.1,
+            italic: self.2,
+            ..Look::default()
+        }
+    }
+}
+
+/// Los trozos de un párrafo escritos como los entiende `StyledText`, que solo admite el aspecto
+/// como marcas dentro del texto: todo lo demás va escapado para que se vea tal cual.
+fn markdown(runs: &[impl Styled]) -> String {
+    let mut lines: Vec<Vec<(String, Look)>> = vec![Vec::new()];
+    for run in runs {
+        let look = run.look();
+        for (number, piece) in run.text().split('\n').enumerate() {
             if number > 0 {
                 lines.push(Vec::new());
             }
@@ -180,9 +263,9 @@ fn markdown(runs: &[(String, bool, bool)]) -> String {
                     .map(|c| if c == '\u{e541}' { '\u{fffd}' } else { c })
                     .collect();
                 match line.last_mut() {
-                    Some((last, b, i)) if (*b, *i) == (*bold, *italic) => last.push_str(&piece),
+                    Some((last, same)) if *same == look => last.push_str(&piece),
                     _ if piece.is_empty() => {}
-                    _ => line.push((piece, *bold, *italic)),
+                    _ => line.push((piece, look)),
                 }
             }
         }
@@ -199,35 +282,18 @@ fn markdown(runs: &[(String, bool, bool)]) -> String {
     lines.join("\\\n")
 }
 
-fn markdown_line(runs: &[(String, bool, bool)]) -> String {
+fn markdown_line(runs: &[(String, Look)]) -> String {
     let mut out = String::new();
-    for (text, bold, italic) in runs {
+    for (text, look) in runs {
         // Los espacios se quedan fuera de las marcas, que si no, no se entienden.
         let start = text.len() - text.trim_start().len();
         let core = text.trim();
-        let mark = match (bold, italic) {
-            (true, true) => "***",
-            (true, false) => "**",
-            (false, true) => "*",
-            (false, false) => "",
-        };
         out.push_str(&text[..start]);
-        if !core.is_empty() && !mark.is_empty() {
-            if out.ends_with('*') {
-                out.push(JOINER);
-            }
-            out.push_str(mark);
-            if !core.starts_with(char::is_alphanumeric) {
-                out.push(JOINER);
-            }
-            escape(core, &mut out);
-            if !core.ends_with(char::is_alphanumeric) {
-                out.push(JOINER);
-            }
-            out.push_str(mark);
-        } else {
-            escape(core, &mut out);
+        if core.is_empty() {
+            out.push_str(&text[start..]);
+            continue;
         }
+        styled(core, *look, &mut out);
         out.push_str(&text[start + core.len()..]);
     }
     // Los espacios de los extremos de una línea se perderían (y cuatro delante la harían
@@ -242,6 +308,65 @@ fn markdown_line(runs: &[(String, bool, bool)]) -> String {
     )
 }
 
+/// `core`, sin espacios a los lados, con las marcas de su aspecto.
+fn styled(core: &str, look: Look, out: &mut String) {
+    // De fuera adentro: tachado y negrita con cursiva.
+    let mut marks: Vec<&str> = Vec::new();
+    if look.strike {
+        marks.push("~~");
+    }
+    match (look.bold, look.italic) {
+        (true, true) => marks.push("***"),
+        (true, false) => marks.push("**"),
+        (false, true) => marks.push("*"),
+        (false, false) => {}
+    }
+    if look.link {
+        // Adónde lleva da igual: el enlace no se abre.
+        out.push('[');
+    } else if !marks.is_empty() && out.ends_with(['*', '~']) {
+        out.push(JOINER);
+    }
+    let joiner = JOINER.to_string();
+    let opening = marks.join(&joiner);
+    out.push_str(&opening);
+    let inner = if look.code {
+        code_span(core)
+    } else {
+        let mut escaped = String::new();
+        escape(core, &mut escaped);
+        escaped
+    };
+    if !marks.is_empty() && (look.code || !core.starts_with(char::is_alphanumeric)) {
+        out.push(JOINER);
+    }
+    out.push_str(&inner);
+    if !marks.is_empty() && (look.code || !core.ends_with(char::is_alphanumeric)) {
+        out.push(JOINER);
+    }
+    marks.reverse();
+    out.push_str(&marks.join(&joiner));
+    if look.link {
+        out.push_str("](#)");
+    }
+}
+
+/// Un trozo de código: va entre tantas comillas invertidas como haga falta, y sin escapar.
+fn code_span(code: &str) -> String {
+    let longest = code
+        .split(|c| c != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let fence = "`".repeat(longest + 1);
+    let pad = if code.starts_with('`') || code.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    format!("{fence}{pad}{code}{pad}{fence}")
+}
+
 fn escape(text: &str, out: &mut String) {
     for character in text.chars() {
         if character.is_ascii_punctuation() {
@@ -251,24 +376,94 @@ fn escape(text: &str, out: &mut String) {
     }
 }
 
+/// Deja `doc` como el documento de la pantalla, sin búsqueda.
+fn put(data: &DocData, doc: RichDoc, version: u64) {
+    data.set_focused(false);
+    data.set_found(ModelRc::default());
+    data.set_rows(ModelRc::new(Rows {
+        doc: Rc::new(doc),
+        shown: None,
+        version,
+    }));
+}
+
 /// Pone el documento en pantalla, por el principio.
 pub fn show(ui: &MainWindow, file: RichFile) {
     let data = ui.global::<DocData>();
     data.set_description(file.description().into());
-    data.set_focused(false);
-    data.set_found(ModelRc::default());
-    data.set_rows(ModelRc::new(Rows {
-        file: Rc::new(file),
-        shown: None,
-    }));
+    put(&data, file.into_doc(), 0);
     data.set_open(true);
 }
 
+/// Pone un Markdown en pantalla: con su formato, y con su texto preparado detrás. Uno que no dice
+/// nada se abre como texto, que es donde se puede escribir.
+pub fn show_markdown(ui: &MainWindow, view: View, doc: RichDoc) {
+    let description = view.summary("Markdown");
+    let version = view.changes();
+    let empty = doc.is_empty();
+    viewer::show(ui, view);
+    let data = ui.global::<DocData>();
+    data.set_markdown(true);
+    data.set_description(description.into());
+    put(&data, doc, version);
+    data.set_open(!empty);
+}
+
+/// El archivo se ha guardado: si es un Markdown, la vista con formato también lo dice.
+pub fn show_state(ui: &MainWindow, view: &View) {
+    let data = ui.global::<DocData>();
+    if data.get_markdown() {
+        data.set_description(view.summary("Markdown").into());
+    }
+}
+
+/// Pasa del formato al texto, o del texto al formato, que se vuelve a leer si ha cambiado.
+fn switch_view(ui: &MainWindow) {
+    let data = ui.global::<DocData>();
+    if !data.get_markdown() {
+        return;
+    }
+    if data.get_open() {
+        log::info!("Markdown: se ve el texto");
+        data.set_open(false);
+        data.set_as_text(true);
+        return;
+    }
+    log::info!("Markdown: se ve con formato");
+    let rows = data.get_rows();
+    let version = rows
+        .as_any()
+        .downcast_ref::<Rows>()
+        .map(|rows| rows.version);
+    viewer::with_view(ui, |view| {
+        show_state(ui, view);
+        if version != Some(view.changes()) {
+            let started = Instant::now();
+            let doc = read(&view.text().unwrap_or_default());
+            log::info!(
+                "Markdown leído otra vez: {} piezas en {} ms",
+                doc.len(),
+                started.elapsed().as_millis()
+            );
+            put(&data, doc, view.changes());
+        }
+    });
+    data.set_open(true);
+    data.set_as_text(false);
+}
+
 pub fn connect(ui: &MainWindow) {
+    let data = ui.global::<DocData>();
     let weak = ui.as_weak();
-    ui.global::<DocData>().on_search(move |query| {
+    data.on_search(move |query| {
         if let Some(ui) = weak.upgrade() {
             search(&ui.global::<DocData>(), &query);
+        }
+    });
+    let weak = ui.as_weak();
+    data.on_switch_view(move || {
+        if let Some(ui) = weak.upgrade() {
+            switch_view(&ui);
         }
     });
 }
@@ -278,9 +473,9 @@ fn search(data: &DocData, query: &str) {
     let Some(rows) = rows.as_any().downcast_ref::<Rows>() else {
         return;
     };
-    let file = rows.file.clone();
+    let (doc, version) = (rows.doc.clone(), rows.version);
     let started = Instant::now();
-    let Some(shown) = file.doc().matching(query) else {
+    let Some(shown) = doc.matching(query) else {
         if data.get_focused() {
             log::info!("búsqueda en el documento: todo");
         }
@@ -295,8 +490,9 @@ fn search(data: &DocData, query: &str) {
         started.elapsed().as_secs_f64() * 1_000.0
     );
     data.set_found(ModelRc::new(Rows {
-        file,
+        doc,
         shown: Some(shown),
+        version,
     }));
     data.set_searches(data.get_searches().wrapping_add(1));
     data.set_focused(true);
@@ -344,6 +540,46 @@ mod tests {
             "| a | b |",
         ] {
             assert_eq!(read(&[(text, false, false)]), text, "{text:?}");
+        }
+    }
+
+    /// El trozo `text` con el aspecto número `look`: un bit por cada uno.
+    fn piece(text: &str, look: u8) -> Run {
+        Run {
+            text: text.to_owned(),
+            bold: look & 1 != 0,
+            italic: look & 2 != 0,
+            code: look & 4 != 0,
+            strike: look & 8 != 0,
+            link: look & 16 != 0,
+        }
+    }
+
+    // Si una mezcla no se entendiera, el párrafo saldría sin ningún aspecto y sin decirlo.
+    #[test]
+    fn cualquier_mezcla_de_aspectos_se_entiende_y_no_cambia_el_texto() {
+        const TEXTS: [&str; 9] = [
+            "a", "(b)", "`c`", "d``e", "f g", "x*y~z", "!", "[h](i)", " j ",
+        ];
+        let check = |runs: &[Run]| {
+            let markdown = markdown(runs);
+            let styled = StyledText::from_markdown(&markdown)
+                .unwrap_or_else(|error| panic!("{runs:?} -> {markdown:?}: {error}"));
+            let expected: String = runs.iter().map(|run| run.text.as_str()).collect();
+            let read = get_raw_text(&styled)
+                .replace(JOINER, "")
+                .replace('\u{a0}', " ");
+            assert_eq!(read, expected, "{runs:?} -> {markdown:?}");
+        };
+        for text in TEXTS {
+            for first in 0..32 {
+                check(&[piece(text, first)]);
+                // Pegado a otro trozo, con letras, signos o espacios entre medias.
+                for second in 0..32 {
+                    check(&[piece("uno", first), piece(text, second), piece("dos", 0)]);
+                    check(&[piece(text, first), piece(text, second)]);
+                }
+            }
         }
     }
 

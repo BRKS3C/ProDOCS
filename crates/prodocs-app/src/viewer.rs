@@ -13,7 +13,7 @@ use prodocs_core::save::replace_content;
 use prodocs_core::view::{Snapshot, View};
 use slint::{ComponentHandle, Model, ModelRc, ModelTracker};
 
-use crate::{BookData, MainWindow, OpenedData, ViewerData, ViewerRow, book};
+use crate::{BookData, MainWindow, OpenedData, ViewerData, ViewerRow, book, doc};
 
 /// Menos caracteres de ancho que esto es que la ventana todavía no sabe lo que mide.
 const NARROWEST: i32 = 20;
@@ -108,6 +108,13 @@ pub fn release(ui: &MainWindow) {
     ui.global::<ViewerData>().invoke_close();
 }
 
+/// Con el archivo que está abierto como texto, si lo hay.
+pub fn with_view<R>(ui: &MainWindow, use_it: impl FnOnce(&View) -> R) -> Option<R> {
+    let shown = shown(&ui.global::<ViewerData>())?;
+    let view = shown.view.borrow();
+    Some(use_it(&view))
+}
+
 /// Lo que hay que escribir para guardar el archivo abierto. Puede ir a otro hilo.
 pub struct SaveJob {
     pub snapshot: Snapshot,
@@ -200,6 +207,7 @@ pub fn copied(ui: &MainWindow, job: SaveJob, result: io::Result<Copied>) {
         data.set_editable(view.is_editable());
         data.set_read_only(view.lacks_permission());
         show_state(&data, &view);
+        doc::show_state(ui, &view);
     }
 }
 
@@ -230,6 +238,7 @@ pub fn saved(ui: &MainWindow, job: SaveJob, result: io::Result<()>) {
             shown.view.borrow_mut().mark_saved(snapshot);
         }
         show_state(&data, &shown.view.borrow());
+        doc::show_state(ui, &shown.view.borrow());
     }
 }
 

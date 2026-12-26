@@ -6,16 +6,19 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 ## Estado actual
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
-  busca en ellos; lo siguiente es Markdown.
-- **Último hito**: **publicada la 0.8.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): se ven los documentos de Word. Cada
-  cambio de la app que llegue a `main` se publica como versión nueva.
+  busca en ellos, y los Markdown se ven con formato y se editan; lo siguiente es el botón de
+  actualizar y el mensaje de novedades.
+- **Último hito**: **publicada la 0.9.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): Markdown con formato. Cada cambio de la
+  app que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.8.0**; la primera
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.9.0**; la primera
   vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
   al salir de la app.
 - **Por probar por ti**:
+  - **Ver un Markdown** (`.md`) en tu móvil: el formato, el botón `< >` de arriba para pasar al
+    texto y buscar (el móvil no estaba conectado: probado en el emulador con archivos inventados).
   - **Ver un Word** en tu móvil, sobre todo uno tuyo de verdad (el móvil no estaba conectado:
     probado en el emulador con documentos inventados).
   - **Buscar en un PDF** en tu móvil (la lupa, arriba): el móvil no estaba conectado, probado en
@@ -62,7 +65,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/19-markdown-ver.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/20-actualizar-boton-y-novedades.md`. El índice está en
+  `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -95,6 +99,27 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 19: ver Markdown
+
+Sin el móvil conectado: probado en el emulador. **Publicada la 0.9.0** (`ProDOCS.apk` de
+`arm64-v8a`, 21,2 MB, SHA-256 `290b88b6…`); la publicación comprueba la firma y que lo que se
+descarga es lo compilado, pero el APK publicado no se ha instalado aparte.
+
+- **Ver Markdown** (`feat/markdown-ver`, fusión `de17f4c`): se abre con su formato y el botón de
+  arriba pasa al texto, que se edita y se guarda como siempre; Atrás vuelve al formato. Al buscar
+  quedan las secciones que coinciden. Lo elegido sin preguntarte, en `PLANS.md`, «Ver Markdown»:
+  lo principal, los enlaces se ven y no se abren (la dirección se ve en el texto), y por encima
+  de 8 MB se ve solo como texto.
+- **Visto en el emulador y arreglado antes de fusionar**: las casillas de las tareas salían como
+  cuadros vacíos (la letra de Android no las tiene); ahora se dibujan.
+- **Medido** (emulador, x86_64): uno de 1,5 MB se prepara en 0,3 s con 90 MB de memoria; uno de
+  8,3 MB, en 0,9 s con 239 MB, y la letra más lenta al buscar, 29 ms.
+- **Tests**: 669 en verde; `view-markdown.ps1` (nuevo), 12 de 12. Informe
+  `tests/reports/2026-12-26-feat-markdown-ver.md`. No se ha cambiado ningún test que ya existiera.
+- **Historial**: el prompt 19 se borró también de él; las etiquetas de las versiones se movieron y
+  las versiones siguen publicadas. La rama ya fusionada se borró.
+- **Siguiente**: `prompts/20-actualizar-boton-y-novedades.md`.
 
 ### 2026-12-26 — Prompt 18: ver DOCX
 

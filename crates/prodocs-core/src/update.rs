@@ -521,6 +521,59 @@ mod tests {
         assert!(!front.visible());
     }
 
+    fn requested(found: &str, now: Situation) -> Step {
+        requested_step(v("0.2.0"), v(found), now)
+    }
+
+    // Quien toca «Actualizar» lo pide ahora: se instala con la app a la vista, aunque antes se
+    // rechazara esa versión o ya se le preguntara (por eso aquí no cuenta el historial).
+    #[test]
+    fn what_the_user_asks_for_is_installed_at_once() {
+        for silent_allowed in [false, true] {
+            let now = Situation {
+                silent_allowed,
+                ..HOME
+            };
+            assert_eq!(requested("0.3.0", now), Step::AskToInstall);
+        }
+    }
+
+    #[test]
+    fn what_the_user_asks_for_never_loses_what_is_open() {
+        for silent_allowed in [false, true] {
+            for foreground in [false, true] {
+                let now = Situation {
+                    silent_allowed,
+                    foreground,
+                    idle: false,
+                };
+                assert_eq!(requested("0.3.0", now), Step::Wait);
+            }
+        }
+    }
+
+    // Ha tocado el botón y se ha ido antes de que acabara la descarga.
+    #[test]
+    fn if_the_user_leaves_after_asking_android_cannot_ask_them() {
+        let away = Situation {
+            foreground: false,
+            ..HOME
+        };
+        assert_eq!(requested("0.3.0", away), Step::Wait);
+        let allowed = Situation {
+            silent_allowed: true,
+            ..away
+        };
+        assert_eq!(requested("0.3.0", allowed), Step::InstallSilently);
+    }
+
+    #[test]
+    fn asking_for_the_version_already_there_does_nothing() {
+        for found in ["0.2.0", "0.1.9"] {
+            assert_eq!(requested(found, HOME), Step::Nothing);
+        }
+    }
+
     #[test]
     fn what_was_tried_is_remembered() {
         let history = History {

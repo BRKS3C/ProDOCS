@@ -8,6 +8,7 @@ mod markdown;
 mod pdf;
 mod recents;
 mod two_fingers;
+mod update;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

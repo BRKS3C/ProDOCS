@@ -545,10 +545,11 @@ pub fn name_of(app: &AndroidApp, uri: &str) -> String {
         let uri = parse(env, uri)?;
         name(env, &resolver, &uri)
     });
-    name.unwrap_or_else(|_| display_name(None, None))
+    name.map_or_else(|_| display_name(None, None), |(name, _)| name)
 }
 
-fn name(env: &mut Env, resolver: &JObject, uri: &JObject) -> jni::errors::Result<String> {
+/// El nombre del archivo y si quien lo entrega ha sabido darlo: entonces, lo tiene.
+fn name(env: &mut Env, resolver: &JObject, uri: &JObject) -> jni::errors::Result<(String, bool)> {
     // Sin nombre no se deja de abrir: hay proveedores que no lo dan.
     let given = first_value(env, resolver, uri, "_display_name").unwrap_or_else(|error| {
         env.exception_clear();
@@ -564,7 +565,8 @@ fn name(env: &mut Env, resolver: &JObject, uri: &JObject) -> jni::errors::Result
         )?
         .l()?;
     let last = string(env, last)?;
-    Ok(display_name(given.as_deref(), last.as_deref()))
+    let known = given.is_some();
+    Ok((display_name(given.as_deref(), last.as_deref()), known))
 }
 
 /// Pide al dueño de `uri` el nombre del archivo y un descriptor para leerlo.
@@ -572,10 +574,14 @@ fn open(app: &AndroidApp, uri: &str) -> io::Result<(String, File)> {
     let opened = with_activity(app, |env, activity| {
         let resolver = resolver(env, activity)?;
         let uri = parse(env, uri)?;
-        let name = name(env, &resolver, &uri)?;
+        let (name, known) = name(env, &resolver, &uri)?;
 
         let descriptor = match descriptor(env, &resolver, &uri, "r") {
             Ok(descriptor) => descriptor,
+            // Ha dicho cómo se llama y no lo da: no es que no esté.
+            Err(error) if known && error.kind() == io::ErrorKind::NotFound => {
+                return Ok(Err(io::ErrorKind::NotConnected.into()));
+            }
             Err(error) => return Ok(Err(error)),
         };
         let fd = env

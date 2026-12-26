@@ -21,6 +21,8 @@ export global OpenedData {
     in-out property <string> source;
     /// El archivo ya está leído y su contenido a la vista.
     in-out property <bool> viewing;
+    /// Se está esperando a que llegue.
+    in-out property <bool> loading;
     /// El nombre de la copia propia de la que sale, si no se puede volver a leer de donde vino.
     in-out property <string> kept-copy;
     /// El nombre del archivo o, si no se ve, qué le pasa.
@@ -113,6 +115,18 @@ export component MainWindow inherits Window {
     property <bool> leaving-app;
     property <bool> editing: ViewerData.editing;
     property <string> dialog: ViewerData.dialog;
+    // Lo que está en la nube puede tardar mucho en llegar: pasado un rato, se explica.
+    property <bool> slow;
+    property <int> asked: OpenedData.request;
+    changed asked => {
+        self.slow = false;
+        waiting.restart();
+    }
+    waiting := Timer {
+        interval: 6s;
+        running: OpenedData.loading && !root.slow;
+        triggered => { root.slow = true; }
+    }
 
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
@@ -296,7 +310,9 @@ export component MainWindow inherits Window {
                     }
 
                     Text {
-                        text: OpenedData.detail;
+                        text: OpenedData.loading && root.slow
+                            ? "Está tardando: la app que lo guarda puede estar descargándolo. Puedes volver atrás."
+                            : OpenedData.detail;
                         color: Theme.muted;
                         font-size: 15px;
                         horizontal-alignment: center;

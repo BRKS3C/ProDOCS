@@ -111,6 +111,10 @@ pub fn failure_text(error: &io::Error) -> &'static str {
     match error.kind() {
         io::ErrorKind::PermissionDenied => "No hay permiso para leerlo.",
         io::ErrorKind::NotFound => "El archivo ya no está.",
+        // Quien lo guarda dice tenerlo, pero no lo da (en la nube y sin poder descargarlo).
+        io::ErrorKind::NotConnected => {
+            "La app que lo guarda no lo ha entregado. Comprueba que se abre en ella."
+        }
         io::ErrorKind::StorageFull => "No queda espacio en el móvil para abrirlo.",
         _ => "No se ha podido leer.",
     }
@@ -159,6 +163,14 @@ pub fn size_text(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    // Pasa con archivos en la nube que la app que los guarda no consigue descargar.
+    #[test]
+    fn a_file_the_other_app_does_not_hand_over_is_not_said_to_be_gone() {
+        let text = failure_text(&io::ErrorKind::NotConnected.into());
+        assert!(text.contains("no lo ha entregado"), "{text}");
+        assert_ne!(text, failure_text(&io::ErrorKind::NotFound.into()));
+    }
 
     /// Bytes de todo tipo: marca de orden, ceros, finales de línea de Windows y no UTF-8.
     fn awkward_bytes(length: usize) -> Vec<u8> {

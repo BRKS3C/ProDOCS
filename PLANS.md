@@ -372,6 +372,10 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - Atrás sobre un archivo elegido vuelve al inicio; sobre uno llegado con "Abrir con", vuelve a
   la app que lo envió.
 
+- **Archivos que tardan o no llegan** (2026-12-26; pasó con un archivo en la nube): a los 6 s de
+  estar abriéndose, la pantalla dice que la app que lo guarda puede estar descargándolo; si no
+  lo entrega, se dice eso y no que ya no está.
+
 ## Archivos recientes
 
 Pedido el 2026-12-26: lo que se abre aparece al volver a entrar, sin elegirlo otra vez.

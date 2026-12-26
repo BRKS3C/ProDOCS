@@ -91,6 +91,7 @@ fn start(ui: &MainWindow, picked: bool) -> i32 {
     data.set_source("".into());
     data.set_kept_copy("".into());
     set(ui, "Abriendo el archivo…", "");
+    data.set_loading(true);
     request
 }
 
@@ -101,6 +102,7 @@ fn set(ui: &MainWindow, title: &str, detail: &str) {
     ui.global::<BookData>().invoke_close();
     let data = ui.global::<OpenedData>();
     data.set_viewing(false);
+    data.set_loading(false);
     data.set_title(title.into());
     data.set_detail(detail.into());
     data.set_open(true);

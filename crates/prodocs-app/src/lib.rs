@@ -376,7 +376,8 @@ fn read_in_background(
             _ => Err(std::io::ErrorKind::NotFound.into()),
         };
         // En una copia no se guarda: el original está donde estaba.
-        let writable = uri.is_some_and(|uri| android::can_write(&app, uri));
+        // Sin haberlo podido leer no hay por qué pedirle nada más a quien lo guarda.
+        let writable = result.is_ok() && uri.is_some_and(|uri| android::can_write(&app, uri));
         // Ni el nombre ni la dirección van al registro: pueden ser de una persona.
         match &result {
             Ok(document) => log::info!(

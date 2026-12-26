@@ -444,26 +444,65 @@ fn status_sender<'local>(
     }
     // `FLAG_UPDATE_CURRENT` y, desde Android 12, `FLAG_MUTABLE`: el instalador añade el estado.
     let flags = 0x0800_0000 | if sdk >= 31 { 0x0200_0000 } else { 0 };
-    let kind = if ask {
-        jni_str!("getActivity")
+    let pending_intent = jni_str!("android/app/PendingIntent");
+    let arguments = [
+        JValue::Object(context),
+        JValue::Int(id),
+        JValue::Object(&intent),
+        JValue::Int(flags),
+    ];
+    let pending = if ask && sdk >= 34 {
+        // Desde Android 14, quien crea el aviso tiene que permitir que abra la app, aunque esté a
+        // la vista. No la abre si está en segundo plano.
+        let options = env
+            .call_static_method(
+                jni_str!("android/app/ActivityOptions"),
+                jni_str!("makeBasic"),
+                jni_sig!("()Landroid/app/ActivityOptions;"),
+                &[],
+            )?
+            .l()?;
+        // 1 es `MODE_BACKGROUND_ACTIVITY_START_ALLOWED`.
+        env.call_method(
+            &options,
+            jni_str!("setPendingIntentCreatorBackgroundActivityStartMode"),
+            jni_sig!("(I)Landroid/app/ActivityOptions;"),
+            &[JValue::Int(1)],
+        )?;
+        let options = env
+            .call_method(
+                &options,
+                jni_str!("toBundle"),
+                jni_sig!("()Landroid/os/Bundle;"),
+                &[],
+            )?
+            .l()?;
+        let [context, id, intent, flags] = arguments;
+        env.call_static_method(
+            pending_intent,
+            jni_str!("getActivity"),
+            jni_sig!(
+                "(Landroid/content/Context;ILandroid/content/Intent;ILandroid/os/Bundle;)Landroid/app/PendingIntent;"
+            ),
+            &[context, id, intent, flags, JValue::Object(&options)],
+        )?
+        .l()?
     } else {
-        jni_str!("getBroadcast")
-    };
-    let pending = env
-        .call_static_method(
-            jni_str!("android/app/PendingIntent"),
+        let kind = if ask {
+            jni_str!("getActivity")
+        } else {
+            jni_str!("getBroadcast")
+        };
+        env.call_static_method(
+            pending_intent,
             kind,
             jni_sig!(
                 "(Landroid/content/Context;ILandroid/content/Intent;I)Landroid/app/PendingIntent;"
             ),
-            &[
-                JValue::Object(context),
-                JValue::Int(id),
-                JValue::Object(&intent),
-                JValue::Int(flags),
-            ],
+            &arguments,
         )?
-        .l()?;
+        .l()?
+    };
     env.call_method(
         &pending,
         jni_str!("getIntentSender"),

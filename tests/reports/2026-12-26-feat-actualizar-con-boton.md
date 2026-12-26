@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/actualizar-con-boton`
-- **Commit**: `d3eac65` (código)
+- **Commit**: `4fda662` (código)
 - **Qué cambia**: la app nunca se actualiza sola. Al abrirse solo pregunta por la última versión;
   descargar e instalar, solo al tocar «Actualizar». El orden pasa de la app (solo Android) a
   `prodocs_core::update::Updater`, para probarlo en el PC.

@@ -15,6 +15,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 | R5 | **Buscar en todo el teléfono** desde la lupa del inicio, por nombre o extensión, con un buscador muy moderno («Buscar en todo el teléfono») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/25` a `27`) |
+| R6 | **Cambiar el nombre** de cualquier archivo desde la app («Cambiar el nombre de un archivo») | P1 | Pedido el 2026-12-26; sin hacer (`prompts/28`) |
 
 Prioridades: P0 imprescindible para la v1, P1 importante, P2 deseable.
 
@@ -648,6 +649,15 @@ Propuesta de Claude (se puede cambiar):
   arrancar. Sin él, la app sigue como ahora.
 - Nada sale del móvil y los nombres de los archivos no van al registro.
 - Las carpetas privadas de otras apps (`Android/data`) no se ven: Android no lo permite.
+
+## Cambiar el nombre de un archivo
+
+Pedido por el usuario el 2026-12-26 (R6): que la app pueda cambiar el nombre de todos los
+archivos.
+
+Propuesta de Claude (se puede cambiar): vale para cualquier tipo, **de uno en uno** (cambiar
+muchos a la vez no se ha pedido); nunca se pisa otro archivo y el contenido no cambia. Usa el
+mismo permiso que buscar en el teléfono.
 
 ## Actualizaciones
 

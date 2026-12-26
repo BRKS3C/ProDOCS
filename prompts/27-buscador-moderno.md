@@ -32,5 +32,5 @@ es de la app) no se hace: se anota en `PROGRESS.md` y se sigue con el resto.
 
 **Terminado cuando**: está en `main` y publicado, con su apartado en `novedades.md`.
 
-**Al acabar**: regla 4 de "Prompts por partes" (`CLAUDE.md`). Si no queda ninguno en
-`prompts/README.md`, escribir los de lo que más recomiendes del catálogo (`PLANS.md`).
+**Al acabar**: regla 4 de "Prompts por partes" (`CLAUDE.md`). Siguiente:
+`prompts/28-cambiar-nombre.md`.

@@ -19,3 +19,4 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 | 25 | [Buscar en el teléfono: la lógica](25-buscar-movil-logica.md) | pendiente |
 | 26 | [Buscar en el teléfono: permiso, resultados y abrir](26-buscar-movil-android.md) | pendiente |
 | 27 | [El buscador moderno](27-buscador-moderno.md) | pendiente |
+| 28 | [Cambiar el nombre de los archivos](28-cambiar-nombre.md) | pendiente |

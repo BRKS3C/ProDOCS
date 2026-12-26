@@ -7,7 +7,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
   busca en ellos, y los Markdown se ven con formato y se editan. La app tiene botón para
-  actualizarse y cuenta las novedades; lo siguiente es ver imágenes.
+  actualizarse y cuenta las novedades; lo siguiente son las animaciones, la barra de progreso y
+  que se vuelva a abrir sola.
 - **Último hito**: **publicada la 0.10.0** en las *releases*
   (<https://github.com/BRKS3C/ProDOCS/releases/latest>): botón «Actualizar» y novedades. Cada
   cambio de la app que llegue a `main` se publica como versión nueva.
@@ -40,8 +41,6 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
   emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
   móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
-- **Pendiente de tu permiso** (si lo quieres): tras actualizarse la app **no se vuelve a abrir
-  sola**; hacerlo exige una clase Java más, otra excepción a «Todo en Rust».
 - **Pendiente de tu permiso**: un `.doc` antiguo se ve como bytes sin decir que es un Word
   antiguo. Decirlo cambia lo que espera el test `los_de_office_antiguo_solo_avisan_si_son_de_excel_o_van_cifrados`
   (y `a_zip_or_an_old_file_that_is_not_a_workbook_...`), que piden que no avise. Si quieres el
@@ -69,7 +68,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/21-ver-imagenes.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/20b-actualizar-animaciones-y-reinicio.md` (pedido el
+  2026-12-26). El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 

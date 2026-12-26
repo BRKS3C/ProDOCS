@@ -805,6 +805,7 @@ Plantilla para cada receta nueva:
   S=<scratchpad de la sesión>
   git pull && git fetch --tags && OLD=$(git rev-parse origin/main)
   git bundle create "$S/backup.bundle" --all    # copia temporal por si algo sale mal
+  git bundle verify -q "$S/backup.bundle"       # sin copia buena no se sigue
   git rm -q "$P"    # y quitar su fila de prompts/README.md y los enlaces a él
   git commit -F "$S/msg.txt"                    # docs(prompts): borrar prompt NN (...)
   PRE=$(git rev-parse main)
@@ -834,6 +835,8 @@ Plantilla para cada receta nueva:
   - GitHub sigue sirviendo los commits huérfanos a quien conozca su SHA hasta su limpieza
     interna. Para borrarlos en el acto: soporte de GitHub o recrear el repositorio.
   - `git filter-repo` no está instalado; `filter-branch` basta para repositorios pequeños.
+  - `git bundle create` puede caerse (*segmentation fault*, 2026-12-26) sin que `set -e` pare el
+    guion: comprobar que la copia existe y vale antes de reescribir.
   - En PowerShell 5.1, `git commit -m` con comillas dobles en el mensaje se rompe, aunque
     vaya en un here-string: usar `git commit -F <archivo>` o Git Bash.
 - **Comprobado**: 2026-12-18 en ReWALL (prompt 01).

@@ -600,8 +600,9 @@ Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambia
 - Al tocarlo se actualiza en ese momento: aunque antes se rechazara esa versión o ya se hubiera
   preguntado por ella (`prodocs_core::update::requested_step`). Si aún se está descargando, lo
   dice y se instala al terminar; si la descarga o la instalación fallan, también lo dice.
-- Antes de cerrarse avisa de que la app se cerrará y de que hay que volver a abrirla: Android no
-  deja que se abra sola (haría falta más Java).
+- Antes de cerrarse avisa de que la app se cerrará y de que hay que volver a abrirla.
+- **Pedido y pendiente** (2026-12-26, `prompts/20b`): animaciones en el botón, barra de progreso
+  y que la app se vuelva a abrir sola para enseñar las novedades.
 - La actualización automática se queda como estaba: lo rechazado no se descarga hasta que se toca
   el botón.
 

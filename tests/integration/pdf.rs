@@ -301,11 +301,17 @@ fn se_deja_el_parrafo_entero_con_el_titulo_de_su_seccion() {
     let bands = page_text(0).focus("Estefanía");
     // «Recepción» y las tres líneas del párrafo.
     for height in [730, 710, 697, 684] {
-        assert!(covers(&bands, from_top(height)), "falta {height}: {bands:?}");
+        assert!(
+            covers(&bands, from_top(height)),
+            "falta {height}: {bands:?}"
+        );
     }
     // Ni el título del informe, ni la otra sección, ni la tabla.
     for height in [780, 640, 620, 607, 594, 520, 506] {
-        assert!(!covers(&bands, from_top(height)), "sobra {height}: {bands:?}");
+        assert!(
+            !covers(&bands, from_top(height)),
+            "sobra {height}: {bands:?}"
+        );
     }
 }
 
@@ -331,12 +337,18 @@ fn varias_coincidencias_separadas_dan_varios_trozos_en_orden() {
 fn de_una_tabla_larga_quedan_las_filas_de_alrededor_y_su_cabecera() {
     let bands = page_text(0).focus("gloria");
     // La cabecera de la tabla, la fila y dos a cada lado.
-    for height in [520, 450, 436, 422, 408, 394] {
-        assert!(covers(&bands, from_top(height)), "falta {height}: {bands:?}");
+    for height in [520, 464, 450, 436, 422, 408] {
+        assert!(
+            covers(&bands, from_top(height)),
+            "falta {height}: {bands:?}"
+        );
     }
     // Ni las demás filas ni los párrafos de arriba.
-    for height in [506, 492, 380, 366, 710, 620] {
-        assert!(!covers(&bands, from_top(height)), "sobra {height}: {bands:?}");
+    for height in [506, 492, 394, 380, 366, 710, 620] {
+        assert!(
+            !covers(&bands, from_top(height)),
+            "sobra {height}: {bands:?}"
+        );
     }
 }
 

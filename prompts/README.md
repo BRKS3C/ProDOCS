@@ -20,3 +20,4 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 | 17 | [Ver PDF](17-pdf-ver.md) | pendiente |
 | 18 | [Ver DOCX, con búsqueda con enfoque](18-docx-ver.md) | pendiente |
 | 19 | [Ver Markdown con formato](19-markdown-ver.md) | pendiente |
+| 20 | [Botón de actualizar y mensaje de novedades](20-actualizar-boton-y-novedades.md) | pendiente |

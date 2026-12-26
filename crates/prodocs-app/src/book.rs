@@ -280,20 +280,10 @@ fn find(open: &mut Open) -> Option<Vec<Found>> {
 /// Se ha tocado una celda: se abre su editor o se dice por qué no se puede cambiar.
 fn edit(ui: &MainWindow, row: usize, x: f32) {
     let data = ui.global::<BookData>();
-    // Las tablas, de momento, solo se ven.
-    let view_only = shown(&data, |tabs| {
-        let open = tabs.open.borrow();
-        open.book.is_table() && open.grid.column_at(x).is_some() && row < open.grid.rows()
-    });
-    if view_only == Some(true) {
-        log::info!("no se puede cambiar: es una tabla");
-        let viewer = ui.global::<ViewerData>();
-        viewer.set_failure("De momento, los archivos CSV y TSV solo se pueden ver.".into());
-        viewer.set_dialog("locked".into());
-        return;
-    }
+    let mut table = false;
     let target = shown(&data, |tabs| {
         let mut open = tabs.open.borrow_mut();
+        table = open.book.is_table();
         let column = open.grid.column_at(x)?;
         let target = open.book.target(&open.grid, row, column)?;
         open.target = target.as_ref().ok().cloned();
@@ -303,7 +293,12 @@ fn edit(ui: &MainWindow, row: usize, x: f32) {
     let viewer = ui.global::<ViewerData>();
     match target {
         None => {}
-        Some(Err(EditError::ReadOnly)) => crate::viewer::refuse(&viewer),
+        Some(Err(EditError::ReadOnly)) => {
+            if table {
+                log::info!("no se puede cambiar: es una tabla de solo lectura");
+            }
+            crate::viewer::refuse(&viewer);
+        }
         Some(Err(why)) => {
             // Los motivos dicen qué clase de celda es, nunca lo que hay en ella.
             log::info!("no se puede cambiar: {why:?}");
@@ -348,7 +343,16 @@ pub fn apply(ui: &MainWindow) {
     });
     match result {
         Some(Err(error)) => {
-            log::warn!("no se puede hacer el cambio: {error:?}");
+            match &error {
+                // La letra es contenido del archivo: no va al registro.
+                EditError::Letter { encoding, .. } => {
+                    log::warn!(
+                        "no se puede hacer el cambio: falta una letra en {}",
+                        encoding.name()
+                    );
+                }
+                other => log::warn!("no se puede hacer el cambio: {other:?}"),
+            }
             viewer.set_editor_error(error.to_string().into());
         }
         Some(Ok(true)) => {

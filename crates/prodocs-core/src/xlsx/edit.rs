@@ -3,10 +3,12 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::io;
 
 use super::input::{self, NewValue};
 use super::read::Package;
 use super::{CellRef, Error, Sheet, Value, Workbook, calc, write};
+use crate::detect::Encoding;
 
 /// Lo más que cabe en una celda de Excel, contado como lo cuenta él (en UTF-16).
 const MAX_CELL_TEXT: usize = 32_767;
@@ -24,6 +26,17 @@ pub enum EditError {
     ReadOnly,
     /// El libro no se puede reescribir.
     Book(Error),
+    /// La codificación de un CSV no tiene esa letra.
+    Letter {
+        letter: char,
+        encoding: Encoding,
+    },
+    /// Una celda de un CSV que no cabe en el editor.
+    LongCell,
+    /// El archivo acaba a media letra en la fila de la celda.
+    CutShort,
+    /// No se ha podido preparar el archivo cambiado.
+    Io(io::ErrorKind),
 }
 
 impl fmt::Display for EditError {
@@ -46,6 +59,16 @@ impl fmt::Display for EditError {
                 "Este archivo no se puede cambiar: quien lo entrega no deja escribir en él.",
             ),
             EditError::Book(error) => error.fmt(f),
+            &EditError::Letter { letter, encoding } => {
+                crate::edit::EditError::CannotWrite { letter, encoding }.fmt(f)
+            }
+            EditError::LongCell => {
+                f.write_str("Una celda de más de 32.767 caracteres no se puede cambiar aquí.")
+            }
+            EditError::CutShort => f.write_str(
+                "El archivo está cortado a media letra en esa fila: no se puede cambiar.",
+            ),
+            &EditError::Io(kind) => crate::edit::EditError::Io(kind.into()).fmt(f),
         }
     }
 }

@@ -1,6 +1,7 @@
 //! Abrir, editar y guardar: lo que el usuario no ha tocado conserva sus bytes, incluidas la
 //! codificación, la marca de orden y los finales de línea (`CLAUDE.md`, «Fidelidad al guardar»).
 
+mod csv;
 mod xlsx;
 
 use std::io;

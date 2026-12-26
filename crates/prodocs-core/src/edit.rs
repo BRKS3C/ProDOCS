@@ -65,16 +65,26 @@ impl From<io::Error> for EditError {
     }
 }
 
-/// Una letra del archivo y los bytes con los que está escrita.
+/// Una letra del archivo y los bytes con los que está escrita. Un fin de línea, sea como sea,
+/// es una sola letra `\n`.
 type Letter<'a> = (char, &'a [u8]);
 
 fn letters(bytes: &[u8], encoding: Encoding) -> Vec<Letter<'_>> {
     let mut letters = Vec::new();
     let mut at = 0;
     while at < bytes.len() {
-        let (letter, length) = decode(bytes, at, encoding);
-        letters.push((letter, &bytes[at..at + length]));
-        at += length;
+        let (mut letter, length) = decode(bytes, at, encoding);
+        let mut end = at + length;
+        if letter == '\r' {
+            letter = '\n';
+            if end < bytes.len()
+                && let ('\n', length) = decode(bytes, end, encoding)
+            {
+                end += length;
+            }
+        }
+        letters.push((letter, &bytes[at..end]));
+        at = end;
     }
     letters
 }
@@ -134,23 +144,26 @@ pub(crate) fn encode_change(
 }
 
 /// Para cada letra de `new`, los bytes que ya tenía en `old`, si hacen falta: cuando hay bytes que
-/// no se pueden volver a escribir desde la letra que se ve («�»).
+/// no se pueden volver a escribir desde la letra que se ve («�») o finales de línea, que pueden no
+/// ser todos iguales.
 fn originals<'a>(old: &[Letter<'a>], new: &[char], encoding: Encoding) -> Vec<Option<&'a [u8]>> {
     let mut kept = vec![None; new.len()];
     let mut written = Vec::new();
     let odd = old.iter().any(|&(letter, bytes)| {
         written.clear();
-        !encode(letter, encoding, &mut written) || written != bytes
+        letter == '\n' || !encode(letter, encoding, &mut written) || written != bytes
     });
     if !odd {
         return kept; // escribir las letras de nuevo da los mismos bytes
     }
     if old.len().saturating_mul(new.len()) > MATCH_LIMIT {
-        // Se emparejan por orden los signos que no se entienden.
-        let mut unknown = old.iter().filter(|(letter, _)| *letter == '\u{FFFD}');
-        for (kept, &letter) in kept.iter_mut().zip(new) {
-            if letter == '\u{FFFD}' {
-                *kept = unknown.next().map(|&(_, bytes)| bytes);
+        // Se emparejan por orden los signos que no se entienden y los finales de línea.
+        for wanted in ['\u{FFFD}', '\n'] {
+            let mut same = old.iter().filter(|(letter, _)| *letter == wanted);
+            for (kept, &letter) in kept.iter_mut().zip(new) {
+                if letter == wanted {
+                    *kept = same.next().map(|&(_, bytes)| bytes);
+                }
             }
         }
         return kept;

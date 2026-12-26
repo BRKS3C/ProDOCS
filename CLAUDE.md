@@ -42,6 +42,10 @@ Los requisitos y su estado están en `PLANS.md`.
 3. Ejecutar `git status` y `git pull` para confirmar que la copia local coincide con GitHub.
 4. Mirar `prompts/`: si queda alguno terminado, obsoleto o sustituido, borrarlo antes de
    seguir (regla 6 de "Prompts por partes").
+5. **Si existe `graphify-out/graph.json`, preguntar al grafo antes de abrir código**, también el
+   que nombre «Lee solo» (decisión del usuario, 2026-12-26, para ahorrar tokens):
+   `graphify query "<pregunta>" --budget 1500`, `graphify explain "X"` o `graphify path "A" "B"`,
+   como órdenes de terminal, sin cargar la skill. Después se lee solo el trozo que haga falta.
 
 ## Prompts por partes (ahorro de tokens)
 
@@ -111,6 +115,8 @@ usuario hace `/clear` y pasa el siguiente. Por eso:
    quedarse solo en local.
 4. Comprobar `prompts/`: ningún prompt terminado, obsoleto ni sustituido, y la línea
    **Siguiente** de `prompts/README.md` al día (reglas 4 y 6 de "Prompts por partes").
+5. Si existe `graphify-out/` y ha cambiado código, ponerlo al día con
+   `graphify update . --no-label` (solo relee el código y no gasta modelo).
 
 ## Todo se sube a GitHub, cada cambio
 
@@ -206,10 +212,9 @@ para un arreglo, menor para una función) y se publica con `tools\publish-releas
 
 ## Herramientas de Claude en este proyecto
 
-- **graphify** (skill `/graphify`): **para ahorrar tokens**. Cuando el código crezca,
-  construir el grafo del repositorio con `/graphify` y, si existe `graphify-out/`, consultarlo
-  (`/graphify query "…"`) antes de leer archivos a mano. Tras cambios grandes, actualizarlo
-  con `/graphify . --update`. `graphify-out/` se puede regenerar, así que no se sube.
+- **graphify**: **para ahorrar tokens**. El grafo del repositorio lo construye el usuario con
+  `/graphify`; si existe, se consulta antes de leer archivos y se mantiene al día (pasos 5 de
+  «Al empezar» y «Al terminar»). `graphify-out/` se puede regenerar, así que no se sube.
 - **Navegador**: usar el MCP **`helium`** (navegador Helium) en lugar de Chrome para cualquier
   tarea web: documentación, pruebas o capturas. Lanza Helium con un perfil aislado, no con el
   perfil personal del usuario. **En cuanto deje de hacer falta, se cierra** (preferencia del

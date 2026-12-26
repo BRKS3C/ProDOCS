@@ -415,6 +415,34 @@ cambiar):
   comas hace que al volver a abrirlo se lea separado por comas, lleve o no comillas. Lo guardado
   es correcto.
 
+## Ver PDF
+
+Hecho el 2026-12-26 (`prodocs-core`, `pdf.rs` y `pdf/layout.rs`; en la app, `pdf.rs` y
+`pdf.slint`). Lo decidido al implementarlo (se puede cambiar):
+
+- **Con qué se dibuja**: [`hayro`](https://github.com/LaurenzV/hayro) 0.10 (Rust entero, sin nada en
+  C; Apache-2.0 o MIT). Su intérprete da además cada letra con su posición, que es lo que hará
+  falta para buscar. No se ha añadido ninguna biblioteca en C o C++ (PDFium es C++; MuPDF es C y
+  con licencia AGPL): no ha hecho falta.
+- **Qué es un PDF**: el que empieza por `%PDF-`. Si la marca viene algo después (en el primer KB),
+  solo si además se abre.
+- **Lo que no se abre** se ve como bytes y dice por qué: con contraseña, con un cifrado que no se
+  admite o dañado. El cifrado solo para limitar (imprimir, copiar) sí se abre.
+- **Vista**: una página debajo de otra, cada una a lo ancho; con dos dedos, de ese ancho (100 %) a
+  cinco veces. Abajo, «Página 3 de 20» (la que más se ve; al final, la última). «Solo lectura».
+- **Dibujo**: en un hilo aparte y de una en una: primero las páginas que se ven, luego el trozo
+  ampliado, con más detalle, y por último la de antes y la de después. Solo se guardan esas. Una
+  página entera ocupa como mucho 4 millones de píxeles.
+- **Todavía no**: buscar (`prompts/17b`; mientras, no hay caja de búsqueda), escribir la
+  contraseña, seguir enlaces, seleccionar texto ni saltar a una página.
+- **Tamaño** (APK `arm64-v8a`): de 14,2 MB (0.5.0) a 20,0 MB. De los 5,8 MB, unos 4,4 son código
+  de `hayro`, 0,5 las letras y tablas que lleva dentro y 0,9 el poder atrapar un fallo suyo
+  (`panic = "unwind"`: un PDF que lo haga fallar se avisa en vez de cerrar la app; 18.000
+  variantes estropeadas al azar no encontraron ninguno). Compilar para tamaño (`opt-level = "s"`)
+  ahorraba 1 MB dibujando un 10-20 % más despacio: descartado.
+- **Tiempo por página** a 1116 píxeles de ancho, en el PC: texto, 4-10 ms; un dibujo de 4.000
+  curvas, 27 ms; un escaneo a 300 puntos por pulgada, 13 ms.
+
 ## Integración con Android
 
 - "Abrir con", el selector de archivos y (cuando llegue) compartir se hacen **desde Rust con
@@ -552,4 +580,4 @@ Falta:
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el
       orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/17` a `19`):
-      CSV (hecho: verlo y editarlo), PDF, DOCX y Markdown.
+      CSV (hecho: verlo y editarlo), PDF (hecho: verlo; falta buscar), DOCX y Markdown.

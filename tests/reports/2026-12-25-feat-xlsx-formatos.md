@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-formatos`
-- **Commit**: `f9e234e`
+- **Commit**: `16f48a5`
 - **Qué cambia**: `prodocs-core` da de cada celda de un XLSX el texto que enseñaría un Excel en
   español y su aspecto, los anchos, las filas y columnas ocultas, los paneles inmovilizados y la
   tabla para la rejilla. La app todavía no lo usa.

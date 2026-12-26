@@ -46,6 +46,10 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
+- **Pendiente de que digas**: GitHub aún guarda en su servidor el historial de antes de la
+  última limpieza (se abre conociendo el identificador de un commit) y la redirección del
+  nombre antiguo del repositorio. Borrarlo del todo exige borrar el repositorio y crearlo
+  otra vez.
 - **Siguiente paso**: `prompts/15-csv-ver.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina

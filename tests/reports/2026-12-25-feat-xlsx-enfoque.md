@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/xlsx-enfoque`
-- **Commit**: `e4b39b2`
+- **Commit**: `7484ac2`
 - **Qué cambia**: la búsqueda con enfoque (R2) en los libros XLSX: de cada hoja quedan las
   cabeceras y los bloques o filas con coincidencias; las pestañas las cuentan y se salta entre
   hojas.

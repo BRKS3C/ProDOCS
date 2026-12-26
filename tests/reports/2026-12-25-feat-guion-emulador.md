@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/guion-emulador`
-- **Commit**: `10d89e7`
+- **Commit**: `2a83f41`
 - **Qué cambia**: guiones para empaquetar un APK sin Gradle (`tools/build-apk.ps1`) y para
   probarlo en el emulador o en el móvil (`tests/android/run-on-emulator.ps1`).
 

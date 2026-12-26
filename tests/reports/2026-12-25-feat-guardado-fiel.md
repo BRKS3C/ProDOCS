@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-25
 - **Rama**: `feat/guardado-fiel`
-- **Commit**: código en `8d82387`; el commit siguiente solo cambia el guion de Android y la
+- **Commit**: código en `55974a5`; el commit siguiente solo cambia el guion de Android y la
   documentación
 - **Qué cambia**: tocar una línea de un texto la abre en un editor, y «Guardar» escribe sobre el
   archivo sin alterar lo que no se ha tocado.

@@ -34,13 +34,45 @@ struct Lock {
 /// Un texto en Helvetica, con las letras de Windows-1252.
 fn text(x: u32, y: u32, size: u32, words: &str) -> Vec<u8> {
     let mut out = format!("BT /F1 {size} Tf {x} {y} Td (").into_bytes();
-    out.extend(
-        words
-            .chars()
-            .map(|letter| u8::try_from(letter).expect("latino")),
-    );
+    out.extend(latin(words));
     out.extend_from_slice(b") Tj ET\n");
     out
+}
+
+/// Como `text`, pero a trozos: cada uno seguido de lo que se separa el siguiente, en milésimas
+/// del tamaño de la letra (positivo acerca, negativo aleja).
+fn pieces(x: u32, y: u32, size: u32, parts: &[(&str, i32)]) -> Vec<u8> {
+    let mut out = format!("BT /F1 {size} Tf {x} {y} Td [").into_bytes();
+    for (words, gap) in parts {
+        out.push(b'(');
+        out.extend(latin(words));
+        out.extend(format!(") {gap} ").into_bytes());
+    }
+    out.extend_from_slice(b"] TJ ET\n");
+    out
+}
+
+/// Texto escrito hacia arriba del papel: en una página girada 90 grados se lee de izquierda a
+/// derecha.
+fn sideways(x: u32, y: u32, size: u32, words: &str) -> Vec<u8> {
+    let mut out = format!("BT /F1 {size} Tf 0 1 -1 0 {x} {y} Tm (").into_bytes();
+    out.extend(latin(words));
+    out.extend_from_slice(b") Tj ET\n");
+    out
+}
+
+/// Texto que no se pinta, como el que deja el reconocimiento de letras sobre un escaneo.
+fn hidden(x: u32, y: u32, size: u32, words: &str) -> Vec<u8> {
+    let mut out = format!("BT /F1 {size} Tf 3 Tr {x} {y} Td (").into_bytes();
+    out.extend(latin(words));
+    out.extend_from_slice(b") Tj ET\n");
+    out
+}
+
+fn latin(words: &str) -> impl Iterator<Item = u8> + '_ {
+    words
+        .chars()
+        .map(|letter| u8::try_from(letter).expect("latino"))
 }
 
 /// Un rectángulo relleno. Las coordenadas de un PDF empiezan abajo a la izquierda.
@@ -103,6 +135,125 @@ fn one_page() -> Vec<Page> {
         ]
         .concat(),
     }]
+}
+
+/// Un A4 de pie con lo que se dibuje en él.
+fn sheet(content: Vec<u8>) -> Page {
+    Page {
+        width: 595,
+        height: 842,
+        rotate: 0,
+        content,
+    }
+}
+
+/// La imagen a toda página de un A4.
+const SCANNED: &[u8] = b"q 595 0 0 842 0 0 cm /Scan Do Q\n";
+
+/// Las filas de la tabla del informe.
+const NAMES: [&str; 12] = [
+    "Ana Ruiz",
+    "Carlos Vera",
+    "Diana Soto",
+    "Elena Prado",
+    "Fermín Lara",
+    "Gloria Cano",
+    "Hugo Mena",
+    "Irene Vidal",
+    "Julián Ríos",
+    "Laura Nieto",
+    "Mario Pazos",
+    "Nuria Salas",
+];
+
+/// Para buscar: títulos, párrafos y una tabla; palabras partidas y dos columnas; una página
+/// girada y un escaneo con su texto oculto. Las alturas son las del papel (desde abajo).
+fn searchable() -> Vec<Page> {
+    let mut report = [
+        text(60, 780, 20, "Informe de turnos del mes"),
+        text(60, 730, 14, "Recepción"),
+        text(60, 710, 10, "El turno de noche empieza a las once y termina a las"),
+        text(60, 697, 10, "siete de la mañana. Lo cubre Estefanía Muñoz de lunes"),
+        text(60, 684, 10, "a viernes, con un descanso de media hora."),
+        text(60, 640, 14, "Cocina"),
+        text(60, 620, 10, "El almuerzo sale a las dos. Berta Gil prepara el menú"),
+        text(60, 607, 10, "y revisa la despensa cada mañana antes de abrir."),
+        text(60, 594, 10, "El café se sirve hasta las once."),
+    ]
+    .concat();
+    let row = |y: u32, cells: [&str; 4]| {
+        [60, 220, 300, 380]
+            .iter()
+            .zip(cells)
+            .flat_map(|(&x, cell)| text(x, y, 10, cell))
+            .collect::<Vec<u8>>()
+    };
+    report.extend(row(520, ["Nombre", "Entrada", "Salida", "Horas"]));
+    for (i, name) in (0..).zip(NAMES) {
+        report.extend(row(506 - 14 * i, [name, "07:00", "15:00", "8"]));
+    }
+    let columns = [
+        pieces(
+            60,
+            780,
+            10,
+            &[
+                ("Cua", 20),
+                ("drante", -300),
+                ("de", -300),
+                ("Estefanía", 0),
+            ],
+        ),
+        text(60, 750, 10, "turno"),
+        text(90, 750, 10, "especial"),
+        text(60, 700, 10, "La reunión de equipo"),
+        text(360, 700, 10, "Otra cosa distinta"),
+        text(60, 687, 10, "empieza a las nueve"),
+        text(360, 687, 10, "sin relación alguna"),
+    ]
+    .concat();
+    vec![
+        sheet(report),
+        sheet(columns),
+        Page {
+            width: 595,
+            height: 842,
+            rotate: 90,
+            content: sideways(100, 150, 12, "Nota girada: reunión el viernes"),
+        },
+        sheet([SCANNED.to_vec(), hidden(60, 500, 10, "Texto oculto de un escaneo")].concat()),
+    ]
+}
+
+/// Dos páginas sin ninguna letra: un escaneo y unos colores.
+fn textless() -> Vec<Page> {
+    vec![
+        sheet(SCANNED.to_vec()),
+        sheet(fill("0 0 1", 100, 400, 200, 100)),
+    ]
+}
+
+/// Una imagen en grises de `width` × `height`, como la de un escaneo con renglones.
+fn scanned_image(width: usize, height: usize) -> Vec<u8> {
+    let pixels: Vec<u8> = (0..width * height)
+        .map(|i| {
+            let (x, y) = (i % width, i / width);
+            if y % 40 < 6 && x > width / 12 && x < width - width / 12 {
+                60
+            } else {
+                235 + ((x * 7 + y * 13) % 17) as u8
+            }
+        })
+        .collect();
+    let mut image = format!(
+        "<< /Type /XObject /Subtype /Image /Width {width} /Height {height} \
+         /ColorSpace /DeviceGray /BitsPerComponent 8 /Length {} >>\nstream\n",
+        pixels.len()
+    )
+    .into_bytes();
+    image.extend(pixels);
+    image.extend_from_slice(b"\nendstream");
+    image
 }
 
 /// `scan` es una imagen que las páginas pueden dibujar con el nombre `Scan`.
@@ -203,7 +354,7 @@ fn large() -> Vec<u8> {
     let pages: Vec<Page> = (0..MANY)
         .map(|number| {
             let content = if number % 5 == 4 {
-                b"q 595 0 0 842 0 0 cm /Scan Do Q\n".to_vec()
+                SCANNED.to_vec()
             } else {
                 let mut content = text(40, 800, 14, &format!("Página {} de ejemplo", number + 1));
                 for line in 0..55 {
@@ -224,27 +375,7 @@ fn large() -> Vec<u8> {
             }
         })
         .collect();
-    let pixels: Vec<u8> = (0..SCAN.0 * SCAN.1)
-        .map(|i| {
-            let (x, y) = (i % SCAN.0, i / SCAN.0);
-            if y % 40 < 6 && x > 100 && x < SCAN.0 - 100 {
-                60
-            } else {
-                235 + ((x * 7 + y * 13) % 17) as u8
-            }
-        })
-        .collect();
-    let mut image = format!(
-        "<< /Type /XObject /Subtype /Image /Width {} /Height {} /ColorSpace /DeviceGray \
-         /BitsPerComponent 8 /Length {} >>\nstream\n",
-        SCAN.0,
-        SCAN.1,
-        pixels.len()
-    )
-    .into_bytes();
-    image.extend(pixels);
-    image.extend_from_slice(b"\nendstream");
-    build(&pages, None, Some(image))
+    build(&pages, None, Some(scanned_image(SCAN.0, SCAN.1)))
 }
 
 fn hex(bytes: &[u8]) -> String {
@@ -393,6 +524,14 @@ fn main() {
         (
             "solo-restricciones.pdf",
             build(&one_page(), Some(&limited), None),
+        ),
+        (
+            "busqueda.pdf",
+            build(&searchable(), None, Some(scanned_image(62, 88))),
+        ),
+        (
+            "sin-texto.pdf",
+            build(&textless(), None, Some(scanned_image(62, 88))),
         ),
     ];
     for (name, bytes) in files {

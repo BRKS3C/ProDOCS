@@ -5,6 +5,7 @@ use std::path::Path;
 
 use prodocs_core::content::{Content, prepare};
 use prodocs_core::document::Document;
+use prodocs_core::pdf::text::{Band, PageText};
 use prodocs_core::pdf::{PdfFile, Picture, Region};
 
 fn bytes_of(name: &str) -> Vec<u8> {
@@ -234,4 +235,133 @@ fn ninguna_version_estropeada_de_un_pdf_hace_fallar_a_la_app() {
             }
         }
     }
+}
+
+/// El texto de la página `page` (desde 0) de `busqueda.pdf`.
+fn page_text(page: usize) -> PageText {
+    pdf("busqueda.pdf").page_text(page)
+}
+
+/// Alguna banda deja a la vista la línea cuya base está a `baseline` puntos desde arriba.
+fn covers(bands: &[Band], baseline: f32) -> bool {
+    bands
+        .iter()
+        .any(|band| band.top < baseline - 5.0 && band.bottom > baseline + 1.0)
+}
+
+/// La base, medida desde arriba, de lo que el papel tiene a `height` desde abajo.
+fn from_top(height: u16) -> f32 {
+    842.0 - f32::from(height)
+}
+
+#[test]
+fn saca_el_texto_de_cada_pagina_linea_a_linea() {
+    let lines = page_text(0).lines();
+    for expected in [
+        "Informe de turnos del mes",
+        "Recepción",
+        "siete de la mañana. Lo cubre Estefanía Muñoz de lunes",
+        "Nombre Entrada Salida Horas",
+        "Gloria Cano 07:00 15:00 8",
+    ] {
+        assert!(
+            lines.iter().any(|line| line == expected),
+            "falta «{expected}» en {lines:#?}"
+        );
+    }
+}
+
+#[test]
+fn las_palabras_partidas_o_sueltas_se_juntan_como_se_leen() {
+    let lines = page_text(1).lines();
+    assert!(
+        lines.iter().any(|line| line == "Cuadrante de Estefanía"),
+        "{lines:#?}"
+    );
+    assert!(
+        lines.iter().any(|line| line == "turno especial"),
+        "{lines:#?}"
+    );
+}
+
+#[test]
+fn busca_sin_distinguir_mayusculas_ni_acentos_y_por_parte_de_la_palabra() {
+    let text = page_text(0);
+    let found = text.focus("estefania munoz");
+    assert!(!found.is_empty());
+    assert_eq!(text.focus("ESTEFANÍA MUÑOZ"), found);
+    assert_eq!(text.focus("  stefania mu  "), found);
+    assert!(text.focus("zzz").is_empty());
+    assert!(text.focus("").is_empty());
+    assert!(text.focus("   ").is_empty());
+}
+
+#[test]
+fn se_deja_el_parrafo_entero_con_el_titulo_de_su_seccion() {
+    let bands = page_text(0).focus("Estefanía");
+    // «Recepción» y las tres líneas del párrafo.
+    for height in [730, 710, 697, 684] {
+        assert!(covers(&bands, from_top(height)), "falta {height}: {bands:?}");
+    }
+    // Ni el título del informe, ni la otra sección, ni la tabla.
+    for height in [780, 640, 620, 607, 594, 520, 506] {
+        assert!(!covers(&bands, from_top(height)), "sobra {height}: {bands:?}");
+    }
+}
+
+#[test]
+fn una_frase_partida_en_dos_lineas_se_encuentra() {
+    assert!(!page_text(0).focus("termina a las siete").is_empty());
+    // En dos columnas, cada una se sigue leyendo por separado.
+    let columns = page_text(1);
+    assert!(!columns.focus("equipo empieza a las").is_empty());
+    assert!(!columns.focus("distinta sin relación").is_empty());
+}
+
+#[test]
+fn varias_coincidencias_separadas_dan_varios_trozos_en_orden() {
+    let bands = page_text(0).focus("once");
+    assert_eq!(bands.len(), 2, "{bands:?}");
+    assert!(bands[0].bottom < bands[1].top);
+    assert!(covers(&bands[..1], from_top(710)));
+    assert!(covers(&bands[1..], from_top(594)));
+}
+
+#[test]
+fn de_una_tabla_larga_quedan_las_filas_de_alrededor_y_su_cabecera() {
+    let bands = page_text(0).focus("gloria");
+    // La cabecera de la tabla, la fila y dos a cada lado.
+    for height in [520, 450, 436, 422, 408, 394] {
+        assert!(covers(&bands, from_top(height)), "falta {height}: {bands:?}");
+    }
+    // Ni las demás filas ni los párrafos de arriba.
+    for height in [506, 492, 380, 366, 710, 620] {
+        assert!(!covers(&bands, from_top(height)), "sobra {height}: {bands:?}");
+    }
+}
+
+#[test]
+fn en_una_pagina_girada_el_trozo_esta_donde_se_ve() {
+    // La página se ve tumbada, de 842 x 595: la línea queda a 100 puntos de arriba.
+    let text = page_text(2);
+    let bands = text.focus("reunion el viernes");
+    assert_eq!(bands.len(), 1, "{bands:?}");
+    assert!(covers(&bands, 100.0), "{bands:?}");
+    assert!(bands[0].bottom - bands[0].top < 40.0, "{bands:?}");
+}
+
+#[test]
+fn el_texto_oculto_de_un_escaneo_tambien_se_encuentra() {
+    let bands = page_text(3).focus("texto oculto");
+    assert!(covers(&bands, from_top(500)), "{bands:?}");
+}
+
+#[test]
+fn un_pdf_sin_letras_no_tiene_texto() {
+    let pdf = pdf("sin-texto.pdf");
+    for page in 0..pdf.page_count() {
+        assert!(pdf.page_text(page).is_empty());
+        assert!(pdf.page_text(page).lines().is_empty());
+    }
+    assert!(!page_text(0).is_empty());
 }

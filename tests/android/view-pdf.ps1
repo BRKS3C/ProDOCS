@@ -2,7 +2,8 @@
 Prueba la vista de PDF en un emulador o en el movil, con la app ya instalada: abre con "Abrir con"
 los PDF inventados de tests\fixtures, los recorre, los amplia con dos dedos, abre uno con
 contrasena y mide lo que tarda y ocupa uno de 300 paginas.
-Comprueba en logcat lo que ha hecho; las capturas hay que mirarlas.
+Comprueba en logcat lo que ha hecho y en las capturas que cada pagina se ve (cada una lleva un
+bloque de su color); las capturas hay que mirarlas.
 
 Uso:
   powershell -NoProfile -ExecutionPolicy Bypass -File tests\android\view-pdf.ps1 `
@@ -97,6 +98,25 @@ function Save-Screen([string]$Name) {
     & $adb -s $Serial shell rm /sdcard/prodocs-screen.png
 }
 
+# Cuantos puntos de una captura son exactamente de ese color (mirando uno de cada 8 por lado).
+function Get-Pixels([string]$Name, [int]$R, [int]$G, [int]$B) {
+    Add-Type -AssemblyName System.Drawing
+    $path = Join-Path $OutDir "$Name.png"
+    if (-not (Test-Path -LiteralPath $path)) { return 0 }
+    $image = New-Object System.Drawing.Bitmap $path
+    try {
+        $count = 0
+        for ($y = 0; $y -lt $image.Height; $y += 8) {
+            for ($x = 0; $x -lt $image.Width; $x += 8) {
+                $pixel = $image.GetPixel($x, $y)
+                if ($pixel.R -eq $R -and $pixel.G -eq $G -and $pixel.B -eq $B) { $count++ }
+            }
+        }
+        return $count
+    }
+    finally { $image.Dispose() }
+}
+
 function Get-Memory {
     $info = @(& $adb -s $Serial shell dumpsys meminfo $package)
     $line = $info -match 'TOTAL PSS:' | Select-Object -First 1
@@ -139,10 +159,11 @@ function Send-Scroll([int]$Times, [switch]$Down) {
     Start-Sleep -Seconds 2
 }
 
-# Pellizca y espera a que la app diga la escala. Devuelve las lineas del registro desde entonces.
-function Get-AfterPinch([int]$From, [int]$To, [string]$Expect) {
+# Pellizca alrededor de (x, y) y espera a que la app diga la escala. Devuelve las lineas del
+# registro desde entonces.
+function Get-AfterPinch([int]$From, [int]$To, [string]$Expect, [int]$X = $midX, [int]$Y = $midY) {
     $since = Get-Since
-    Send-Pinch $midX $midY $From $To $width $height $OutDir
+    Send-Pinch $X $Y $From $To $width $height $OutDir
     Wait-Log $since $Expect 20 | Out-Null
     Start-Sleep -Seconds 1
     return @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
@@ -162,24 +183,27 @@ try {
     # 1. Se abre y se dibujan las paginas que se ven.
     $lines = Open-With $three 'gina 2 dibujada'
     if ($lines) {
-        if ($lines -match 'PDF preparado: 3 p') {
+        Save-Screen '1-tres-paginas'
+        # La primera pagina lleva un bloque rojo y la segunda, uno azul.
+        $red = Get-Pixels '1-tres-paginas' 255 0 0
+        $blue = Get-Pixels '1-tres-paginas' 0 0 255
+        if (($lines -match 'PDF preparado: 3 p') -and $red -gt 200 -and $blue -gt 100) {
             $script:checks++
             Write-Output "Tres paginas: preparado en $(Get-Match $lines 'ginas en (\d+) ms') ms, tipo $(Get-Match $lines 'tipo ([\w./+-]+)'), el dibujo mas lento $(Get-Slowest $lines)"
         }
-        else { $failures += "tres paginas: no es lo esperado ($($lines -join ' | '))" }
-        Save-Screen '1-tres-paginas'
+        else { $failures += "tres paginas: no es lo esperado, rojo $red y azul $blue ($($lines -join ' | '))" }
 
-        # 2. Al desplazarse hasta el final se dibuja la tercera.
-        $since = Get-Since
+        # 2. Al desplazarse hasta el final se ve la tercera, con su bloque verde. La app la dibuja
+        # antes de que se vea, asi que el registro no dice nada al llegar.
         Send-Scroll 3
-        $lines = Wait-Log $since 'gina 3 dibujada' 20
-        if ($lines -match 'gina 3 dibujada') { $script:checks++; Write-Output 'Desplazar: la tercera pagina' }
-        else { $failures += "desplazar: no se dibuja la tercera ($($lines -join ' | '))" }
         Save-Screen '2-final'
+        $green = Get-Pixels '2-final' 0 255 0
+        if ($green -gt 100) { $script:checks++; Write-Output 'Desplazar: se ve la tercera pagina' }
+        else { $failures += "desplazar: no se ve la tercera (verde $green)" }
         Send-Scroll 4 -Down
 
-        # 3. Separando dos dedos se amplia y se dibuja con detalle.
-        $lines = Get-AfterPinch 200 700 'detalle'
+        # 3. Separando dos dedos sobre el titulo se amplia y se dibuja con detalle.
+        $lines = Get-AfterPinch 200 700 'detalle' $midX ([int]($height * 0.19))
         $zoom = [int](Get-Match ($lines -match 'PDF al') 'PDF al (\d+) %')
         if ($zoom -gt 150 -and ($lines -match 'dibujada \(detalle\)')) {
             $script:checks++

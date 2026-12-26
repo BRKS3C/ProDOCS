@@ -3,7 +3,7 @@
 Cada prompt es una tarea que cabe en una sesión y funciona justo después de un `/clear`. Las
 reglas están en `CLAUDE.md`, en "Prompts por partes".
 
-**Siguiente**: [`26-buscar-movil-android.md`](26-buscar-movil-android.md).
+**Siguiente**: [`27-buscador-moderno.md`](27-buscador-moderno.md).
 
 **Cómo usarlos**: abre Claude Code en esta carpeta y escribe *"Haz prompts/NN-nombre.md"*
 con el de la línea **Siguiente**, que es siempre el primero de la tabla. Cuando Claude diga
@@ -16,7 +16,6 @@ esperar a nada: tampoco a que se fusione su rama ni a que acabe el prompt que lo
 
 | # | Prompt | Estado |
 | --- | --- | --- |
-| 26 | [Buscar en el teléfono: permiso, resultados y abrir](26-buscar-movil-android.md) | pendiente |
 | 27 | [El buscador moderno](27-buscador-moderno.md) | pendiente |
 | 28 | [Cambiar el nombre de los archivos](28-cambiar-nombre.md) | pendiente |
 | 29 | [Rellenar formularios PDF: la lógica](29-pdf-rellenar-logica.md) | pendiente |

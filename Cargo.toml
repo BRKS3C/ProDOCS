@@ -27,6 +27,8 @@ tempfile = "3"
 zip = { version = "9.10", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 quick-xml = "0.43"
 android_logger = { version = "0.15", default-features = false }
+# XLS antiguo: el contenedor donde va el libro. Lo de dentro (BIFF8) lo lee un lector propio.
+cfb = "0.17"
 # Lo que contesta GitHub y la lista de recientes.
 serde_json = "1"
 # Markdown. La misma que usa Slint para el texto con aspecto: no engorda la app.

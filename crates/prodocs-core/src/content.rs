@@ -12,7 +12,7 @@ use crate::pdf::{self, PdfFile, Sniff};
 use crate::picture;
 use crate::rich::{RichDoc, RichFile};
 use crate::view::View;
-use crate::xlsx::{self, Workbook};
+use crate::xlsx::{self, Workbook, XlsError};
 
 pub enum Content {
     /// Texto o binario, fila a fila. Una imagen va aquí también, con la imagen dentro.
@@ -57,8 +57,13 @@ pub fn prepare(document: Document, width: usize) -> Content {
         }
         Found::Book(workbook) => {
             let size = document.bytes.len() as u64;
+            // Sin los bytes, un libro solo se puede ver: es lo que pasa con un `.xls`.
+            let legacy = workbook.legacy();
             let book = Book::new(document.name.clone(), size, workbook);
-            return Content::Book(book.with_document(document));
+            return Content::Book(match legacy {
+                true => book,
+                false => book.with_document(document),
+            });
         }
         Found::Broken(why) => Some(why),
         Found::Nothing => None,
@@ -162,20 +167,34 @@ fn workbook(bytes: &[u8]) -> Found {
         };
     }
     if bytes.starts_with(OLD_OFFICE) {
-        // El envoltorio también lo usan Word, PowerPoint y otros: lo dice lo que lleva dentro.
-        if has_entry(bytes, "EncryptedPackage") {
-            return Found::Broken(
-                "Está protegido con contraseña: todavía no se puede abrir.".into(),
-            );
-        }
-        if has_entry(bytes, "Workbook") || has_entry(bytes, "Book\0") {
-            return Found::Broken(
-                "Es un Excel antiguo (.xls): todavía no se puede abrir como hoja de cálculo."
-                    .into(),
-            );
-        }
+        return old_office(bytes);
     }
     Found::Nothing
+}
+
+/// Así empieza un libro de Excel 97 o posterior, con o sin el directorio que lo nombra.
+const BIFF8_START: &[u8] = &[0x09, 0x08, 0x10, 0x00, 0x00, 0x06, 0x05, 0x00];
+
+/// El envoltorio antiguo también lo usan Word, PowerPoint y otros: lo dice lo que lleva dentro.
+fn old_office(bytes: &[u8]) -> Found {
+    match xlsx::read_xls(bytes) {
+        Ok(workbook) => Found::Book(workbook),
+        Err(XlsError::NotWorkbook) => Found::Nothing,
+        // Si no se puede abrir, se mira qué nombra lo que haya quedado.
+        Err(XlsError::NotCompound) => {
+            if has_entry(bytes, "EncryptedPackage") {
+                Found::Broken(XlsError::Protected.to_string())
+            } else if has_entry(bytes, "Workbook")
+                || has_entry(bytes, "Book\0")
+                || contains(bytes, BIFF8_START)
+            {
+                Found::Broken(XlsError::Damaged.to_string())
+            } else {
+                Found::Nothing
+            }
+        }
+        Err(error) => Found::Broken(error.to_string()),
+    }
 }
 
 fn contains(bytes: &[u8], wanted: &[u8]) -> bool {

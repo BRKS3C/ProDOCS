@@ -334,8 +334,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 `book.slint`). Lo decidido al implementarlo (se puede cambiar):
 
 - **Reconocerlo**: por el contenido. Un ZIP que no es un libro se ve como binario. Un libro que
-  no se puede leer (cortado, dañado, `.xls` antiguo o con contraseña, `.xlsb` o demasiado
-  grande) se ve como bytes, con un aviso que dice por qué.
+  no se puede leer (cortado, dañado, con contraseña, `.xlsb` o demasiado grande) se ve como
+  bytes, con un aviso que dice por qué. Los `.xls` se ven como libros (ver abajo).
 - **Medidas**: un píxel de Excel es un punto de pantalla (dp), así que se ve como en Excel al
   100 %. Las filas miden todas 28 dp (la altura de cada una no se lee) y el texto va en una línea
   y, si no cabe, acaba en «…».
@@ -356,6 +356,32 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
 - **Se edita** tocando una celda, si quien entrega el archivo deja escribir (ver «Editar celdas de
   Excel»); si no, es de solo lectura y la pantalla lo dice.
 - **Búsqueda con enfoque** (R2, ver arriba): la misma caja que en el visor de texto.
+
+## Ver Excel antiguo (`.xls`)
+
+Hecho el 2026-12-26 (`prodocs-core`, módulo `xlsx::biff`). Lo decidido al implementarlo (se puede
+cambiar):
+
+- **Para qué**: el caso real de R2 es un cuadrante y puede llegar en este formato (Excel 97-2003).
+- **Con qué**: un lector propio de BIFF8 sobre la crate `cfb`, que abre el archivo compuesto.
+  Descartado `calamine`: da las celdas combinadas y distingue las fechas, pero no el formato de
+  número de cada celda, ni colores, anchos, filas ocultas o paneles inmovilizados. El coste está
+  en las dependencias `cfb`, `uuid`, `fnv` y `web-time`, todas en Rust.
+- **Qué se ve**: lo mismo que de un `.xlsx` y con el mismo modelo de libro, así que la rejilla, las
+  pestañas, el pellizco y la búsqueda con enfoque son los mismos.
+- **Solo lectura, y lo dice**: la línea de arriba pone «Excel antiguo · tamaño · Solo lectura» y
+  tocar una celda avisa de que solo se puede ver. No se ofrece «Guardar una copia»: la copia
+  tampoco se podría cambiar.
+- **Reconocerlo**: por el contenido, se llame como se llame. Un archivo compuesto sin libro dentro
+  (un `.doc`, un `.ppt`) se sigue viendo como bytes, sin aviso.
+- **Lo que se ve como bytes, con aviso**: cortado o dañado, con contraseña (también la que solo
+  impide escribir) y los de antes de 1997 (Excel 5 y 95). Nunca se ve un libro a medias.
+- **No se lee**: los colores de tema que Excel 2007 y posteriores añaden aparte (se ven los de la
+  paleta, como en Excel 2003), los gráficos, ni las fórmulas en sí (se enseña su resultado
+  guardado, igual que en XLSX).
+- **Ojo**: algunos programas exportan con la extensión `.xls` una tabla en HTML o XML. Esos no son
+  libros y se ven como texto.
+- **Falta**: editar y, con ello, «Guardar como `.xlsx`».
 
 ## Ver CSV y TSV
 
@@ -713,6 +739,7 @@ Falta:
 | 2026-12-25 | Lo de solo lectura se edita en una **copia** («Guardar una copia»); no se sube ni se escribe en Proton Drive de otra forma | El usuario no podía editar sus documentos: Proton Drive solo deja leer a otras apps y no permite crear archivos (comprobado en su código público) |
 | 2026-12-26 | El repositorio pasa a ser **público** | Lo ha puesto así el usuario |
 | 2026-12-26 | La app **se actualiza sola** desde las *releases* del repositorio (APK propio; ni Google Play ni F-Droid por ahora) | Petición del usuario |
+| 2026-12-26 | El `.xls` se lee con un lector propio sobre `cfb` y es de solo lectura (ver «Ver Excel antiguo») | `calamine` no da el formato de las celdas ni el aspecto, y sin ellos un cuadrante no sirve |
 | 2026-12-26 | Cada cambio de la app que llega a `main` se publica como versión nueva, firmada con una clave propia guardada fuera del repositorio | Android solo instala encima lo firmado con la misma clave y con un número mayor |
 
 ## Hoja de ruta (borrador)

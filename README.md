@@ -16,6 +16,7 @@ Una app para Android que abre y edita archivos en el propio móvil.
 | Archivo | Se puede |
 | --- | --- |
 | Excel (`.xlsx`) | Verlo, buscar con enfoque y editar celdas |
+| Excel antiguo (`.xls`, de 1997 a 2003) | Verlo y buscar con enfoque (solo lectura) |
 | CSV y TSV | Verlo como tabla, buscar con enfoque y editar celdas |
 | PDF | Verlo página a página, ampliarlo y buscar con enfoque (solo lectura) |
 | Word (`.docx`) | Leerlo con sus títulos, listas y tablas, y buscar con enfoque (solo lectura) |

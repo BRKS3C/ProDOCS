@@ -2083,7 +2083,7 @@ dependencies = [
 
 [[package]]
 name = "prodocs-app"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "android_logger",
  "i-slint-backend-testing",
@@ -2098,7 +2098,7 @@ dependencies = [
 
 [[package]]
 name = "prodocs-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "memmap2",
  "quick-xml",
@@ -2109,7 +2109,7 @@ dependencies = [
 
 [[package]]
 name = "prodocs-tests"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "prodocs-core",
  "zip",

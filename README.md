@@ -23,11 +23,11 @@ Vienen más formatos (CSV, PDF, Word y Markdown).
 
 ## Instalación
 
-Necesitas Android 8 o posterior.
+Necesitas Android 8 o posterior en un móvil de 64 bits (casi todos los de los últimos años).
 
-1. Abre la [página de versiones](https://github.com/BRKS3C/ProDOCS/releases) y descarga el
-   archivo `.apk` de la más reciente. Si la página está vacía, todavía no se ha publicado
-   ninguna.
+1. Descarga [**ProDOCS.apk**](https://github.com/BRKS3C/ProDOCS/releases/latest/download/ProDOCS.apk),
+   la versión más reciente. Las anteriores y sus cambios están en la
+   [página de versiones](https://github.com/BRKS3C/ProDOCS/releases).
 2. Ábrelo en el móvil. La primera vez, Android te pedirá permiso para instalar apps desde el
    navegador o el gestor de archivos que uses.
 

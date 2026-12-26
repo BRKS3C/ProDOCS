@@ -76,7 +76,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/21-ver-imagenes.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/22-ver-excel-antiguo.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 

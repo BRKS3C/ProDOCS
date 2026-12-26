@@ -272,7 +272,8 @@ Plantilla para cada receta nueva:
     `edit-xlsx.ps1` `-CellOne 840,756 -CellTwo 840,903 -Done 940,205 -Save 910,205
     -Total 640,903`; `view-files.ps1` `-Search 500,330`; `view-csv.ps1`
     `-Search 500,357 -Cell 250,683`; `edit-csv.ps1` `-CellHours 692,683 -CellShift 535,756
-    -CellNote 900,830 -CellShort 692,903 -CellStock 398,756 -Done 940,205 -Save 910,205`.
+    -CellNote 900,830 -CellShort 692,903 -CellStock 398,756 -Done 940,205 -Save 910,205`;
+    `view-zip.ps1` `-Search 500,357 -Row 400,583 -Step 168`.
   - Pasan uno detrás de otro, nunca a la vez: todos usan la pantalla y la misma carpeta del
     móvil, y la borran al acabar.
 - **Comprobado**: 2026-12-25 (los cinco guiones).
@@ -1005,6 +1006,23 @@ Notas de cada formato: crates usadas, rarezas, casos límite.
   scratchpad) y, con un guion de Python aparte, rehacer cada total y compararlo con lo guardado.
   Borrar las copias al acabar.
 - **Comprobado**: 2026-12-25 (cuatro libros).
+
+### ZIP: listar lo que lleva y sacar uno sin agotar la memoria
+- **Cómo**: `prodocs-core/src/archive.rs`. La lista sale del directorio central (`by_index_data`,
+  sin descomprimir); cada archivo se saca con `Document::read`, que manda a disco lo que pasa de
+  16 MB.
+- **Ojo**:
+  - La crate `zip` lee tantas entradas como **declare** el final del ZIP y reserva memoria por
+    cada una: el número se mira antes (`declared_entries`; con más de 65.535 está en el registro
+    ZIP64).
+  - Un ZIP que miente sobre un tamaño no lo desborda: `zip` falla con «…declared uncompressed
+    size» en cuanto sale más de lo dicho.
+  - Los nombres sin la marca de UTF-8 salen como CP437 aunque estén en UTF-8 (Android, macOS):
+    se prueba primero como UTF-8.
+  - Con una compresión no activada (bzip2…) `by_index` no falla: se mira `compression()` antes.
+  - `.NET` no cifra ZIP: para probar uno «con contraseña» se marca el bit 0 de las banderas en el
+    directorio central.
+- **Comprobado**: 2026-12-26, con `zip` 9.10.
 
 ### Texto: codificación
 - Se decide en `prodocs-core/src/detect.rs` mirando el archivo entero, sin crates.

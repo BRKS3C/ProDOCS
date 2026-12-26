@@ -79,14 +79,13 @@ function Add-Fixture($Zip, [string]$Entry, [string]$Path) {
 
 $inner = New-Zip 'dentro.zip' { param($zip) Add-Text $zip 'hondo.txt' "muy al fondo`n" }
 $innerBytes = [IO.File]::ReadAllBytes($inner)
-$png = Get-ChildItem -LiteralPath (Join-Path $fixtures 'images\png') -Filter '*.png' | Sort-Object Length | Select-Object -First 1
 # En la raiz van primero por nombre y despues, las carpetas: el orden de la lista es el de abajo.
 $sample = New-Zip 'prueba.zip' {
     param($zip)
     Add-Text $zip 'a-notas.txt' "hola mundo`nsegunda linea`n"
     Add-Fixture $zip 'b-informe.docx' 'documents\docx\informe-sintetico.docx'
     Add-Fixture $zip 'c-paginas.pdf' 'documents\pdf\tres-paginas.pdf'
-    Add-Bytes $zip 'd-foto.png' ([IO.File]::ReadAllBytes($png.FullName))
+    Add-Fixture $zip 'd-foto.png' 'images\png\grande.png'
     Add-Fixture $zip 'e-cuadrante.xlsx' 'data\xlsx\cuadrante-sintetico.xlsx'
     Add-Bytes $zip 'f-otro.zip' $innerBytes
     Add-Text $zip 'datos/turnos.csv' "Nombre;Turno`nBerta Prueba;manana`n"
@@ -135,7 +134,7 @@ $big = New-Zip 'gordo.zip' {
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 16
+$expectedChecks = 17
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -198,10 +197,11 @@ function Get-Match($Lines, [string]$Pattern) {
     return '?'
 }
 
-# Toca la fila que hace $Index de la lista y espera a la linea del registro.
-function Open-Row([int]$Index, [string]$Expect, [string]$What, [int]$Seconds = 60) {
+# Toca la fila que hace $Index de la lista y espera a la linea del registro. $Down es lo que un
+# aviso encima de la lista la empuja.
+function Open-Row([int]$Index, [string]$Expect, [string]$What, [int]$Seconds = 60, [int]$Down = 0) {
     $since = Get-Since
-    Send-Input tap $rowAt[0] ($rowAt[1] + $Index * $Step)
+    Send-Input tap $rowAt[0] ($rowAt[1] + $Index * $Step + $Down)
     $lines = Wait-Log $since $Expect $Seconds
     if ($lines -match $Expect) { $script:checks++; Write-Host $What; return $lines }
     $script:failures += "$What : no llega '$Expect' ($($lines -join ' | '))"
@@ -244,9 +244,10 @@ try {
         Save-Screen '3-playa'
         Send-Back
         Save-Screen '4-vuelta-con-busqueda'
-        # El primer Atras cierra el teclado y el segundo, la busqueda.
+        # Atras quita la busqueda (si el teclado sigue puesto, el primero solo lo cierra).
+        $since = Get-Since
         Send-Back 1
-        Send-Back
+        if (-not ((Wait-Log $since 'en el ZIP: 8 entradas' 6) -match 'en el ZIP: 8 entradas')) { Send-Back }
         Save-Screen '5-sin-busqueda'
 
         $names = 'texto', 'word', 'pdf', 'imagen', 'excel'
@@ -278,7 +279,7 @@ try {
     # 2. Con contrasena, enorme y cortado.
     $lines = Open-With 'secreto.zip' 'ZIP preparado: 1 entradas'
     if ($lines) {
-        $lines = Open-Row 0 'no se puede sacar del ZIP: Encrypted' 'Con contrasena: lo dice'
+        $lines = Open-Row 0 'no se puede sacar del ZIP: Encrypted' 'Con contrasena: lo dice' -Down ([int]($Step * 0.6))
         Save-Screen '10-contrasena'
     }
     $lines = Open-With 'bomba.zip' 'ZIP preparado: 1 entradas'

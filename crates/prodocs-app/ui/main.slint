@@ -212,6 +212,16 @@ export component MainWindow inherits Window {
             keys.focus(); // cierra el teclado
         }
     }
+    // Al entrar en algo de un ZIP, la caja de búsqueda se va: con ella, el teclado. Lo mismo si
+    // sale el aviso de que no se puede.
+    property <bool> listing: ArchiveData.open;
+    property <string> refused: ArchiveData.failure;
+    changed listing => { keys.focus(); }
+    changed refused => {
+        if (self.refused != "") {
+            keys.focus();
+        }
+    }
     // Un aviso puede salir con el teclado de la búsqueda puesto: se quita para leerlo.
     changed dialog => {
         if (self.dialog != "") {

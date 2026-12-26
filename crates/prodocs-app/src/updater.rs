@@ -150,12 +150,14 @@ fn say(ui: &MainWindow, notice: Notice) {
     let version = version.map(|version| version.to_string());
     let version = version.unwrap_or_default();
     let failed = "No se ha podido actualizar".to_owned();
-    let reopen = "La app se cerrará un momento y volverá a abrirse sola con las novedades.";
+    // Android no siempre deja que se abra sola: no se promete.
+    let reopen = "La app se cerrará un momento. Si no vuelve a abrirse sola, ábrela para ver las \
+                  novedades.";
     let (title, detail, working) = match notice {
         Notice::Downloading => (
             format!("Descargando la versión {version}"),
-            "Se instalará en cuanto termine. La app se cerrará un momento y volverá a abrirse \
-             sola con las novedades.",
+            "Se instalará en cuanto termine. La app se cerrará un momento. Si no vuelve a \
+             abrirse sola, ábrela para ver las novedades.",
             true,
         ),
         Notice::Installing if percent >= 0 => {
@@ -427,8 +429,8 @@ pub fn evaluate(activity: u64, ui: &MainWindow, app: &AndroidApp) {
     std::thread::spawn(move || install(&context, ready, answer, requested));
 }
 
-/// Entrega la versión al instalador. Con `answer`, lo que conteste llega a la app, que se vuelve a
-/// abrir al terminar.
+/// Entrega la versión al instalador. Con `answer`, lo que conteste llega a la actividad: es como se
+/// le pide a Android que vuelva a abrir la app al terminar.
 fn install(context: &Context, ready: Ready, answer: bool, requested: bool) {
     let installed = File::open(&ready.apk).and_then(|apk| {
         let length = apk.metadata()?.len();

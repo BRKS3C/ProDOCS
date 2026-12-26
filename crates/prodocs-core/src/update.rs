@@ -313,9 +313,12 @@ pub fn requested_step(current: Version, found: Version, now: Situation) -> Step 
     }
 }
 
-/// Si la app tiene que volver a abrirse sola al terminar de instalar, para enseñar las novedades:
-/// cuando se pidió con «Actualizar» o se instala con ella a la vista. La que se instala sola al
-/// salir no: saltaría delante de quien ya está en otra cosa.
+/// Si al terminar de instalar hay que pedir a Android que vuelva a abrir la app, para enseñar las
+/// novedades: cuando se pidió con «Actualizar» o se instala con ella a la vista. La que se instala
+/// sola al salir no: saltaría delante de quien ya está en otra cosa.
+///
+/// Que se abra depende de Android: del 10 al 16 no deja que se abra sola una app cerrada por su
+/// actualización; el 17 la reabre él mismo si estaba a la vista.
 pub fn reopens(requested: bool, now: Situation) -> bool {
     requested || now.foreground
 }

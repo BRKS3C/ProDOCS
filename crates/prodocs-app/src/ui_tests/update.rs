@@ -259,6 +259,21 @@ fn the_bar_fills_as_the_percentage_grows() {
     }
 }
 
+// Si el relleno se encogiera poco a poco, parecería que la actualización va hacia atrás.
+#[test]
+fn what_was_filled_is_gone_at_once_when_the_percentage_is_no_longer_known() {
+    let ui = window();
+    updating(&ui, 100);
+    mock_elapsed_time(Duration::from_secs(1));
+    let filled = || {
+        let fill = ElementHandle::find_by_element_id(&ui, "ProgressBar::fill").next();
+        fill.map_or(0.0, |fill| fill.size().width)
+    };
+    assert!(filled() > 200.0);
+    ui.global::<UpdateData>().set_percent(-1);
+    assert!(filled() < 1.0, "queda {}", filled());
+}
+
 #[test]
 fn closing_the_notice_hides_the_bar_and_a_failure_has_none() {
     let ui = window();

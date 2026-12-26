@@ -610,9 +610,18 @@ Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambia
   porcentaje de la descarga y después el de la entrega al instalador. Mientras Android instala no
   hay porcentaje (no lo dice) y un tramo cruza la barra. El aviso se puede cerrar: al tocar otra
   vez el botón vuelve con lo que lleve.
-- **Se vuelve a abrir sola** (pedido el 2026-12-26) para enseñar las novedades cuando se pidió
-  con el botón o se instaló con la app a la vista (`prodocs_core::update::reopens`). La que se
-  instala sola al salir de la app no: saltaría delante de quien ya está en otra cosa.
+- **Volver a abrirse sola** (pedido el 2026-12-26) para enseñar las novedades: **solo lo
+  consigue Android 17**. Cuando se pide con el botón o se instala con la app a la vista
+  (`prodocs_core::update::reopens`), la app pide a Android que la abra al terminar; la que se
+  instala sola al salir no, porque saltaría delante de quien ya está en otra cosa.
+  - Comprobado en emulador: en **Android 16** lo bloquea («Background activity launch
+    blocked»), con y sin la pregunta de Android, porque la app cerrada ya no está a la vista.
+    Android 17 la reabre él mismo.
+  - Por eso el aviso no lo promete: «Si no vuelve a abrirse sola, ábrela».
+  - **Pendiente de tu permiso**: hasta Android 16 haría falta el permiso «Mostrar sobre otras
+    apps», que se activa a mano en Ajustes y sirve para mucho más que esto. No se ha añadido.
+    Según la documentación de Android exime del bloqueo; aquí no se ha podido probar. Una clase
+    Java nueva no lo arreglaría.
 
 ### Novedades tras actualizarse
 

@@ -158,7 +158,8 @@ export component ProgressBar inherits Rectangle {
         width: root.known ? root.width * min(root.percent, 100) / 100 : 0px;
         border-radius: root.border-radius;
         background: Theme.accent;
-        animate width { duration: 200ms; easing: ease-out; }
+        // Al dejar de saberse, se va de golpe: encogiendo, parecería que va hacia atrás.
+        animate width { duration: root.known ? 200ms : 0ms; easing: ease-out; }
     }
 
     if !root.known: Rectangle {

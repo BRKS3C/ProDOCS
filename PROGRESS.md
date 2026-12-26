@@ -128,7 +128,11 @@ Actualizado el 2026-12-25:
   uno se abre con su vista y Atrás vuelve a la lista. Todo de solo lectura. Con contraseña,
   dañado o demasiado grande, se dice. Lo decidido está en `PLANS.md`, «Ver lo que hay en un ZIP».
 - **Tests**: 795 pasan. En el emulador, `tests/android/view-zip.ps1`, 17 de 17. Detalle en
-  `tests/reports/2026-12-26-feat-zip-ver.md`.
+  `tests/reports/2026-12-26-feat-zip-ver.md`. Con 17 ZIP reales del navegador (ya publicada):
+  las listas coinciden con otro lector y nada falla.
+- **Prompts 28 a 32** (a petición tuya): cambiar el nombre de los archivos y rellenar PDF,
+  firmar encima y rellenar Word (`PLANS.md`, «Rellenar formularios»). **Se prueba siempre con
+  archivos del navegador** (`MEMORY.md`).
 - **A petición tuya** se escribieron los prompts 25 a 27: la lupa del inicio buscando en todo el
   teléfono, con un buscador moderno (`PLANS.md`, «Buscar en todo el teléfono»).
 - **Siguiente**: `prompts/25-buscar-movil-logica.md`.

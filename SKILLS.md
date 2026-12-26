@@ -898,6 +898,8 @@ Plantilla para cada receta nueva:
   esquiva). Las mismas *dorks* funcionan en **Startpage**, que sirve resultados de Google
   (`https://www.startpage.com/sp/search?query=filetype%3Axls+…`); Bing y la búsqueda integrada
   no respetan `filetype:`. La página tarda: los enlaces se leen unos segundos después.
+- **ZIP**: los buscadores no filtran `filetype:zip`. Sirve Zenodo, desde el navegador:
+  `/api/records?q=…&file_type=zip` da la dirección y el tamaño de cada uno.
 - **Ojo**:
   - Se eligen documentos publicados a propósito (datos abiertos, plantillas, ejemplos). Si uno
     trae datos de personas concretas, se descarta.

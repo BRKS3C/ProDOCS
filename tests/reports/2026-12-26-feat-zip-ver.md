@@ -16,6 +16,10 @@
 | Tests en Android (`tests/android/view-zip.ps1`) | ✅ | 17 de 17 en el emulador `ProDOCS_API37` (el móvil no estaba conectado). 20.000 entradas: lista en 79 ms y 60 MB de memoria; una letra, 2 ms. Archivo de 50 MB: sale en 76 ms, 119 MB de memoria |
 | Prueba manual en la app | ✅ | capturas del guion revisadas: lista, búsqueda, cada tipo de archivo y los avisos |
 
+**Con archivos reales** (hecho el mismo día, ya publicada la versión: debió hacerse antes de
+fusionar): 17 ZIP de Zenodo, de 4 kB a 3,8 MB. Las 17 listas coinciden con las de otro lector y
+todo lo de dentro se saca y se abre sin fallos. Solo en el PC, con la lógica de la app.
+
 ## Tests nuevos o modificados
 
 - `prodocs-core`, `archive/tests.rs`: la lista (orden, carpetas, tamaños, nombres en UTF-8 y

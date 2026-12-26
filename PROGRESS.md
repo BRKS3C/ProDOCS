@@ -5,7 +5,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 4 terminada. Toca la fase 5 (CSV primero).
+- **Fase**: 5 en marcha. Los CSV y TSV ya se ven; falta editarlos.
 - **Último hito**: **publicada la 0.3.0** en las *releases*
   (<https://github.com/BRKS3C/ProDOCS/releases/latest>): la app se actualiza sola, hay
   «Recientes», los archivos que no llegan se explican y ya no está la hoja de ejemplo. Cada
@@ -22,6 +22,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
     conexión.
   - El pellizco con tus dedos. En el móvil solo se ha comprobado con toques inyectados que
     reduce al 50 %.
+  - **Ver un CSV** y que apoyar dos dedos ya no abra nada (el móvil no estaba conectado: probado
+    en el emulador).
 - **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
   emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
   móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
@@ -36,8 +38,6 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
   cuadrantes no hay ninguna.
 - **Los fps bajan al alejar la hoja: lo has dejado** (2026-12-26). Medido; lo averiguado está
   en el historial. No se retoma si no lo pides.
-- **Fallo pequeño conocido**: en el visor de texto, apoyar dos dedos abre el editor de línea.
-  Está en el prompt 15.
 - **Repositorio público** desde el 2026-12-26. Comprobado: no hay en él ni en su historial
   nombres de tus documentos, claves, correos ni tu usuario de Windows. Sí se leen notas sobre el PC en `MEMORY.md`,
   `PROGRESS.md`, `CLAUDE.md` y `SKILLS.md`: **pendiente de que digas** si se quitan.
@@ -46,7 +46,9 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/15-csv-ver.md`. El índice está en `prompts/README.md`.
+- **Al lanzar el prompt 16** cambiarán dos tests que hoy dicen que un CSV aún no se edita
+  (están nombrados en el prompt). Si no quieres, dilo antes.
+- **Siguiente paso**: `prompts/16-csv-editar.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -79,6 +81,18 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 15: ver CSV y TSV, y dos dedos que no tocan
+
+El usuario no estaba: hecho sin preguntar, con el emulador, y apagado del PC al acabar.
+
+- **Dos dedos** (`fix/toque-dos-dedos`): apoyarlos ya no abre el editor de una línea ni el de una
+  celda (lo de la celda, con dos dedos quietos, no se conocía).
+- **CSV y TSV** (`feat/csv-ver`): se ven como tabla con la primera fila fija, búsqueda con
+  enfoque por filas y «Solo lectura». Lo decidido, en `PLANS.md`, «Ver CSV y TSV».
+- **Tests**: 503 en verde; informes `tests/reports/2026-12-26-fix-toque-dos-dedos.md` y
+  `-feat-csv-ver.md`. En el emulador, `view-csv.ps1` (nuevo) 8 de 8 y los demás guiones en verde.
+- **Siguiente**: `prompts/16-csv-editar.md`.
 
 ### 2026-12-26 — Repositorio creado de nuevo
 

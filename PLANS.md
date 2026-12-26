@@ -521,5 +521,5 @@ Falta:
       cuadrantes como el real, con formatos de hora, celdas combinadas y varias hojas, y R2
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el
-      orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/15` a `19`):
-      CSV (ver y editar), PDF, DOCX y Markdown.
+      orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/16` a `19`):
+      CSV (verlo está hecho, falta editarlo), PDF, DOCX y Markdown.

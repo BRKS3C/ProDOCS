@@ -127,6 +127,7 @@ fn has_entry(bytes: &[u8], entry: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::docx::testing::docx;
     use crate::xlsx::testing::{book_of, zip_of};
 
     fn prepared(name: &str, bytes: &[u8]) -> Content {
@@ -238,6 +239,28 @@ mod tests {
             };
             assert_eq!(view.notice(), None);
         }
+    }
+
+    #[test]
+    fn un_word_se_reconoce_se_llame_como_se_llame() {
+        let bytes = docx("<w:p><w:r><w:t>hola</w:t></w:r></w:p>");
+        for name in ["informe.docx", "informe.xlsx", "informe.csv", "informe"] {
+            assert!(matches!(prepared(name, &bytes), Content::Rich(_)), "{name}");
+        }
+        assert!(matches!(prepared("informe.docx", b"texto"), Content::Rows(_)));
+    }
+
+    #[test]
+    fn un_word_cortado_o_danado_lo_dice() {
+        let bytes = docx("<w:p/>");
+        let why = notice(&bytes[..bytes.len() - 30]).expect("un aviso");
+        assert!(
+            why.contains("documento") && why.contains("incompleto"),
+            "{why}"
+        );
+        let broken = zip_of(&[("word/document.xml", "<w:document><w:body>")]);
+        let why = notice(&broken).expect("un aviso");
+        assert!(why.contains("dañado"), "{why}");
     }
 
     #[test]

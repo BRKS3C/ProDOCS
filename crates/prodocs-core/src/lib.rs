@@ -5,12 +5,14 @@ pub mod content;
 pub mod csv;
 pub mod detect;
 pub mod document;
+pub mod docx;
 pub mod edit;
 pub mod grid;
 pub mod hex;
 pub mod home;
 pub mod pdf;
 pub mod recent;
+pub mod rich;
 #[cfg(test)]
 mod sample;
 pub mod save;

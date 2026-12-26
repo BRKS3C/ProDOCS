@@ -492,6 +492,8 @@ export component MainWindow inherits Window {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 4px;
+                    // Los resultados se desplazan enteros: sin hueco, parece que se meten debajo.
+                    padding-bottom: PhoneData.searching ? 8px : 0px;
                     SearchBox {
                         text <=> root.query;
                         // Sin foco en ningún sitio, Atrás no llegaría a la app.

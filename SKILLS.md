@@ -533,8 +533,20 @@ Plantilla para cada receta nueva:
 - **Probarlo**: `tests\android\view-phone-search.ps1`; en `ProDOCS_API37`:
   `-Search 500,357 -Clear 970,357 -Offer 540,498 -Continue 803,1423 -Row 540,640
   -Line 300,525 -Done 940,205 -Save 910,205`, y `-RealDir` con archivos reales.
-- **Ojo**: `adb shell pm clear` hace que al abrir salgan las novedades (la app estaba
-  actualizada y ya no sabe cuáles vio): Atrás las cierra.
+- **Ojo**:
+  - `adb shell pm clear` hace que al abrir salgan las novedades (la app estaba actualizada y ya
+    no sabe cuáles vio): Atrás las cierra.
+  - En el emulador, `input text` pasa por la corrección del teclado físico y cambia palabras
+    («-notas» quedó en « not as»). Con el teclado en pantalla no pasa. En los guiones, buscar
+    por números (`prodocs-prueba-07`).
+  - En Android 8 a 10, `pm grant` después de «no volver a preguntar» deja `appops` en `ignore`:
+    el permiso figura concedido y el recorrido da **0 archivos**. No es la app: conceder desde
+    el aviso o los ajustes, o antes `pm reset-permissions` (solo en un emulador).
+  - `pm grant`/`appops` sin `-s` fallan si hay dos emuladores abiertos.
+- **Android 10**: imagen `system-images;android-29;google_apis;x86_64`, con `sdkmanager` y
+  `avdmanager`; arrancarla con `-port 5556`. Se borra al acabar (ocupa varios GB).
+- **Comprobado**: 2026-12-26 (API 37 con el guion; API 29 a mano: aviso, negar dos veces,
+  ajustes, abrir, editar y guardar).
 
 ## Slint en Android
 

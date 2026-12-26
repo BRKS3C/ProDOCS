@@ -172,12 +172,32 @@ fn searchable() -> Vec<Page> {
     let mut report = [
         text(60, 780, 20, "Informe de turnos del mes"),
         text(60, 730, 14, "Recepción"),
-        text(60, 710, 10, "El turno de noche empieza a las once y termina a las"),
-        text(60, 697, 10, "siete de la mañana. Lo cubre Estefanía Muñoz de lunes"),
+        text(
+            60,
+            710,
+            10,
+            "El turno de noche empieza a las once y termina a las",
+        ),
+        text(
+            60,
+            697,
+            10,
+            "siete de la mañana. Lo cubre Estefanía Muñoz de lunes",
+        ),
         text(60, 684, 10, "a viernes, con un descanso de media hora."),
         text(60, 640, 14, "Cocina"),
-        text(60, 620, 10, "El almuerzo sale a las dos. Berta Gil prepara el menú"),
-        text(60, 607, 10, "y revisa la despensa cada mañana antes de abrir."),
+        text(
+            60,
+            620,
+            10,
+            "El almuerzo sale a las dos. Berta Gil prepara el menú",
+        ),
+        text(
+            60,
+            607,
+            10,
+            "y revisa la despensa cada mañana antes de abrir.",
+        ),
         text(60, 594, 10, "El café se sirve hasta las once."),
     ]
     .concat();
@@ -221,7 +241,13 @@ fn searchable() -> Vec<Page> {
             rotate: 90,
             content: sideways(100, 150, 12, "Nota girada: reunión el viernes"),
         },
-        sheet([SCANNED.to_vec(), hidden(60, 500, 10, "Texto oculto de un escaneo")].concat()),
+        sheet(
+            [
+                SCANNED.to_vec(),
+                hidden(60, 500, 10, "Texto oculto de un escaneo"),
+            ]
+            .concat(),
+        ),
     ]
 }
 

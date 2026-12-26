@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/pdf-ver`
-- **Commit**: `1cbbe11`
+- **Commit**: `5d79c9f`
 - **Qué cambia**: un PDF se abre y se recorre página a página, con ampliación, número de página y
   «Solo lectura». El que no se puede abrir se ve como bytes y dice por qué.
 

@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `fix/toque-dos-dedos`
-- **Commit**: `4ebc793`
+- **Commit**: `141ad27`
 - **Qué cambia**: apoyar dos dedos ya no abre el editor de una línea (ni el aviso de solo
   lectura), ni el de una celda de Excel.
 

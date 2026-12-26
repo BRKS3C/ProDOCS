@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/csv-editar`
-- **Commit**: `3a20481`
+- **Commit**: `27dd761`
 - **Qué cambia**: en un CSV o un TSV se toca una celda, se cambia y se guarda, y del archivo solo
   cambia esa celda. Lo decidido está en `PLANS.md`, «Editar celdas de CSV y TSV».
 

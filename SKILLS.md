@@ -690,7 +690,9 @@ Plantilla para cada receta nueva:
   - Reescribir solo `main` y las etiquetas (`-- main --tags`). Con `-- --all` también se
     reescribe `origin/main` y `--force-with-lease` falla.
   - Las etiquetas de las versiones apuntan a commits que llevan el prompt: sin reescribirlas,
-    seguiría en el historial. Nunca se borran (la *release* pasaría a borrador): se mueven.
+    seguiría en el historial. Nunca se borran (la *release* pasaría a borrador): se mueven. La
+    *release* sigue publicada y con sus archivos, pero GitHub conserva en ella el SHA antiguo
+    (`target_commitish`) y no deja cambiarlo (comprobado el 2026-12-26).
   - Si otra rama viva contiene el prompt, se nombra también (`-- main proto/…`) y se sube con
     su `--force-with-lease`; las ramas ya fusionadas se borran, o el prompt seguiría en ellas.
   - `git merge -F -` no lee la entrada estándar, ni `-F <(…)` funciona en Windows: el mensaje

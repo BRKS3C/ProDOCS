@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/publicar-versiones`
-- **Commit**: `21e39b2`
+- **Commit**: `9961e19`
 - **Qué cambia**: la versión sale de `Cargo.toml` (0.2.0), el APK se firma con la clave propia y
   `tools/publish-release.ps1` publica cada versión como *release*.
 

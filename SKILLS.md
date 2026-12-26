@@ -258,7 +258,10 @@ Plantilla para cada receta nueva:
   - Con archivos en «Recientes», «Abrir archivo» está abajo y `-Button` es otro: `558,2300`
     en el nubia y `540,2231` en `ProDOCS_API37`. La lista se llena antes con `open-with.ps1`.
     Vale también para `edit-save.ps1`, que usa el botón en su último paso.
-  - En `ProDOCS_API37` (1080 × 2400): `view-xlsx.ps1` `-Tab 378,2230 -Search 500,357`;
+  - Lanzarlos con `powershell -NonInteractive`: si falta un parámetro fallan al momento; sin
+    él, PowerShell se queda preguntándolo sin decir nada hasta que vence el tope.
+  - En `ProDOCS_API37` (1080 × 2400): `view-xlsx.ps1` `-Button 540,1610 -Tab 378,2230
+    -Search 500,357` (con «Recientes», `-Button` es el de abajo);
     `edit-xlsx.ps1` `-CellOne 840,756 -CellTwo 840,903 -Done 940,205 -Save 910,205
     -Total 640,903`; `view-files.ps1` `-Search 500,330`; `view-csv.ps1`
     `-Search 500,357 -Cell 250,683`; `edit-csv.ps1` `-CellHours 692,683 -CellShift 535,756

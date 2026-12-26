@@ -462,6 +462,24 @@ Plantilla para cada receta nueva:
   content://media/external/downloads/<id> --grant-read-uri-permission`.
 - **Comprobado**: 2026-12-26 (emulador API 37).
 
+### Probar la actualización sola
+- **Cómo**: en el emulador, con una versión menor compilada sin guardarla: bajar `version` en el
+  `Cargo.toml` de la raíz, `build-apk.ps1 -Fast -Abi arm64-v8a -Out <fuera del repo>` y
+  `git checkout -- Cargo.toml Cargo.lock`. Instalarla (`adb uninstall` antes: es anterior) y
+  abrirla: se actualiza a la publicada.
+  - Sin confirmación: `adb shell appops set app.prodocs REQUEST_INSTALL_PACKAGES allow`; se
+    instala al pulsar Inicio. Con confirmación, sin esa orden.
+  - Volver a empezar: `adb shell pm clear app.prodocs` (olvida lo rechazado y lo pedido).
+  - Sin red: `adb shell cmd connectivity airplane-mode enable`.
+- **Ojo** (visto en Android 17):
+  - Al dar el permiso en Ajustes, Android sigue solo con «¿Actualizar?»: un «atrás» de más la
+    cancela y la versión queda rechazada.
+  - El `PendingIntent` del instalador necesita, desde Android 14,
+    `setPendingIntentCreatorBackgroundActivityStartMode`: sin él, sale «BAL blocked».
+  - Con un «Abrir con», la actividad anterior se detiene **después** de que la nueva esté a la
+    vista: ningún aviso de una que ya no manda puede contar (`prodocs_core::update::Front`).
+- **Comprobado**: 2026-12-26 (emulador API 37).
+
 ## Slint en Android
 
 ### La app: compilar, comprobar y empaquetar

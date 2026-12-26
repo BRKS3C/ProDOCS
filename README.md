@@ -5,7 +5,7 @@
 Una app para Android que abre y edita archivos en el propio móvil.
 
 - **Privacidad**: los archivos no salen del dispositivo. Sin cuenta, sin anuncios y sin
-  telemetría.
+  telemetría. Solo usa Internet para buscar versiones nuevas y descargarlas.
 - **Búsqueda con enfoque**: al buscar, solo se ve la parte del documento que coincide.
 - **Fidelidad al guardar**: lo que no tocas conserva sus bytes originales.
 - **Nada deja de abrirse**: el texto desconocido se abre como texto y el resto, como vista
@@ -19,6 +19,8 @@ Una app para Android que abre y edita archivos en el propio móvil.
 | Texto | Verlo, buscar y editarlo |
 | Cualquier otro | Verlo como hexadecimal |
 
+Lo que abres queda en «Recientes», para volver a ello sin buscarlo otra vez.
+
 Vienen más formatos (CSV, PDF, Word y Markdown).
 
 ## Instalación
@@ -30,6 +32,9 @@ Necesitas Android 8 o posterior en un móvil de 64 bits (casi todos los de los �
    [página de versiones](https://github.com/BRKS3C/ProDOCS/releases).
 2. Ábrelo en el móvil. La primera vez, Android te pedirá permiso para instalar apps desde el
    navegador o el gestor de archivos que uses.
+
+A partir de ahí **se actualiza sola**. La primera vez, Android te pide permiso para que ProDOCS
+instale su versión nueva.
 
 ## Avisos de terceros
 

@@ -6,6 +6,7 @@ mod copy;
 mod docx;
 mod markdown;
 mod pdf;
+mod picture;
 mod recents;
 mod two_fingers;
 mod update;

@@ -7,6 +7,7 @@ use crate::detect::{Encoding, Kind, detect};
 use crate::document::{Bytes, Document, size_text};
 use crate::edit::{EditError, Fragment, encode_change};
 use crate::hex;
+use crate::picture::Picture;
 use crate::rich::RichDoc;
 use crate::text::{Place, TextLayout, decode};
 
@@ -33,6 +34,8 @@ pub struct View {
     notice: Option<String>,
     /// El mismo texto con formato, si lo tiene: un Markdown.
     formatted: Option<RichDoc>,
+    /// La imagen que es, si se puede ver: se enseña en lugar de sus bytes.
+    picture: Option<Picture>,
 }
 
 /// El contenido en un momento dado, para guardarlo mientras se sigue usando.
@@ -89,6 +92,7 @@ impl View {
             on_disk,
             notice: None,
             formatted: None,
+            picture: None,
         }
     }
 
@@ -104,6 +108,20 @@ impl View {
     /// Entrega la vista con formato: desde ahora la tiene quien la enseña.
     pub fn take_formatted(&mut self) -> Option<RichDoc> {
         self.formatted.take()
+    }
+
+    /// Este archivo es una imagen y así se ve.
+    pub fn set_picture(&mut self, picture: Picture) {
+        self.picture = Some(picture);
+    }
+
+    /// Entrega la imagen: desde ahora la tiene quien la enseña.
+    pub fn take_picture(&mut self) -> Option<Picture> {
+        self.picture.take()
+    }
+
+    pub fn picture(&self) -> Option<&Picture> {
+        self.picture.as_ref()
     }
 
     /// Se puede escribir en el archivo: si es texto, se puede editar.

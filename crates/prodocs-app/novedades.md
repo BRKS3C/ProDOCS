@@ -4,6 +4,12 @@
 actualizarse y `tools/publish-release.ps1` saca de aquí las notas de la versión: se escriben para
 quien usa la app, sin decir con qué está hecha. -->
 
+## 0.12.0
+
+- Las imágenes (PNG, JPEG, GIF, WebP y BMP) se ven como imágenes: enteras al abrirlas, con dos
+  dedos se amplían y las fotos salen derechas. Solo se ven, no se cambian; de las animadas, el
+  primer fotograma.
+
 ## 0.11.0
 
 - El botón «Actualizar» brilla de vez en cuando, para que se vea que hay una versión nueva.

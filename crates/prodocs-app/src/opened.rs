@@ -9,7 +9,10 @@ use prodocs_core::content::{Content, prepare};
 use prodocs_core::document::{Document, failure_text};
 use slint::ComponentHandle;
 
-use crate::{BookData, DocData, MainWindow, OpenedData, PdfData, book, doc, pdf, viewer};
+use crate::{
+    BookData, DocData, MainWindow, OpenedData, PdfData, PictureData, book, doc, pdf, picture,
+    viewer,
+};
 
 /// Se está leyendo un archivo que ha llegado de otra app.
 pub fn opening(ui: &MainWindow) -> i32 {
@@ -50,9 +53,14 @@ fn show_content(ui: &MainWindow, result: io::Result<Content>) {
     match result {
         Ok(Content::Rows(mut view)) => {
             set(ui, view.name(), "");
-            match view.take_formatted() {
-                Some(formatted) => doc::show_markdown(ui, view, formatted),
-                None => viewer::show(ui, view),
+            // Una imagen se ve ella, y no sus bytes.
+            if let Some(found) = view.take_picture() {
+                picture::show(ui, found);
+            } else {
+                match view.take_formatted() {
+                    Some(formatted) => doc::show_markdown(ui, view, formatted),
+                    None => viewer::show(ui, view),
+                }
             }
             ui.global::<OpenedData>().set_viewing(true);
         }
@@ -114,6 +122,7 @@ fn set(ui: &MainWindow, title: &str, detail: &str) {
     viewer::release(ui);
     ui.global::<BookData>().invoke_close();
     ui.global::<PdfData>().invoke_close();
+    ui.global::<PictureData>().invoke_close();
     ui.global::<DocData>().invoke_close();
     let data = ui.global::<OpenedData>();
     data.set_viewing(false);

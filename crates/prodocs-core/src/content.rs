@@ -1,6 +1,6 @@
 //! Qué se enseña de un archivo, mirando lo que lleva dentro: un libro de Excel como hoja de
-//! cálculo, un documento de Word con su formato, un PDF por sus páginas y lo demás, como texto o
-//! en hexadecimal. Solo un CSV, un TSV o un Markdown necesitan además que el nombre o el tipo lo
+//! cálculo, un documento de Word con su formato, un PDF por sus páginas, una imagen como imagen
+//! y lo demás, como texto o en hexadecimal. Solo un CSV, un TSV o un Markdown necesitan además que el nombre o el tipo lo
 //! sugieran: por dentro son un texto como otro.
 
 use crate::book::Book;
@@ -9,12 +9,13 @@ use crate::document::Document;
 use crate::docx;
 use crate::markdown;
 use crate::pdf::{self, PdfFile, Sniff};
+use crate::picture;
 use crate::rich::{RichDoc, RichFile};
 use crate::view::View;
 use crate::xlsx::{self, Workbook};
 
 pub enum Content {
-    /// Texto o binario, fila a fila.
+    /// Texto o binario, fila a fila. Una imagen va aquí también, con la imagen dentro.
     Rows(View),
     Book(Book),
     Pdf(PdfFile),
@@ -31,6 +32,9 @@ impl From<View> for Content {
 /// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro, un documento,
 /// un PDF o una tabla que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
 pub fn prepare(document: Document, width: usize) -> Content {
+    if let Some(format) = picture::sniff(&document.bytes) {
+        return pictured(document, width, format);
+    }
     let sniffed = pdf::sniff(&document.bytes);
     if sniffed != Sniff::Other {
         match PdfFile::open(document.name.clone(), document.bytes.clone()) {
@@ -80,6 +84,17 @@ fn rows(document: Document, width: usize, why: Option<String>) -> Content {
     let mut view = View::new(document, width);
     if let Some(why) = why {
         view.set_notice(why);
+    }
+    Content::Rows(view)
+}
+
+/// Una imagen: se ve ella y, si no se puede, sus bytes diciendo por qué.
+fn pictured(document: Document, width: usize, format: picture::Format) -> Content {
+    let read = picture::read(&document.bytes, format);
+    let mut view = View::new(document, width);
+    match read {
+        Ok(picture) => view.set_picture(picture),
+        Err(error) => view.set_notice(error.notice()),
     }
     Content::Rows(view)
 }

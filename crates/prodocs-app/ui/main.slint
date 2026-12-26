@@ -7,11 +7,13 @@ import { Grid, Span } from "grid.slint";
 import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
 import { BookCellData, BookColumn, BookData, BookMerge, BookView, FoundSheet } from "book.slint";
 import { PdfData, PdfPage, PdfView } from "pdf.slint";
+import { PictureData, PictureView } from "picture.slint";
 import { DocCell, DocData, DocRow, DocText, DocView } from "doc.slint";
 
 export { Theme, Grid, Span, ViewerData, ViewerRow, RecentsData, RecentRow }
 export { BookCellData, BookColumn, BookData, BookMerge, FoundSheet }
 export { PdfData, PdfPage }
+export { PictureData }
 export { DocCell, DocData, DocRow, DocText }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
@@ -40,6 +42,7 @@ export global OpenedData {
         ViewerData.close();
         BookData.close();
         PdfData.close();
+        PictureData.close();
         DocData.close();
     }
 }
@@ -332,7 +335,8 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if OpenedData.viewing && (!PdfData.open || PdfData.searching): HorizontalLayout {
+                // En una imagen no hay en qué buscar.
+                if OpenedData.viewing && !PictureData.open && (!PdfData.open || PdfData.searching): HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 4px;
@@ -348,6 +352,7 @@ export component MainWindow inherits Window {
                 if OpenedData.viewing: Text {
                     height: 24px;
                     text: BookData.open ? BookData.description
+                        : PictureData.open ? PictureData.description
                         : DocData.open ? DocData.description
                         : !PdfData.open ? ViewerData.description
                         : PdfData.summary != "" ? PdfData.summary : PdfData.description;
@@ -371,7 +376,8 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if OpenedData.viewing && !BookData.open && !PdfData.open && !DocData.open: FileView {
+                if OpenedData.viewing && !BookData.open && !PdfData.open && !DocData.open
+                        && !PictureData.open: FileView {
                     vertical-stretch: 1;
                     char-width: root.char-width;
                 }
@@ -385,6 +391,10 @@ export component MainWindow inherits Window {
                 }
 
                 if OpenedData.viewing && DocData.open: DocView {
+                    vertical-stretch: 1;
+                }
+
+                if OpenedData.viewing && PictureData.open: PictureView {
                     vertical-stretch: 1;
                 }
 

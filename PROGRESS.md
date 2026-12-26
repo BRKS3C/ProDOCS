@@ -5,19 +5,26 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 ## Estado actual
 
-- **Fase**: 4 terminada, con edición de Excel. Toca la fase 5 (CSV primero).
-- **Último hito**: **publicada la 0.2.0** en las *releases* del repositorio
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>). Cada cambio de la app que llegue a
-  `main` se publica como versión nueva.
+- **Fase**: 4 terminada. Toca la fase 5 (CSV primero).
+- **Último hito**: **publicada la 0.3.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): la app se actualiza sola, hay
+  «Recientes», los archivos que no llegan se explican y ya no está la hoja de ejemplo. Cada
+  cambio de la app que llegue a `main` se publica como versión nueva.
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: el selector, «Abrir con», el visor, la edición, la vista de Excel y la búsqueda en
-  ella funcionan en el nubia (2026-12-25). Sus coordenadas, en `SKILLS.md`, «Probar en el móvil».
-- **Por probar por ti**: el pellizco con tus dedos en el móvil. Allí solo se ha comprobado con
-  toques inyectados que reduce al 50 %; ampliar, con los tests y el emulador.
-- **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (no estaba
-  conectado; en el emulador funciona). Proton Drive no deja escribir desde otras apps: la copia
-  queda en el móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
+- **Móvil**: está instalada la 0.3.0 publicada. **La próxima versión** pedirá una vez permiso
+  para «instalar apps desconocidas»; con él, las siguientes se instalan solas al salir de la app.
+- **Por probar por ti**:
+  - La actualización en tu móvil, cuando salga la siguiente versión (comprobada entera en el
+    emulador, no en el móvil).
+  - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
+    Mira si se abre en la propia app de Proton Drive y, si es así, márcalo disponible sin
+    conexión.
+  - El pellizco con tus dedos. En el móvil solo se ha comprobado con toques inyectados que
+    reduce al 50 %.
+- **Por probar en el móvil**: «Guardar una copia» con un cuadrante de Proton Drive (en el
+  emulador funciona). Proton Drive no deja escribir desde otras apps: la copia queda en el
+  móvil y, si la quieres en Proton Drive, hay que subirla desde su app.
 - **Pendiente de tu permiso**: `tests/android/view-files.ps1` falla en el móvil («se esperaban
   500 filas y hay 700») aunque la app está bien: cuenta filas de pantalla y da por hecho dos por
   línea, como en el emulador; en el nubia son tres. Propuesta: que cuente las **líneas** del
@@ -39,8 +46,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/14f-actualizarse-sola.md`. El índice está en
-  `prompts/README.md`.
+- **Siguiente paso**: `prompts/15-csv-ver.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -73,6 +79,27 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 14f: se actualiza sola, recientes y adiós a la hoja de ejemplo
+
+Publicada la **0.3.0**. Pedido por el usuario junto con el prompt:
+
+- **Hoja de ejemplo quitada**: opción, pantalla, sus tests y el guion que la medía.
+- **Recientes**: hasta 10 en el inicio. Del selector se conserva el permiso y se relee el
+  original; de «Abrir con» se guarda una copia privada. Se quitan con su aspa.
+- **Actualización sola** (prompt 14f): busca, descarga, comprueba e instala sin perder nada. Qué
+  se eligió, en `PLANS.md`, «Actualizaciones»; cómo probarlo, en `SKILLS.md`.
+- **Archivo que no llega** (visto en el móvil): un archivo de Proton Drive se quedaba en
+  «Abriendo…» y acababa en «ya no está». Ahora se explica. El fallo de entregarlo es de Proton.
+- **Fallos encontrados al probar y arreglados**: el aviso del instalador bloqueado por Android
+  («BAL») y, más serio, que un «Abrir con» instalara la versión nueva recién abierto el archivo.
+- **Cuidado con el móvil**: un guion improvisado, sin la protección de `input.ps1`, dio un toque
+  en la pantalla de inicio. Anotado en `MEMORY.md`. La lista de recientes apareció vacía una vez
+  mientras el móvil estaba en uso; en el emulador, con la misma secuencia, se conserva.
+- **Tests**: 456 en verde; informes `tests/reports/2026-12-26-*` (quitar la hoja, recientes,
+  archivo que no llega y actualizarse sola). En el emulador, la 0.2.9 se actualizó a la 0.3.0
+  publicada.
+- **Siguiente**: `prompts/15-csv-ver.md`.
 
 ### 2026-12-26 — Prompt 14e: las versiones se publican en GitHub
 

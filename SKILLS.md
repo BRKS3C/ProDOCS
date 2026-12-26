@@ -253,6 +253,8 @@ Plantilla para cada receta nueva:
     guion, solo las suyas). `open-with.ps1` no pide ninguna.
     Para `edit-xlsx.ps1`: `-CellOne 962,812 -CellTwo 962,980 -Done 953,183 -Save 951,181
     -Total 610,979`.
+  - Con archivos en «Recientes», «Abrir archivo» está abajo y `-Button` es otro: `558,2300`
+    en el nubia y `540,2231` en `ProDOCS_API37`. La lista se llena antes con `open-with.ps1`.
   - Pasan uno detrás de otro, nunca a la vez: todos usan la pantalla y la misma carpeta del
     móvil, y la borran al acabar.
 - **Comprobado**: 2026-12-25 (los cinco guiones).

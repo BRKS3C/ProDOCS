@@ -4,6 +4,7 @@
 mod book;
 mod copy;
 mod recents;
+mod two_fingers;
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;

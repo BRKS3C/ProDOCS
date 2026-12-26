@@ -14,4 +14,5 @@ zip.workspace = true
 quick-xml.workspace = true
 serde_json.workspace = true
 hayro.workspace = true
+image.workspace = true
 pulldown-cmark.workspace = true

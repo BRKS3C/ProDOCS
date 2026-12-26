@@ -125,7 +125,7 @@ Todo lo que ProDOCS debe abrir y editar a largo plazo. Falta decidir el orden.
 | Hojas de cálculo y datos | XLSX, XLSB, ODS, XLS, XLSM (macros), CSV, JSON, SQLite, Parquet, Power BI (.pbix, solo lectura), Jupyter | **primero** (caso real de R2) |
 | Código y configuración | Unos 70 lenguajes con resaltado; diagramas Mermaid y Graphviz | por decidir |
 | Partituras | MusicXML/MXL, MuseScore, Guitar Pro 3–7, MIDI, ABC; reproducción y edición | por decidir |
-| Imágenes | PNG, JPEG, GIF, WebP, AVIF, JXL, HEIC, RAW, TIFF, PSD, SVG (editor vectorial); OCR | por decidir |
+| Imágenes | PNG, JPEG, GIF, WebP, AVIF, JXL, HEIC, RAW, TIFF, PSD, SVG (editor vectorial); OCR | ver PNG, JPEG, GIF, WebP y BMP, hecho (2026-12-26) |
 | Audio y vídeo | Formatos web más MKV, MOV, AVI y otros; subtítulos; listas de reproducción | por decidir |
 | Contraseñas | KeePass (.kdbx): desbloquear, editar y guardar, códigos TOTP | por decidir |
 | Contactos y calendarios | VCF e ICS, editados en formulario | por decidir |
@@ -462,6 +462,28 @@ Hecho el 2026-12-26 (`prodocs-core`, `pdf.rs` y `pdf/layout.rs`; en la app, `pdf
 - **Tiempo por página** a 1116 píxeles de ancho, en el PC: texto, 4-10 ms; un dibujo de 4.000
   curvas, 27 ms; un escaneo a 300 puntos por pulgada, 13 ms. En el emulador, un PDF de 300 páginas se
   prepara en menos de 10 ms y la memoria no pasa de 90 MB, ampliado incluido.
+
+## Ver imágenes
+
+Hecho el 2026-12-26 (`prodocs-core`, `picture.rs`; en la app, `picture.rs` y `picture.slint`).
+Elegido por Claude al implementarlo (se puede cambiar):
+
+- **Qué se ve**: PNG, JPEG, GIF, WebP y BMP, reconocidos por cómo empiezan (con la cabecera
+  entera), se llamen como se llamen. Solo se ven: «Solo lectura», sin caja de búsqueda.
+- **Con qué se descodifican**: la crate [`image`](https://github.com/image-rs/image) (Rust; MIT o
+  Apache-2.0), que la app ya llevaba por dentro para PNG y JPEG.
+- **Vista**: entera y en medio; con dos dedos, hasta que cada punto de la imagen ocupe dos de la
+  pantalla (entre 5 y 40 veces), y con un dedo se desplaza. Debajo del nombre, formato, medidas y
+  tamaño. Lo que deja ver a través va sobre gris claro.
+- **Orientación**: la de los datos de la cámara (EXIF).
+- **Lo que no se puede ver** se queda en sus bytes y dice por qué: cortada o dañada (un JPEG sin
+  su final cuenta como cortado), o demasiado grande: descodificada ocuparía más de 384 MB (unos
+  128 megapíxeles en color).
+- **Las grandes** (más de 16 megapíxeles o más de 8192 de lado) se ven reducidas y lo dice: así
+  la foto a la vista no pasa de 64 MB.
+- **Animadas** (GIF, PNG y WebP): solo el primer fotograma, y lo dice.
+- **Todavía no**: animarlas, pasar a la imagen de al lado, girar a mano, HEIC, AVIF, TIFF, SVG,
+  RAW, y los perfiles de color (una foto en Display P3 se ve algo más apagada).
 
 ## Ver Word (DOCX)
 

@@ -31,6 +31,8 @@ android_logger = { version = "0.15", default-features = false }
 serde_json = "1"
 # Markdown. La misma que usa Slint para el texto con aspecto: no engorda la app.
 pulldown-cmark = { version = "0.13", default-features = false }
+# Imágenes, descodificadas en Rust. Solo estos formatos.
+image = { version = "0.25", default-features = false, features = ["bmp", "gif", "jpeg", "png", "webp"] }
 # PDF: lo interpreta y lo dibuja, todo en Rust.
 hayro = "0.10.0"
 

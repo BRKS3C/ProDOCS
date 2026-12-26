@@ -783,6 +783,24 @@ Plantilla para cada receta nueva:
     repetidos por su posición.
 - **Comprobado**: 2026-12-26 (tests y emulador).
 
+### Ver una imagen
+- **Cuándo**: `prodocs-core/src/picture.rs`; en la app, `src/picture.rs` y `ui/picture.slint`.
+- **Cómo**: la crate `image` (solo `bmp`, `gif`, `jpeg`, `png`, `webp`). La imagen va dentro de la
+  `View` de sus bytes (`set_picture`/`take_picture`), como el Markdown con formato; así
+  `Content` no cambia. Antes de reservar memoria se miran `dimensions()` y `total_bytes()` del
+  descodificador; la orientación de la cámara la da `decoder.orientation()`.
+- **Ojo** (`image` 0.25.10):
+  - Un JPEG cortado **se descodifica a medias sin error** (`zune-jpeg` no es estricto): se
+    comprueba que tenga su final (`0xFF 0xD9`) después del comienzo de los datos.
+  - Reducir con `thumbnail_exact` (no `resize`, que reserva otra imagen de `f32`), y girar
+    después, sobre la pequeña.
+  - Con solo la marca («BM», «GIF89a») un texto pasaría por imagen, y un PNG de 16 bytes es el
+    ejemplo de binario de varios tests: `sniff` pide la cabecera entera.
+  - En Android, `tests\android\view-image.ps1 -Serial <serie> -Button x,y` (el botón de abrir
+    **con «Recientes» a la vista**). La foto grande se genera con
+    `cargo run --release -p prodocs-tests --example image_fixtures -- foto <archivo> [ancho alto]`.
+- **Comprobado**: 2026-12-26 (tests y emulador).
+
 ## Git y GitHub
 
 ### Flujo de trabajo de una función nueva (regla de oro)

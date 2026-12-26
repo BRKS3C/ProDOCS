@@ -10,5 +10,6 @@ mod markdown;
 mod news;
 mod notices;
 mod pdf;
+mod picture;
 mod version;
 mod xlsx;

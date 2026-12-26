@@ -50,6 +50,21 @@ Los de `documents/pdf/` los genera `cargo run -p prodocs-tests --example pdf_fix
 | `documents/pdf/busqueda.pdf` | Del proyecto | Del proyecto | Para buscar: títulos, párrafos y una tabla; palabras partidas y dos columnas; una página girada y un escaneo con su texto oculto |
 | `documents/pdf/sin-texto.pdf` | Del proyecto | Del proyecto | Dos páginas sin ninguna letra: un escaneo y un rectángulo |
 
+Los de `images/` los genera `cargo run -p prodocs-tests --example image_fixtures`
+(`examples/image_fixtures.rs`): dibujos de colores lisos, sin nada real. El de «cuatro cuartos»
+es de 60 × 40: arriba rojo y verde, abajo azul y blanco. Sirven a `integration/` y a los tests de
+la interfaz.
+
+| Archivo | Origen | Licencia | Qué caso cubre |
+| --- | --- | --- | --- |
+| `images/png/colores.png`, `jpeg/colores.jpg`, `gif/colores.gif`, `webp/colores.webp`, `bmp/colores.bmp` | Del proyecto | Del proyecto | Los cuatro cuartos en cada formato que se ve |
+| `images/jpeg/girada.jpg` | Del proyecto | Del proyecto | Los cuartos guardados de lado, con la orientación en sus datos (EXIF) |
+| `images/gif/animada.gif` | Del proyecto | Del proyecto | Dos fotogramas: rojo y azul |
+| `images/png/transparente.png` | Del proyecto | Del proyecto | Mitad roja y mitad transparente |
+| `images/png/grande.png` | Del proyecto | Del proyecto | 4200 × 4200 en gris: se ve reducida |
+| `images/png/enorme.png` | Del proyecto | Del proyecto | Dice medir 40.000 × 40.000 (cabecera y poco más) |
+| `images/png/rota.png`, `jpeg/rota.jpg` | Del proyecto | Del proyecto | Cortadas a medias |
+
 Los de `documents/docx/` los genera `cargo run -p prodocs-tests --example docx_fixtures`
 (`examples/docx_fixtures.rs`), con textos y nombres inventados. Sirven a `integration/` y a los
 tests de la interfaz.

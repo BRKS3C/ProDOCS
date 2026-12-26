@@ -1,0 +1,151 @@
+import { Theme } from "theme.slint";
+
+/// La imagen abierta. La rellena la lógica en Rust.
+export global PictureData {
+    in-out property <bool> open;
+    /// Qué se está viendo.
+    in-out property <string> description;
+    /// Lo que no se está viendo tal como es; vacío si no hay nada que decir.
+    in-out property <string> note;
+    in-out property <image> picture;
+    /// Deja ver lo que tiene detrás.
+    in-out property <bool> transparent;
+    /// 1 es entera en la pantalla.
+    in-out property <float> zoom: 1;
+    in-out property <length> offset-x;
+    in-out property <length> offset-y;
+
+    /// Ha terminado un gesto con dos dedos.
+    callback zoomed();
+
+    /// Suelta el archivo.
+    public function close() {
+        self.open = false;
+        self.description = "";
+        self.note = "";
+        self.picture = @image-url("");
+        self.transparent = false;
+        self.zoom = 1;
+        self.offset-x = 0px;
+        self.offset-y = 0px;
+    }
+}
+
+/// La imagen, entera al abrirla. Con dos dedos se amplía y con uno se desplaza.
+export component PictureView inherits Rectangle {
+    property <float> zoom: PictureData.zoom;
+    property <float> start-zoom;
+    property <float> spread;
+    property <float> last-scale;
+    // Qué punto de la imagen, medido al 100 %, había entre los dedos al empezar.
+    property <length> held-x;
+    property <length> held-y;
+
+    // Lo que ocupa al 100 %: todo lo que se pueda sin deformarse.
+    property <float> fit: min(self.width / 1px / max(1, PictureData.picture.width),
+        self.height / 1px / max(1, PictureData.picture.height));
+    property <length> fit-width: PictureData.picture.width * self.fit * 1px;
+    property <length> fit-height: PictureData.picture.height * self.fit * 1px;
+    // Hasta que cada punto de la imagen ocupe dos de la pantalla, y al menos cinco veces.
+    property <float> max-zoom: clamp(2 / max(0.001, self.fit * (1px / 1phx)), 5, 40);
+
+    // La vista no se sale de lo que hay.
+    pure function within(offset: length, view: length, total: length) -> length {
+        return clamp(offset, min(0px, view - total), 0px);
+    }
+    // Más pequeña que la vista, va en medio.
+    pure function margin(view: length, size: length) -> length {
+        return max(0px, (view - size) / 2);
+    }
+    function keep-inside() {
+        PictureData.zoom = clamp(PictureData.zoom, 1.0, root.max-zoom);
+        PictureData.offset-x = root.within(PictureData.offset-x, root.width, root.fit-width * root.zoom);
+        PictureData.offset-y = root.within(PictureData.offset-y, root.height, root.fit-height * root.zoom);
+    }
+
+    // Al girar el móvil.
+    changed width => { root.keep-inside(); }
+    changed height => { root.keep-inside(); }
+
+    background: Theme.field;
+    clip: true;
+
+    body := Flickable {
+        content-width: max(root.width, root.fit-width * root.zoom);
+        content-height: max(root.height, root.fit-height * root.zoom);
+        content-x <=> PictureData.offset-x;
+        content-y <=> PictureData.offset-y;
+    }
+
+    Rectangle {
+        x: root.margin(root.width, self.width) + body.content-x;
+        y: root.margin(root.height, self.height) + body.content-y;
+        width: root.fit-width * root.zoom;
+        height: root.fit-height * root.zoom;
+        // Para que lo que deja ver a través no se pierda con el tema oscuro.
+        background: PictureData.transparent ? #d0d0d0 : transparent;
+        accessible-role: image;
+        accessible-label: "Imagen";
+
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: PictureData.picture;
+            image-fit: fill;
+        }
+    }
+
+    // Encima: los toques con un dedo pasan de largo hasta lo que se desplaza.
+    gesture := ScaleRotateGestureHandler {
+        started => {
+            // Que no siga moviéndose sola por el dedo que la había lanzado.
+            body.scroll-to({ x: -body.content-x, y: -body.content-y }, ScrollBehavior.instant);
+            root.start-zoom = root.zoom;
+            root.spread = 1;
+            root.last-scale = 1;
+            root.held-x = (self.center.x - PictureData.offset-x
+                - root.margin(root.width, root.fit-width * root.zoom)) / root.zoom;
+            root.held-y = (self.center.y - PictureData.offset-y
+                - root.margin(root.height, root.fit-height * root.zoom)) / root.zoom;
+        }
+
+        updated => {
+            // `scale` multiplica en cada paso lo que los dedos se han abierto sumando: de él se
+            // saca cuánto se han abierto de verdad desde que empezó el gesto.
+            root.spread += self.scale / root.last-scale - 1;
+            root.last-scale = self.scale;
+            PictureData.zoom = clamp(root.start-zoom * root.spread, 1.0, root.max-zoom);
+            PictureData.offset-x = root.within(
+                self.center.x - root.held-x * root.zoom
+                    - root.margin(root.width, root.fit-width * root.zoom),
+                root.width, root.fit-width * root.zoom);
+            PictureData.offset-y = root.within(
+                self.center.y - root.held-y * root.zoom
+                    - root.margin(root.height, root.fit-height * root.zoom),
+                root.height, root.fit-height * root.zoom);
+        }
+
+        ended => { PictureData.zoomed(); }
+        cancelled => { PictureData.zoomed(); }
+    }
+
+    if PictureData.note != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 12px;
+        width: min(parent.width - 16px, words.preferred-width + 24px);
+        height: 28px;
+        border-radius: 14px;
+        background: #000000b0;
+
+        words := Text {
+            width: parent.width;
+            height: parent.height;
+            text: PictureData.note;
+            color: white;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+}

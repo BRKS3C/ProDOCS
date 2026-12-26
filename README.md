@@ -19,12 +19,12 @@ Una app para Android que abre y edita archivos en el propio móvil.
 | CSV y TSV | Verlo como tabla, buscar con enfoque y editar celdas |
 | PDF | Verlo página a página, ampliarlo y buscar con enfoque (solo lectura) |
 | Word (`.docx`) | Leerlo con sus títulos, listas y tablas, y buscar con enfoque (solo lectura) |
+| Markdown | Leerlo con formato, buscar por secciones y editar su texto |
+| Imágenes (PNG, JPEG, GIF, WebP y BMP) | Verlas y ampliarlas (solo lectura; de las animadas, el primer fotograma) |
 | Texto | Verlo, buscar y editarlo |
 | Cualquier otro | Verlo como hexadecimal |
 
 Lo que abres queda en «Recientes», para volver a ello sin buscarlo otra vez.
-
-Vienen más cosas: ver Markdown.
 
 ## Instalación
 

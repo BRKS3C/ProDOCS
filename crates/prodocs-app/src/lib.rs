@@ -15,6 +15,7 @@ mod grid;
 pub mod news;
 pub mod opened;
 pub mod pdf;
+pub mod picture;
 pub mod recents;
 #[cfg(test)]
 mod ui_tests;
@@ -37,6 +38,7 @@ pub fn new_window() -> Result<MainWindow, slint::PlatformError> {
     viewer::connect(&ui);
     book::connect(&ui);
     pdf::connect(&ui);
+    picture::connect(&ui);
     doc::connect(&ui);
     Ok(ui)
 }
@@ -474,18 +476,29 @@ fn read_in_background(
                     if writable {
                         view.allow_saving();
                     }
-                    match view.formatted() {
-                        Some(doc) => log::info!(
-                            "Markdown preparado: {} piezas y {} filas en {} ms",
-                            doc.len(),
-                            view.rows(),
+                    if let Some(picture) = view.picture() {
+                        log::info!(
+                            "imagen preparada: {} x {}, a la vista {} x {}, en {} ms",
+                            picture.width,
+                            picture.height,
+                            picture.shown_width,
+                            picture.shown_height,
                             started.elapsed().as_millis()
-                        ),
-                        None => log::info!(
-                            "vista preparada: {} filas en {} ms",
-                            view.rows(),
-                            started.elapsed().as_millis()
-                        ),
+                        );
+                    } else {
+                        match view.formatted() {
+                            Some(doc) => log::info!(
+                                "Markdown preparado: {} piezas y {} filas en {} ms",
+                                doc.len(),
+                                view.rows(),
+                                started.elapsed().as_millis()
+                            ),
+                            None => log::info!(
+                                "vista preparada: {} filas en {} ms",
+                                view.rows(),
+                                started.elapsed().as_millis()
+                            ),
+                        }
                     }
                 }
                 Content::Book(book) => {

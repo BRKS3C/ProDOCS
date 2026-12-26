@@ -86,7 +86,7 @@ New-Big $over 8500000
 $failures = @()
 # Comprobaciones hechas: si no son todas, la prueba no vale aunque nada haya fallado.
 $script:checks = 0
-$expectedChecks = 11
+$expectedChecks = 12
 $savedTags = @{}
 foreach ($tag in 'ProDOCS', 'RustStdoutStderr', 'DEBUG', 'libc') {
     $savedTags[$tag] = "$(& $adb -s $Serial shell getprop log.tag.$tag)".Trim()
@@ -160,7 +160,7 @@ function Tap-Expecting([int[]]$At, [string]$Expect, [string]$What, [int]$Seconds
     $since = Get-Since
     Send-Input tap $At[0] $At[1]
     $lines = Wait-Log $since $Expect $Seconds
-    if ($lines -match $Expect) { $script:checks++; Write-Output $What; return $lines }
+    if ($lines -match $Expect) { $script:checks++; Write-Host $What; return $lines }
     $script:failures += "$What : no llega '$Expect' ($($lines -join ' | '))"
     return $lines
 }

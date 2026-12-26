@@ -1,19 +1,109 @@
 //! El recorrido de las carpetas donde se busca.
 
-use std::path::PathBuf;
-use std::sync::atomic::AtomicBool;
+use std::collections::VecDeque;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant, UNIX_EPOCH};
 
 use super::Found;
 
 /// Cuántos archivos van, como mucho, en cada tanda.
 pub const BATCH: usize = 500;
 
+/// Lo que se hace esperar a lo ya encontrado cuando no se llena una tanda.
+const PAUSE: Duration = Duration::from_millis(100);
+
+/// Una carpeta por recorrer.
+struct Folder {
+    path: Arc<Path>,
+    /// Es uno de los almacenamientos: su carpeta `Android` es la del sistema.
+    root: bool,
+    /// Es esa carpeta `Android`.
+    android: bool,
+}
+
 /// Recorre `roots` (los almacenamientos del teléfono) y entrega los archivos por tandas, según
 /// los va encontrando. Se salta lo oculto, `Android/data` y `Android/obb`, y no entra por los
 /// enlaces a carpetas, que pueden dar vueltas. Lo que no se deja leer se deja atrás. En cuanto
 /// `cancel` es cierto, para y no entrega nada más.
 pub fn walk(roots: &[PathBuf], cancel: &AtomicBool, mut deliver: impl FnMut(Vec<Found>)) {
-    todo!()
+    let cancelled = || cancel.load(Ordering::Relaxed);
+    // Por niveles: lo que está más a mano sale primero.
+    let mut pending: VecDeque<Folder> = roots
+        .iter()
+        .map(|root| Folder {
+            path: root.as_path().into(),
+            root: true,
+            android: false,
+        })
+        .collect();
+    let mut batch = Vec::new();
+    let mut delivered = Instant::now();
+
+    while let Some(folder) = pending.pop_front() {
+        if cancelled() {
+            return;
+        }
+        let Ok(entries) = fs::read_dir(&folder.path) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            if cancelled() {
+                return;
+            }
+            let name = entry.file_name();
+            if name.as_encoded_bytes().starts_with(b".") {
+                continue;
+            }
+            let Ok(kind) = entry.file_type() else {
+                continue;
+            };
+            if kind.is_dir() {
+                let private = folder.android
+                    && (name.eq_ignore_ascii_case("data") || name.eq_ignore_ascii_case("obb"));
+                if !private {
+                    pending.push_back(Folder {
+                        path: entry.path().into(),
+                        root: false,
+                        android: folder.root && name.eq_ignore_ascii_case("Android"),
+                    });
+                }
+                continue;
+            }
+            // De un enlace cuenta a dónde lleva; si es a una carpeta, no se entra.
+            let metadata = if kind.is_symlink() {
+                fs::metadata(entry.path())
+            } else {
+                entry.metadata()
+            };
+            let Ok(metadata) = metadata else {
+                continue;
+            };
+            if !metadata.is_file() {
+                continue;
+            }
+            let modified = metadata.modified().unwrap_or(UNIX_EPOCH);
+            batch.push(Found::new(
+                folder.path.clone(),
+                name,
+                metadata.len(),
+                modified,
+            ));
+            if batch.len() >= BATCH {
+                deliver(std::mem::take(&mut batch));
+                delivered = Instant::now();
+            }
+        }
+        if !batch.is_empty() && delivered.elapsed() >= PAUSE && !cancelled() {
+            deliver(std::mem::take(&mut batch));
+            delivered = Instant::now();
+        }
+    }
+    if !batch.is_empty() && !cancelled() {
+        deliver(batch);
+    }
 }
 
 #[cfg(test)]
@@ -143,8 +233,10 @@ mod tests {
     #[test]
     fn a_link_that_goes_round_in_circles_is_not_followed() {
         let root = tree(&["a/uno.txt", "dos.txt"]);
-        link_folder(root.path(), &root.path().join("a/vuelta"));
-        link_folder(&root.path().join("a"), &root.path().join("a/a sí misma"));
+        // Sin barras `/` en las rutas: `mklink` las toma por opciones.
+        let a = root.path().join("a");
+        link_folder(root.path(), &a.join("vuelta"));
+        link_folder(&a, &a.join("a sí misma"));
         assert_eq!(relative(root.path()), vec!["a/uno.txt", "dos.txt"]);
     }
 
@@ -214,11 +306,18 @@ mod tests {
     fn it_delivers_in_batches() {
         let root = many_files(2 * BATCH + 1);
         let mut sizes = Vec::new();
-        walk(&[root.path().to_owned()], &AtomicBool::new(false), |batch| {
-            sizes.push(batch.len());
-        });
+        walk(
+            &[root.path().to_owned()],
+            &AtomicBool::new(false),
+            |batch| {
+                sizes.push(batch.len());
+            },
+        );
         assert!(sizes.len() >= 3, "{sizes:?}");
-        assert!(sizes.iter().all(|&size| 0 < size && size <= BATCH), "{sizes:?}");
+        assert!(
+            sizes.iter().all(|&size| 0 < size && size <= BATCH),
+            "{sizes:?}"
+        );
         assert_eq!(sizes.iter().sum::<usize>(), 2 * BATCH + 1);
     }
 

@@ -4,11 +4,14 @@
 
 mod walk;
 
+use std::cmp::Reverse;
 use std::ffi::{OsStr, OsString};
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
+
+use crate::search::fold_into;
 
 pub use walk::{BATCH, walk};
 
@@ -28,12 +31,28 @@ pub struct Found {
 
 impl Found {
     pub fn new(folder: Arc<Path>, name: OsString, size: u64, modified: SystemTime) -> Found {
-        todo!()
+        let (name, raw) = match name.into_string() {
+            Ok(name) => (name, None),
+            Err(raw) => (
+                raw.to_string_lossy().into_owned(),
+                Some(raw.into_boxed_os_str()),
+            ),
+        };
+        Found {
+            name,
+            folder,
+            size,
+            modified,
+            raw,
+        }
     }
 
     /// Dónde está el archivo, para abrirlo.
     pub fn path(&self) -> PathBuf {
-        todo!()
+        match &self.raw {
+            Some(raw) => self.folder.join(&**raw),
+            None => self.folder.join(&self.name),
+        }
     }
 }
 
@@ -50,13 +69,147 @@ impl Query {
     /// Lo que empieza por punto es una extensión, aunque esté a medio escribir. `None` si no hay
     /// nada que buscar.
     pub fn new(text: &str) -> Option<Query> {
-        todo!()
+        let mut query = Query {
+            words: Vec::new(),
+            extensions: Vec::new(),
+        };
+        for typed in text.split_whitespace() {
+            let mut folded = String::new();
+            fold_into(typed, &mut folded);
+            if folded.starts_with('.') {
+                let extension = folded.trim_start_matches('.');
+                if !extension.is_empty() {
+                    query.extensions.push(extension.to_owned());
+                }
+            } else if !folded.is_empty() {
+                query.words.push(folded);
+            }
+        }
+        (!query.words.is_empty() || !query.extensions.is_empty()).then_some(query)
     }
 
     /// Los trozos de `name` que coinciden, en posiciones (en bytes) del nombre tal cual es, en
     /// orden y sin solaparse.
     pub fn highlights(&self, name: &str) -> Vec<Range<usize>> {
-        todo!()
+        let folded = Folded::new(name);
+        let words = self.words.iter().filter_map(|word| {
+            let (_, at) = occurrence(&folded.text, word)?;
+            Some(at..at + word.len())
+        });
+        // La extensión, con su punto, hasta donde se ha escrito.
+        let extensions = self.extensions.iter().filter_map(|extension| {
+            let dot = extension_at(&folded.text, extension)?;
+            Some(dot..dot + 1 + extension.len())
+        });
+        let mut pieces: Vec<Range<usize>> = words
+            .chain(extensions)
+            .map(|piece| folded.original(piece))
+            .collect();
+
+        pieces.sort_by_key(|piece| piece.start);
+        // Se unen los que se solapan y las palabras seguidas; la extensión se ve aparte.
+        pieces.dedup_by(|next, piece| {
+            let joins = next.start < piece.end
+                || (next.start == piece.end && !name[next.start..].starts_with('.'));
+            if joins {
+                piece.end = piece.end.max(next.end);
+            }
+            joins
+        });
+        pieces
+    }
+
+    /// Cómo de bien coincide un nombre ya preparado, para ordenar: 0 si cada palabra escrita
+    /// empieza una del nombre y alguna lo empieza; 1 si cada una empieza una; 2 si alguna solo está
+    /// por dentro. `None` si no coincide.
+    fn rank(&self, name: &str) -> Option<u8> {
+        if !self.extensions.is_empty()
+            && !self
+                .extensions
+                .iter()
+                .any(|extension| extension_at(name, extension).is_some())
+        {
+            return None;
+        }
+        let mut first = false;
+        let mut inside = false;
+        for word in &self.words {
+            let (place, _) = occurrence(name, word)?;
+            first |= place == Place::Start;
+            inside |= place == Place::Inside;
+        }
+        Some(match (inside, first) {
+            (false, true) => 0,
+            (false, false) => 1,
+            (true, _) => 2,
+        })
+    }
+}
+
+/// Dónde está una palabra dentro del nombre, de mejor a peor.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Place {
+    /// Al empezar el nombre.
+    Start,
+    /// Al empezar una palabra: detrás de un espacio o de un signo.
+    Word,
+    Inside,
+}
+
+/// La mejor aparición de `word` en `name`: el sitio que es y dónde está.
+fn occurrence(name: &str, word: &str) -> Option<(Place, usize)> {
+    let mut inside = None;
+    let mut from = 0;
+    while let Some(found) = name[from..].find(word) {
+        let at = from + found;
+        match name[..at].chars().next_back() {
+            None => return Some((Place::Start, at)),
+            Some(before) if !before.is_alphanumeric() => return Some((Place::Word, at)),
+            Some(_) => inside = inside.or(Some((Place::Inside, at))),
+        }
+        from = at + name[at..].chars().next().map_or(1, char::len_utf8);
+    }
+    inside
+}
+
+/// Dónde está el punto de la extensión de `name`, si empieza por `extension`. Una extensión con
+/// puntos (`tar.gz`) se compara con otros tantos del final del nombre.
+fn extension_at(name: &str, extension: &str) -> Option<usize> {
+    let dots = extension.matches('.').count();
+    let (at, _) = name.rmatch_indices('.').nth(dots)?;
+    (at > 0 && name[at + 1..].starts_with(extension)).then_some(at)
+}
+
+/// Un nombre tal como se compara, recordando de dónde sale cada trozo.
+struct Folded {
+    text: String,
+    /// Por cada letra del nombre: dónde acaba en `text` y qué ocupa en el original.
+    letters: Vec<(usize, Range<usize>)>,
+}
+
+impl Folded {
+    fn new(name: &str) -> Folded {
+        let mut text = String::new();
+        let mut letters: Vec<(usize, Range<usize>)> = Vec::new();
+        for (at, c) in name.char_indices() {
+            let original = at..at + c.len_utf8();
+            let before = text.len();
+            fold_into(&name[original.clone()], &mut text);
+            if text.len() > before {
+                letters.push((text.len(), original));
+            } else if let Some((_, letter)) = letters.last_mut() {
+                // Una tilde suelta: va con la letra de antes.
+                letter.end = original.end;
+            }
+        }
+        Folded { text, letters }
+    }
+
+    /// Lo que ocupa en el nombre original un trozo no vacío de `text`.
+    fn original(&self, piece: Range<usize>) -> Range<usize> {
+        let first = self.letters.partition_point(|&(end, _)| end <= piece.start);
+        let last = self.letters.partition_point(|&(end, _)| end < piece.end);
+        self.letters[first].1.start..self.letters[last].1.end
     }
 }
 
@@ -64,12 +217,20 @@ impl Query {
 #[derive(Debug, Default)]
 pub struct Index {
     files: Vec<Found>,
+    /// Los nombres seguidos, ya sin mayúsculas ni tildes.
+    names: String,
+    /// Dónde acaba cada uno dentro de `names`.
+    name_ends: Vec<usize>,
 }
 
 impl Index {
     /// Añade una tanda del recorrido.
     pub fn add(&mut self, batch: Vec<Found>) {
-        todo!()
+        for found in batch {
+            fold_into(&found.name, &mut self.names);
+            self.name_ends.push(self.names.len());
+            self.files.push(found);
+        }
     }
 
     pub fn files(&self) -> &[Found] {
@@ -80,7 +241,16 @@ impl Index {
     /// escrito, después la palabra que empieza así y al final lo que solo lo contiene; a
     /// igualdad, lo más reciente.
     pub fn search(&self, query: &Query) -> Vec<usize> {
-        todo!()
+        let mut start = 0;
+        let mut hits = Vec::new();
+        for (at, &end) in self.name_ends.iter().enumerate() {
+            if let Some(rank) = query.rank(&self.names[start..end]) {
+                hits.push((rank, Reverse(self.files[at].modified), at));
+            }
+            start = end;
+        }
+        hits.sort_unstable();
+        hits.into_iter().map(|(_, _, at)| at).collect()
     }
 }
 
@@ -168,7 +338,13 @@ mod tests {
         assert_eq!(matches(&index, ".xlsx"), vec!["b.XLSX", "notas.xlsx"]);
         assert_eq!(
             matches(&index, "xlsx"),
-            vec!["a.xlsx.bak", "b.XLSX", "notas.xlsx", "xlsx sin punto", "xlsx.txt"],
+            vec![
+                "a.xlsx.bak",
+                "b.XLSX",
+                "notas.xlsx",
+                "xlsx sin punto",
+                "xlsx.txt"
+            ],
             "sin punto es parte del nombre"
         );
     }
@@ -182,7 +358,12 @@ mod tests {
 
     #[test]
     fn words_and_extension_go_together() {
-        let index = index(&["informe.pdf", "informe.docx", "foto.pdf", "pdf del informe.txt"]);
+        let index = index(&[
+            "informe.pdf",
+            "informe.docx",
+            "foto.pdf",
+            "pdf del informe.txt",
+        ]);
         assert_eq!(matches(&index, "informe .pdf"), vec!["informe.pdf"]);
         assert_eq!(matches(&index, ".pdf informe"), vec!["informe.pdf"]);
     }
@@ -289,10 +470,7 @@ mod tests {
     // Hay archivos (por ejemplo, los de macOS) que guardan «ñ» como «n» más la virgulilla suelta.
     #[test]
     fn a_separate_accent_is_highlighted_with_its_letter() {
-        assert_eq!(
-            highlighted("Pen\u{303}a.txt", "pen"),
-            vec!["Pen\u{303}"]
-        );
+        assert_eq!(highlighted("Pen\u{303}a.txt", "pen"), vec!["Pen\u{303}"]);
         assert_eq!(highlighted("a Pen\u{303}a", "pena"), vec!["Pen\u{303}a"]);
     }
 

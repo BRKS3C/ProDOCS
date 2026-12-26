@@ -488,18 +488,17 @@ Plantilla para cada receta nueva:
   content://media/external/downloads/<id> --grant-read-uri-permission`.
 - **Comprobado**: 2026-12-26 (emulador API 37).
 
-### Probar la actualización sola
+### Probar la actualización
 - **Cómo**: en el emulador, con una versión menor compilada sin guardarla: bajar `version` en el
   `Cargo.toml` de la raíz, `build-apk.ps1 -Fast -Abi arm64-v8a -Out <fuera del repo>` y
   `git checkout -- Cargo.toml Cargo.lock`. Instalarla (`adb uninstall` antes: es anterior) y
-  abrirla: se actualiza a la publicada.
-  - Sin confirmación: `adb shell appops set app.prodocs REQUEST_INSTALL_PACKAGES allow`; se
-    instala al pulsar Inicio. Con confirmación, sin esa orden.
-  - Volver a empezar: `adb shell pm clear app.prodocs` (olvida lo rechazado y lo pedido).
+  abrirla: sale el botón «Actualizar» y **no pasa nada más**, ni al salir ni al volver. Al tocarlo
+  (`ProDOCS_API36` y `37`: `input tap 773 205`) se instala la publicada.
+  - Sin confirmación: `adb shell appops set app.prodocs REQUEST_INSTALL_PACKAGES allow`. Con
+    confirmación, sin esa orden.
+  - Volver a empezar: `adb shell pm clear app.prodocs`.
   - Sin red: `adb shell cmd connectivity airplane-mode enable`.
-  - El botón «Actualizar» (`ProDOCS_API36` y `37`: `input tap 773 205`) instala aunque el permiso
-    ya esté dado y la app a la vista, donde la actualización sola no hace nada. Las novedades
-    salen al instalar encima (`install -r`) un APK de versión mayor.
+  - Las novedades salen al instalar encima (`install -r`) un APK de versión mayor.
   - **Capturar la barra**: la descarga dura unos 4 s. Todo en una sola orden en el aparato
     (`am start …; sleep 2; input tap 773 205;` y un bucle de `screencap -p` sin esperas hasta que
     cambie el `pidof app.prodocs`). El freno de red del emulador no sirve: con wifi no actúa y con

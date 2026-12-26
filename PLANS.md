@@ -610,24 +610,32 @@ Elegido por Claude (se puede cambiar):
 
 ## Actualizaciones
 
-Pedido el 2026-12-26 y hecho el mismo día: la app se actualiza sola.
+Pedido y hecho el 2026-12-26: la app se actualiza desde las *releases*. El mismo día, más tarde, el
+usuario cambió cómo: **nunca se actualiza sola**, solo cuando se toca «Actualizar» (sustituye a «la
+app se actualiza sola»).
 
 - **De dónde**: de las *releases* del repositorio `BRKS3C/ProDOCS`, que el usuario ha puesto
   público. No hace falta cuenta ni clave, y a GitHub no se le envía nada más que la petición,
   presentándose solo como «ProDOCS» (sin esto, Android mandaría el modelo del móvil).
-- **Cómo**: al abrirse, una vez, pregunta por la última versión; si es mayor, descarga el APK a la
-  carpeta privada (con `HttpsURLConnection`), comprueba tamaño y SHA-256 con los que publica
-  GitHub e instala con `PackageInstaller`. Android, además, solo acepta la misma firma y un número
-  mayor. Qué hacer lo decide `prodocs_core::update`, probado en el PC.
+- **Al abrirse**, una vez, solo pregunta por la última versión; si es mayor, sale el botón. No
+  descarga ni instala nada, ni entonces, ni al salir, ni la vez siguiente.
+- **Al tocar «Actualizar»** descarga el APK a la carpeta privada (con `HttpsURLConnection`),
+  comprueba tamaño y SHA-256 con los que publica GitHub e instala con `PackageInstaller`. Android,
+  además, solo acepta la misma firma y un número mayor. Qué hacer lo decide
+  `prodocs_core::update::Updater`, probado en el PC.
 - **Cuándo instala** (elegido por Claude, se puede cambiar). Instalar cierra la app:
-  - Nunca con un archivo abierto, abriéndose o eligiéndose, ni guardando.
-  - Si Android no necesita preguntar, **al salir de la app**: no se cierra delante de nadie.
-  - Si tiene que preguntar (la primera vez), en el inicio, con su pantalla de confirmación, y
-    **una sola vez por versión**. Rechazarla descarta esa versión; la siguiente se ofrece.
-  - Sin red o si algo falla, la app sigue igual y el motivo queda en el registro. Solo se le dice
-    algo a quien ha tocado «Actualizar».
+  - Nunca con un archivo abierto, abriéndose o eligiéndose, ni guardando: si se abre algo mientras
+    descarga, espera a que se vuelva al inicio.
+  - Si se sale de la app antes de que acabe la descarga, se instala ya si Android no tiene que
+    preguntar; si tiene que hacerlo, al volver.
+  - Si se cancela la pregunta de Android o algo falla, no se repite sola: el botón sigue y al
+    tocarlo se vuelve a intentar.
+  - Lo pedido no se recuerda si el sistema cierra la app: la vez siguiente sale el botón y no pasa
+    nada más. Lo que ya estaba descargado no se vuelve a bajar.
 - **Sin preguntar**: desde Android 12, con el permiso «instalar apps desconocidas» ya dado. Con
   Android 8 a 11 pregunta en cada versión.
+- **Versiones anteriores**: hasta la 0.13.0 se actualizaban solas; la primera vez que vean una
+  versión nueva todavía lo harán, y ahí se acaba.
 - **Permisos**: `INTERNET`, `REQUEST_INSTALL_PACKAGES` y `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
   «Acerca de» dice que Internet es solo para esto.
 - **Versión** (elegido el 2026-12-26, se puede cambiar): se escribe solo en `Cargo.toml`; el
@@ -644,12 +652,9 @@ Pedido el 2026-12-26 y hecho el mismo día: la app se actualiza sola.
 Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambiar.
 
 - Sale en el inicio, junto a los tres puntos, **solo si la versión publicada es mayor** que la
-  instalada, y sale ya, sin esperar a que se descargue.
-- Al tocarlo se actualiza en ese momento: aunque antes se rechazara esa versión o ya se hubiera
-  preguntado por ella (`prodocs_core::update::requested_step`). Si aún se está descargando, lo
-  dice y se instala al terminar; si la descarga o la instalación fallan, también lo dice.
-- La actualización automática se queda como estaba: lo rechazado no se descarga hasta que se toca
-  el botón.
+  instalada.
+- Es lo único que descarga e instala. Si ya se está descargando, lo dice y se instala al terminar;
+  si la descarga o la instalación fallan, también lo dice. Cancelar la confirmación no dice nada.
 - **Animaciones** (pedidas el 2026-12-26; cuáles las eligió Claude y se pueden cambiar): al salir
   el botón, después cada 5 s y al tocarlo, lo cruza una franja de luz (0,9 s) y de su borde sale
   un aro del color de acento que se apaga. Entre una vez y otra está quieto y no se redibuja nada.
@@ -659,9 +664,8 @@ Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambia
   hay porcentaje (no lo dice) y un tramo cruza la barra. El aviso se puede cerrar: al tocar otra
   vez el botón vuelve con lo que lleve.
 - **Volver a abrirse sola** (pedido el 2026-12-26) para enseñar las novedades: **solo lo
-  consigue Android 17**. Cuando se pide con el botón o se instala con la app a la vista
-  (`prodocs_core::update::reopens`), la app pide a Android que la abra al terminar; la que se
-  instala sola al salir no, porque saltaría delante de quien ya está en otra cosa.
+  consigue Android 17**. Como todo lo que se instala lo ha pedido el botón, la app pide a Android
+  que la abra al terminar.
   - Comprobado en emulador: en **Android 16** lo bloquea («Background activity launch
     blocked»), con y sin la pregunta de Android, porque la app cerrada ya no está a la vista.
     Android 17 la reabre él mismo.
@@ -738,7 +742,8 @@ Falta:
 | 2026-12-25 | El XLSX se lee con un lector propio sobre `zip` y `quick-xml` (ver «Leer XLSX») | Rust puro; hace falta el formato de cada celda y, al editar, no alterar lo demás |
 | 2026-12-25 | Lo de solo lectura se edita en una **copia** («Guardar una copia»); no se sube ni se escribe en Proton Drive de otra forma | El usuario no podía editar sus documentos: Proton Drive solo deja leer a otras apps y no permite crear archivos (comprobado en su código público) |
 | 2026-12-26 | El repositorio pasa a ser **público** | Lo ha puesto así el usuario |
-| 2026-12-26 | La app **se actualiza sola** desde las *releases* del repositorio (APK propio; ni Google Play ni F-Droid por ahora) | Petición del usuario |
+| 2026-12-26 | La app se actualiza desde las *releases* del repositorio (APK propio; ni Google Play ni F-Droid por ahora) | Petición del usuario |
+| 2026-12-26 | **Nunca se actualiza sola**: solo al tocar «Actualizar» (sustituye a actualizarse sola) | Petición del usuario |
 | 2026-12-26 | El `.xls` se lee con un lector propio sobre `cfb` y es de solo lectura (ver «Ver Excel antiguo») | `calamine` no da el formato de las celdas ni el aspecto, y sin ellos un cuadrante no sirve |
 | 2026-12-26 | Cada cambio de la app que llega a `main` se publica como versión nueva, firmada con una clave propia guardada fuera del repositorio | Android solo instala encima lo firmado con la misma clave y con un número mayor |
 

@@ -86,7 +86,7 @@ se borra.
 
 - **La app no debe actualizarse sola**: enseña el botón «Actualizar» y solo al tocarlo se
   descarga e instala, desde las *releases* del repositorio (cambia lo que pidió antes ese día;
-  pendiente en `prompts/23`). Para instalarla se puede ampliar `MainActivity.java` lo mínimo.
+  hecho en la 0.14.0). Para instalarla se puede ampliar `MainActivity.java` lo mínimo.
   (2026-12-26)
 
 ## Datos fijos

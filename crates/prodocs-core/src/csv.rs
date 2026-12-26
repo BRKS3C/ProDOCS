@@ -1,5 +1,8 @@
 //! Un CSV o un TSV visto como tabla. No guarda el texto: al abrir recorre el archivo una vez para
-//! saber dónde empieza cada fila, y cada celda se descifra cuando se enseña.
+//! saber dónde empieza cada fila, y cada celda se descifra cuando se enseña. Para cambiar una solo
+//! se escribe de nuevo lo que ocupa (ver `edit`).
+
+mod edit;
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -259,6 +262,9 @@ pub struct CsvTable {
     encoding: Encoding,
     bom: bool,
     separator: u16,
+    /// El separador se ha deducido de lo que hay dentro, y al volver a abrirlo se deducirá otra
+    /// vez.
+    guessed: bool,
     /// Dónde empieza cada fila, en bytes del archivo.
     rows: Vec<usize>,
     columns: usize,
@@ -311,6 +317,7 @@ impl CsvTable {
             encoding,
             bom,
             separator,
+            guessed: hint == Hint::Csv,
             rows,
             columns,
             widths: Vec::new(),

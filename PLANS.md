@@ -383,9 +383,37 @@ un libro de Excel. Lo decidido al implementarlo (se puede cambiar):
 - **Archivos grandes**: al abrir se recorren una vez para saber dónde empieza cada fila; las
   celdas se descifran al pintarlas.
 - **Búsqueda con enfoque**: por filas, con la primera como cabecera.
-- **Solo lectura** por ahora: tocar una celda lo dice. Editarlo es el siguiente paso.
+- **Se edita** tocando una celda, si quien entrega el archivo deja escribir (ver «Editar celdas
+  de CSV y TSV»); si no, es de solo lectura y la pantalla lo dice.
 - **Conocido**: un archivo sin `.csv` en el nombre, que se ve como tabla por su tipo, si
   «Recientes» tiene que guardar una copia, al abrirla desde ahí se ve como texto.
+
+## Editar celdas de CSV y TSV
+
+Hecho el 2026-12-26 (`prodocs-core`, `csv/edit.rs`). Lo decidido al implementarlo (se puede
+cambiar):
+
+- **En la app**, igual que en Excel: tocar una celda abre su editor («Celda B3»), «Listo» o Intro
+  aceptan, se guarda con «Guardar» y la línea de estado y los avisos son los mismos. Sin permiso
+  para escribir, se dice y se ofrece «Guardar una copia».
+- **En el archivo** solo cambia lo que cambia dentro de la celda: el resto conserva sus bytes.
+- **Comillas**: las que había se quedan, aunque dejen de hacer falta, y las de dentro se doblan.
+  Solo se ponen otras si sin ellas se leería de otra forma: lleva el separador o un salto de
+  línea, empieza por comillas, al vaciarla desaparecería la fila, parecería una página web o el
+  archivo parecería separado por otra cosa.
+- **Codificación, marca de orden y finales de línea**, como estaban. Una línea nueva dentro de una
+  celda acaba como las que ya tiene o, si no tiene, como su fila. Una letra que la codificación no
+  tiene se rechaza y se dice.
+- **Lo tecleado se escribe tal cual**: no se interpreta (ni números, ni fechas, ni fórmulas:
+  «=1+1» es un texto).
+- **Una celda a la que su fila no llega** se puede escribir: se añaden delante los separadores
+  justos.
+- **No se puede cambiar**, y se dice: una celda de más de 32.767 caracteres (el tope de Excel) y la
+  última fila de un UTF-16 cortado a media letra.
+- **Falta** (no pedido todavía): deshacer, y añadir o quitar filas y columnas.
+- **Conocido**: en un archivo de una sola fila separado por `;`, escribir un valor con varias
+  comas hace que al volver a abrirlo se lea separado por comas, lleve o no comillas. Lo guardado
+  es correcto.
 
 ## Integración con Android
 
@@ -522,4 +550,4 @@ Falta:
       completo sobre XLSX.
 - [ ] **Fase 5 en adelante**: R2 en el resto de formatos y nuevos editores por categoría, en el
       orden que marque el usuario. Propuesta (2026-12-25, se puede cambiar; `prompts/16` a `19`):
-      CSV (verlo está hecho, falta editarlo), PDF, DOCX y Markdown.
+      CSV (hecho: verlo y editarlo), PDF, DOCX y Markdown.

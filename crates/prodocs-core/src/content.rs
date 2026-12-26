@@ -36,7 +36,10 @@ pub fn prepare(document: Document, width: usize) -> Content {
         && let Some(hint) = csv::hint(&document.name, document.mime.as_deref())
     {
         match CsvTable::open(document.bytes.clone(), hint) {
-            Ok(table) => return Content::Book(Book::from_table(document.name, table)),
+            Ok(table) => {
+                let book = Book::from_table(document.name.clone(), table);
+                return Content::Book(book.with_document(document));
+            }
             Err(error) => why = error.notice().map(str::to_owned),
         }
     }

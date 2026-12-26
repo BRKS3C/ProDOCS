@@ -116,32 +116,39 @@ impl Book {
     }
 
     /// La celda de una fila y una columna a la vista, para cambiarla, o por qué no se puede.
-    /// `None` si ahí no hay celda o si es de una tabla, que de momento no se cambia.
+    /// `None` si ahí no hay celda.
     pub fn target(
         &self,
         grid: &Grid,
         row: usize,
         column: usize,
     ) -> Option<Result<Target, EditError>> {
-        let Sheets::Excel { workbook, .. } = &self.sheets else {
-            return None;
-        };
         let row = *grid.rows.get(row)? as usize;
         let column = grid.columns.get(column)?.index;
         if !self.is_editable() {
             return Some(Err(EditError::ReadOnly));
         }
-        let sheet = &workbook.sheets()[grid.sheet];
-        let at = sheet.anchor(CellRef { row, column });
-        Some(match sheet.locked(at.row, at.column) {
-            Some(why) => Err(why),
-            None => Ok(Target {
-                sheet: grid.sheet,
-                at,
-                name: at.to_string(),
-                text: sheet.input(at.row, at.column),
-            }),
-        })
+        let cell = CellRef { row, column };
+        let (sheet, at, text) = match &self.sheets {
+            Sheets::Excel { workbook, .. } => {
+                let sheet = &workbook.sheets()[grid.sheet];
+                let at = sheet.anchor(cell);
+                if let Some(why) = sheet.locked(at.row, at.column) {
+                    return Some(Err(why));
+                }
+                (grid.sheet, at, sheet.input(at.row, at.column))
+            }
+            Sheets::Table(table) => match table.input(row, column) {
+                Ok(text) => (0, cell, text),
+                Err(why) => return Some(Err(why)),
+            },
+        };
+        Some(Ok(Target {
+            sheet,
+            at,
+            name: at.to_string(),
+            text,
+        }))
     }
 
     /// Escribe `typed` en la celda. Dice si ha cambiado algo; si no se puede, todo sigue como
@@ -150,23 +157,34 @@ impl Book {
         let Some(source) = self.source.as_mut().filter(|source| source.can_save) else {
             return Err(EditError::ReadOnly);
         };
-        let Sheets::Excel { workbook, .. } = &mut self.sheets else {
-            return Err(EditError::ReadOnly);
-        };
-        let bytes = &source.document.bytes;
-        let Some(change) = workbook.change(bytes, target.sheet, target.at, typed)? else {
-            return Ok(false);
-        };
-        // Se lee lo que se va a guardar: así se ve lo que habrá en el archivo.
-        *workbook = xlsx::read(&change.bytes)?;
-        source.document.bytes = Bytes::InMemory(Arc::new(change.bytes));
-        source.changes += 1;
-        source.stale.extend(change.stale);
-        if change.uncounted {
-            source.uncounted.insert((target.sheet, target.at));
-        } else {
-            source.uncounted.remove(&(target.sheet, target.at));
+        match &mut self.sheets {
+            Sheets::Excel { workbook, .. } => {
+                let bytes = &source.document.bytes;
+                let Some(change) = workbook.change(bytes, target.sheet, target.at, typed)? else {
+                    return Ok(false);
+                };
+                // Se lee lo que se va a guardar: así se ve lo que habrá en el archivo.
+                *workbook = xlsx::read(&change.bytes)?;
+                source.document.bytes = Bytes::InMemory(Arc::new(change.bytes));
+                source.stale.extend(change.stale);
+                if change.uncounted {
+                    source.uncounted.insert((target.sheet, target.at));
+                } else {
+                    source.uncounted.remove(&(target.sheet, target.at));
+                }
+            }
+            Sheets::Table(table) => {
+                let Some(patch) = table.patch(target.at.row, target.at.column, typed)? else {
+                    return Ok(false);
+                };
+                source
+                    .document
+                    .replace(patch.range.clone(), &patch.bytes)
+                    .map_err(|error| EditError::Io(error.kind()))?;
+                table.patched(source.document.bytes.clone(), &patch);
+            }
         }
+        source.changes += 1;
         Ok(true)
     }
 

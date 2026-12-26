@@ -81,7 +81,8 @@ pub(super) fn kind(table: &CsvTable) -> String {
 }
 
 impl Book {
-    /// Un CSV o un TSV visto como un libro de una sola hoja, que de momento no se cambia.
+    /// Un CSV o un TSV visto como un libro de una sola hoja. Como un libro de Excel, para
+    /// cambiarlo necesita además sus bytes (`with_document`).
     pub fn from_table(name: String, table: CsvTable) -> Book {
         Book {
             name,

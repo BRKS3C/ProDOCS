@@ -1,5 +1,6 @@
 import { Theme } from "theme.slint";
 import { Grid, Span } from "grid.slint";
+import { TapArea } from "tap.slint";
 
 /// La letra de ancho fijo del visor. Android trae «Droid Sans Mono»; el genérico «monospace» no
 /// lo encuentra Slint.
@@ -156,8 +157,8 @@ export component FileView inherits Rectangle {
         content-height: max(root.count * root.row-height, root.height);
         content-y <=> ViewerData.offset-y;
 
-        if ViewerData.editable || ViewerData.read-only: TouchArea {
-            clicked => { ViewerData.edit(floor(self.mouse-y / root.row-height)); }
+        if ViewerData.editable || ViewerData.read-only: TapArea {
+            tap(x, y) => { ViewerData.edit(floor(y / root.row-height)); }
         }
     }
 

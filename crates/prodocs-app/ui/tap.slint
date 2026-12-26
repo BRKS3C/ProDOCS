@@ -1,0 +1,42 @@
+/// Un toque de un solo dedo sobre algo que se desplaza. No vale `clicked`: al apoyar un segundo
+/// dedo, Slint finge que se suelta el primero (esa suelta lleva el número del segundo) y, al
+/// levantar uno, finge que el que queda se apoya: al levantarlo parecería un toque.
+export component TapArea inherits TouchArea {
+    /// Mientras no se admite ningún toque (acaba de haber un gesto).
+    in property <bool> blocked;
+    /// Se ha apoyado un dedo, se admita o no.
+    callback touched();
+    /// Un toque en ese punto, medido desde la esquina del área.
+    callback tap(length, length);
+
+    // El dedo apoyado; -1, ninguno. Hay que olvidarlo al soltar: si no, la suelta fingida de un
+    // gesto posterior parecería la suya.
+    property <int> finger: -1;
+    property <bool> may-tap;
+    // Ha habido un segundo dedo: nada es un toque hasta que se levante el último. La marca no se
+    // puede quitar al apoyar, porque el toque del primero llega retrasado, después del segundo.
+    property <bool> two-fingers;
+
+    pointer-event(event) => {
+        if (event.kind == PointerEventKind.down) {
+            self.finger = event.touch-finger-id;
+            self.may-tap = !self.two-fingers && !self.blocked;
+            self.touched();
+        } else if (event.kind == PointerEventKind.up) {
+            if (event.touch-finger-id != self.finger) {
+                self.two-fingers = true;
+            } else {
+                self.two-fingers = false;
+                if (self.may-tap && event.button == PointerEventButton.left
+                        // Un dedo que se ha quedado quieto y luego se va no toca.
+                        && abs((self.mouse-x - self.pressed-x) / 1px) < 16
+                        && abs((self.mouse-y - self.pressed-y) / 1px) < 16) {
+                    self.tap(self.mouse-x, self.mouse-y);
+                }
+            }
+            self.finger = -1;
+        } else if (event.kind == PointerEventKind.cancel) {
+            self.finger = -1;
+        }
+    }
+}

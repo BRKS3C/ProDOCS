@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `feat/recientes`
-- **Commit**: `76a632c`
+- **Commit**: `444213b`
 - **Qué cambia**: el inicio enseña los archivos abiertos hace poco y se vuelven a abrir sin
   elegirlos otra vez.
 

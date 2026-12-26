@@ -2,7 +2,7 @@
 
 - **Fecha**: 2026-12-26
 - **Rama**: `refactor/quitar-hoja-de-ejemplo`
-- **Commit**: `b6735a1`
+- **Commit**: `e2f1cd1`
 - **Qué cambia**: se quita la «Hoja de ejemplo» (opción del menú y pantalla), a petición del
   usuario.
 

@@ -22,7 +22,8 @@ fn notes() -> String {
 /// Los puntos del apartado de la versión actual.
 fn of_this_version() -> Vec<String> {
     let current = Version::parse(env!("CARGO_PKG_VERSION")).unwrap();
-    unseen(&notes(), None, current, true)
+    // Como si nunca se hubiera visto ninguna.
+    unseen(&notes(), Version::parse("0.0.0"), current, true)
         .into_iter()
         .find(|section| section.version == current)
         .map(|section| section.items)

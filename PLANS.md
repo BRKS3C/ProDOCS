@@ -576,7 +576,8 @@ Pedido el 2026-12-26 y hecho el mismo día: la app se actualiza sola.
   - Si Android no necesita preguntar, **al salir de la app**: no se cierra delante de nadie.
   - Si tiene que preguntar (la primera vez), en el inicio, con su pantalla de confirmación, y
     **una sola vez por versión**. Rechazarla descarta esa versión; la siguiente se ofrece.
-  - Sin red o si algo falla, la app sigue igual y el motivo queda en el registro.
+  - Sin red o si algo falla, la app sigue igual y el motivo queda en el registro. Solo se le dice
+    algo a quien ha tocado «Actualizar».
 - **Sin preguntar**: desde Android 12, con el permiso «instalar apps desconocidas» ya dado. Con
   Android 8 a 11 pregunta en cada versión.
 - **Permisos**: `INTERNET`, `REQUEST_INSTALL_PACKAGES` y `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
@@ -589,8 +590,35 @@ Pedido el 2026-12-26 y hecho el mismo día: la app se actualiza sola.
   `https://github.com/BRKS3C/ProDOCS/releases/latest/download/ProDOCS.apk`.
 - **Java**: `MainActivity.java` se amplió con `onNewIntent`, por donde llega lo que dice el
   instalador; sin una clase no hay cómo recibirlo.
-- **Pedido y pendiente** (2026-12-26, `prompts/20`): un botón para actualizar junto al menú de los
-  tres puntos cuando haya versión nueva y, tras actualizarse, un mensaje con los cambios.
+
+### Botón «Actualizar»
+
+Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambiar.
+
+- Sale en el inicio, junto a los tres puntos, **solo si la versión publicada es mayor** que la
+  instalada, y sale ya, sin esperar a que se descargue.
+- Al tocarlo se actualiza en ese momento: aunque antes se rechazara esa versión o ya se hubiera
+  preguntado por ella (`prodocs_core::update::requested_step`). Si aún se está descargando, lo
+  dice y se instala al terminar; si la descarga o la instalación fallan, también lo dice.
+- Antes de cerrarse avisa de que la app se cerrará y de que hay que volver a abrirla: Android no
+  deja que se abra sola (haría falta más Java).
+- La actualización automática se queda como estaba: lo rechazado no se descarga hasta que se toca
+  el botón.
+
+### Novedades tras actualizarse
+
+Pedido y hecho el 2026-12-26; los detalles los eligió Claude y se pueden cambiar.
+
+- Se escriben en `crates/prodocs-app/novedades.md`, un apartado por versión, **para quien usa la
+  app** y sin decir con qué está hecha. Van dentro del APK (se ven sin Internet y también si se
+  instala a mano) y de ahí salen las notas de la *release* (`tools/news.ps1`); sin apartado no se
+  publica, y un test lo exige.
+- El mensaje sale en el inicio, al abrir la app tras actualizarse, con todo lo de las versiones que
+  se hayan saltado. Se da por visto al cerrarlo (con «Entendido» o Atrás): si no, vuelve a salir.
+  Con «Abrir con» espera a que se vuelva al inicio.
+- En una instalación nueva no sale. La última versión vista se apunta en la carpeta propia
+  (`novedades-vistas`). Hasta la 0.9.0 no se apuntaba: sin apunte, si Android dice que la app se
+  instaló encima de otra, se cuenta lo posterior a la 0.9.0.
 
 ## Decisiones abiertas
 

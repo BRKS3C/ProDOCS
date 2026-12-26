@@ -26,11 +26,18 @@ fn shows(ui: &MainWindow, part: &str) -> bool {
         .any(|element| element.accessible_label().is_some_and(|l| l.contains(part)))
 }
 
-/// La app `current` recién abierta en la carpeta `folder`.
+/// La app `current` recién abierta en la carpeta `folder`. Un test la abre varias veces, y la
+/// plataforma de pruebas solo se prepara una: cada uno llama antes a `init`.
 fn started(folder: &Path, current: &str, updated: bool) -> MainWindow {
-    let ui = window();
+    let ui = new_window().expect("se crea la ventana");
+    ui.window().set_size(LogicalSize::new(WIDTH, HEIGHT));
+    ui.show().expect("se muestra la ventana");
     news::show(&ui, folder, NOTES, v(current), updated);
     ui
+}
+
+fn init() {
+    i_slint_backend_testing::init_no_event_loop();
 }
 
 fn close_news(ui: &MainWindow) {
@@ -52,7 +59,10 @@ fn with_a_newer_version_the_button_is_next_to_the_menu() {
     let (at, size) = (button.absolute_position(), button.size());
     assert_eq!(at.y, menu.absolute_position().y, "en la misma fila");
     let gap = menu.absolute_position().x - (at.x + size.width);
-    assert!((0.0..=8.0).contains(&gap), "pegado a los tres puntos: {gap}");
+    assert!(
+        (0.0..=8.0).contains(&gap),
+        "pegado a los tres puntos: {gap}"
+    );
     assert!(size.height >= 48.0 && size.width >= 48.0, "se puede tocar");
 }
 
@@ -87,6 +97,7 @@ fn what_is_said_about_the_update_is_shown_until_closed() {
 
 #[test]
 fn after_updating_the_changes_are_shown_once() {
+    init();
     let folder = TempDir::new().unwrap();
     // La versión de antes, recién instalada: no dice nada.
     let ui = started(folder.path(), "0.10.0", false);
@@ -105,6 +116,7 @@ fn after_updating_the_changes_are_shown_once() {
 
 #[test]
 fn if_it_was_not_closed_it_is_shown_again() {
+    init();
     let folder = TempDir::new().unwrap();
     started(folder.path(), "0.10.0", false);
     started(folder.path(), "0.11.0", true);
@@ -114,6 +126,7 @@ fn if_it_was_not_closed_it_is_shown_again() {
 
 #[test]
 fn a_new_install_shows_no_changes_even_later() {
+    init();
     let folder = TempDir::new().unwrap();
     for _ in 0..2 {
         let ui = started(folder.path(), "0.11.0", false);
@@ -123,6 +136,7 @@ fn a_new_install_shows_no_changes_even_later() {
 
 #[test]
 fn the_first_time_it_comes_from_a_version_that_kept_no_record() {
+    init();
     let folder = TempDir::new().unwrap();
     let ui = started(folder.path(), "0.11.0", true);
     assert!(by_label(&ui, "Novedades").is_some(), "son varias versiones");
@@ -139,6 +153,7 @@ fn the_first_time_it_comes_from_a_version_that_kept_no_record() {
 
 #[test]
 fn back_closes_the_changes_and_they_do_not_return() {
+    init();
     let folder = TempDir::new().unwrap();
     let ui = started(folder.path(), "0.11.0", true);
     assert!(accepted(&ui, back_pressed()));
@@ -167,7 +182,11 @@ fn many_changes_never_push_the_button_off_the_screen() {
     ui.set_inset_bottom(40.0);
     let data = ui.global::<NewsData>();
     data.set_title("Novedades".into());
-    data.set_text("• Una línea de novedades bastante larga para que dé dos\n".repeat(60).into());
+    data.set_text(
+        "• Una línea de novedades bastante larga para que dé dos\n"
+            .repeat(60)
+            .into(),
+    );
     let button = by_label(&ui, "Entendido").expect("botón para cerrar el aviso");
     let (at, size) = (button.absolute_position(), button.size());
     assert!(at.y >= 40.0, "bajo la barra de arriba: {}", at.y);
@@ -179,7 +198,10 @@ fn the_changes_of_this_version_do_not_say_what_the_app_is_made_with() {
     let folder = TempDir::new().unwrap();
     let ui = window();
     let current = v(env!("CARGO_PKG_VERSION"));
+    // Como si nunca se hubiera visto ninguna.
+    std::fs::write(folder.path().join("novedades-vistas"), "0.0.0").unwrap();
     news::show(&ui, folder.path(), news::NOTES, current, true);
+    assert!(by_label(&ui, "Entendido").is_some(), "se enseñan");
     ui.global::<UpdateData>().set_available(true);
     assert_no_technology_names(&ui);
 }

@@ -2,6 +2,60 @@
 
 use crate::update::Version;
 
+/// La última versión que no apuntaba qué novedades se habían visto.
+const LAST_WITHOUT_RECORD: Version = Version::new(0, 9, 0);
+
+/// El apartado de una versión.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Section {
+    pub version: Version,
+    pub items: Vec<String>,
+}
+
+/// Los apartados `## X.Y.Z` de `notes`, con sus puntos (`- …`). Un punto puede seguir en las
+/// líneas de abajo, si van sangradas.
+fn sections(notes: &str) -> Vec<Section> {
+    let mut sections: Vec<Section> = Vec::new();
+    let mut inside = false;
+    for line in notes.lines() {
+        if let Some(title) = line.strip_prefix("## ") {
+            let version = Version::parse(title.trim());
+            inside = version.is_some();
+            sections.extend(version.map(|version| Section {
+                version,
+                items: Vec::new(),
+            }));
+        } else if inside && let Some(section) = sections.last_mut() {
+            if let Some(item) = line.strip_prefix("- ") {
+                section.items.push(item.trim().to_owned());
+            } else if line.starts_with(' ')
+                && !line.trim().is_empty()
+                && let Some(item) = section.items.last_mut()
+            {
+                item.push(' ');
+                item.push_str(line.trim());
+            }
+        }
+    }
+    sections
+}
+
+/// Lo que hay que contar al abrir la versión `current`, de la más nueva a la más antigua: lo de
+/// las versiones posteriores a `seen`, la última cuyas novedades se vieron. Sin nada apuntado,
+/// `updated` distingue una instalación nueva de la que llega de una versión que no apuntaba.
+pub fn unseen(notes: &str, seen: Option<Version>, current: Version, updated: bool) -> Vec<Section> {
+    let Some(since) = seen.or_else(|| updated.then_some(LAST_WITHOUT_RECORD)) else {
+        return Vec::new();
+    };
+    let mut news: Vec<Section> = sections(notes)
+        .into_iter()
+        .filter(|section| section.version > since && section.version <= current)
+        .filter(|section| !section.items.is_empty())
+        .collect();
+    news.sort_by_key(|section| std::cmp::Reverse(section.version));
+    news
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

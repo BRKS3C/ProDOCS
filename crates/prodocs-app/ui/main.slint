@@ -44,6 +44,36 @@ export global OpenedData {
     }
 }
 
+/// La actualización de la app, vista desde el inicio.
+export global UpdateData {
+    /// Hay una versión mayor que la instalada: sale el botón junto al menú.
+    in-out property <bool> available;
+    /// Lo que se está diciendo sobre ella. Sin título, nada.
+    in-out property <string> title;
+    in-out property <string> detail;
+    /// Se ha tocado el botón.
+    callback install();
+
+    public function close() {
+        self.title = "";
+        self.detail = "";
+    }
+}
+
+/// Lo que ha cambiado desde la última vez. Se cuenta una vez, en el inicio.
+export global NewsData {
+    in-out property <string> title;
+    in-out property <string> text;
+    /// Se ha cerrado el aviso.
+    callback seen();
+
+    public function close() {
+        self.title = "";
+        self.text = "";
+        self.seen();
+    }
+}
+
 /// El mensaje de la pantalla vacía. Lo calcula `prodocs-core`.
 export struct EmptyMessage {
     title: string,
@@ -221,6 +251,10 @@ export component MainWindow inherits Window {
             if (root.back-held == 0) {
                 if (ViewerData.dialog != "") {
                     ViewerData.dialog = "";
+                } else if (!OpenedData.open && UpdateData.title != "") {
+                    UpdateData.close();
+                } else if (!OpenedData.open && NewsData.text != "") {
+                    NewsData.close();
                 } else if (ViewerData.editing) {
                     ViewerData.editing = false;
                 } else if (root.menu-open) {
@@ -380,6 +414,16 @@ export component MainWindow inherits Window {
             if !root.about-open && !OpenedData.open: VerticalLayout {
                 TopBar {
                     title: "ProDOCS";
+
+                    if UpdateData.available: PrimaryButton {
+                        text: "Actualizar";
+                        clicked => {
+                            keys.focus(); // cierra el teclado
+                            root.back-held = 0;
+                            UpdateData.install();
+                        }
+                    }
+
                     IconButton {
                         label: "Menú";
                         icon: Icons.more;
@@ -585,6 +629,39 @@ export component MainWindow inherits Window {
             PrimaryButton {
                 text: "Entendido";
                 clicked => { ViewerData.dialog = ""; }
+            }
+        }
+
+        // Solo en el inicio: con «Abrir con», lo primero es ver el archivo.
+        if !OpenedData.open && NewsData.text != "": Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+            title: NewsData.title;
+            detail: NewsData.text;
+
+            PrimaryButton {
+                text: "Entendido";
+                clicked => { NewsData.close(); }
+            }
+        }
+
+        if !OpenedData.open && UpdateData.title != "": Dialog {
+            x: 0px;
+            y: 0px;
+            width: root.width;
+            height: root.height;
+            inset-top: root.inset-top;
+            inset-bottom: root.inset-bottom;
+            title: UpdateData.title;
+            detail: UpdateData.detail;
+
+            PrimaryButton {
+                text: "Entendido";
+                clicked => { UpdateData.close(); }
             }
         }
 

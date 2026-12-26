@@ -12,6 +12,7 @@ mod android;
 mod book;
 mod doc;
 mod grid;
+pub mod news;
 pub mod opened;
 pub mod pdf;
 pub mod recents;
@@ -107,9 +108,11 @@ fn android_main(app: slint::android::AndroidApp) {
     let _ = window.set(ui.as_weak());
     connect_picker(&ui, app.clone());
     if let Some(folder) = folder {
+        show_news(&ui, &app, &folder);
         connect_recents(&ui, app.clone(), folder);
     }
     connect_saving(&ui, app.clone());
+    connect_updating(&ui, app.clone(), activity);
     let weak = ui.as_weak();
     // De vuelta en el inicio: si hay una versión esperando, puede ser el momento.
     ui.on_returned_home(move || {
@@ -120,6 +123,29 @@ fn android_main(app: slint::android::AndroidApp) {
     if let Err(error) = ui.run() {
         log::error!("la interfaz ha fallado: {error}");
     }
+}
+
+/// Lo que ha cambiado, si la app se ha actualizado desde la última vez.
+#[cfg(target_os = "android")]
+fn show_news(ui: &MainWindow, app: &slint::android::AndroidApp, folder: &std::path::Path) {
+    let Some(current) = prodocs_core::update::Version::parse(env!("CARGO_PKG_VERSION")) else {
+        return;
+    };
+    let updated = android::update::context(app).is_ok_and(|context| context.was_updated());
+    news::show(ui, folder, news::NOTES, current, updated);
+}
+
+/// El botón «Actualizar» del inicio.
+#[cfg(target_os = "android")]
+fn connect_updating(ui: &MainWindow, app: slint::android::AndroidApp, activity: u64) {
+    use slint::ComponentHandle;
+
+    let weak = ui.as_weak();
+    ui.global::<UpdateData>().on_install(move || {
+        if let Some(ui) = weak.upgrade() {
+            updater::update_now(activity, &ui, &app);
+        }
+    });
 }
 
 /// El botón «Abrir archivo» muestra el selector de Android.

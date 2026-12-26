@@ -174,6 +174,34 @@ impl Context {
         }
     }
 
+    /// La app se ha instalado encima de otra versión: Android distingue cuándo se instaló por
+    /// primera vez de cuándo se actualizó por última.
+    pub fn was_updated(&self) -> bool {
+        let updated = self.run(|env, context| {
+            let packages = packages(env, context)?;
+            let package = env.new_string(PACKAGE)?;
+            let info = env
+                .call_method(
+                    &packages,
+                    jni_str!("getPackageInfo"),
+                    jni_sig!("(Ljava/lang/String;I)Landroid/content/pm/PackageInfo;"),
+                    &[JValue::Object(&package), JValue::Int(0)],
+                )?
+                .l()?;
+            let first = env
+                .get_field(&info, jni_str!("firstInstallTime"), jni_sig!("J"))?
+                .j()?;
+            let last = env
+                .get_field(&info, jni_str!("lastUpdateTime"), jni_sig!("J"))?
+                .j()?;
+            Ok(first != last)
+        });
+        updated.unwrap_or_else(|error| {
+            log::warn!("no se puede saber si la app se ha actualizado: {error}");
+            false
+        })
+    }
+
     /// Android dejaría que la app se actualizara sin preguntar: desde Android 12 y con el permiso
     /// para instalar ya dado.
     pub fn can_install_silently(&self) -> bool {

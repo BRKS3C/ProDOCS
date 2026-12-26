@@ -20,6 +20,14 @@ pub struct Version {
 }
 
 impl Version {
+    pub const fn new(major: u32, minor: u32, patch: u32) -> Version {
+        Version {
+            major,
+            minor,
+            patch,
+        }
+    }
+
     /// `1.2.3` o `v1.2.3`.
     pub fn parse(text: &str) -> Option<Version> {
         let mut parts = text.strip_prefix('v').unwrap_or(text).split('.');
@@ -217,6 +225,23 @@ pub fn next_step(current: Version, found: Version, history: &History, now: Situa
     }
     if now.foreground && !found_is(history.asked) {
         Step::AskToInstall
+    } else {
+        Step::Wait
+    }
+}
+
+/// Qué hacer cuando el usuario toca «Actualizar»: lo pide ahora, así que no cuenta que antes
+/// rechazara esa versión ni que ya se le preguntara. Con la app a la vista se entrega al
+/// instalador y Android pregunta solo si tiene que hacerlo.
+pub fn requested_step(current: Version, found: Version, now: Situation) -> Step {
+    if found <= current {
+        Step::Nothing
+    } else if !now.idle {
+        Step::Wait
+    } else if now.foreground {
+        Step::AskToInstall
+    } else if now.silent_allowed {
+        Step::InstallSilently
     } else {
         Step::Wait
     }

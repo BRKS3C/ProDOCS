@@ -115,7 +115,7 @@ Publicada la **0.3.0**. Pedido por el usuario junto con el prompt:
 - **Móvil**: se desinstaló la versión de depuración (no guardaba datos) y está la publicada.
 - **Tests**: 4 nuevos (`tests/integration/version.rs`), 433 en verde; informe en
   `tests/reports/2026-12-26-feat-publicar-versiones.md`.
-- **Siguiente**: `prompts/14f-actualizarse-sola.md`.
+- **Siguiente**: el prompt 14f.
 
 ### 2026-12-26 — Prompt 14d2: el logo de la app
 

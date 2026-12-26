@@ -38,7 +38,7 @@ se encuentren los archivos; concederlo desde el aviso; abrir un texto por su rut
 guardarlo (comprobado byte a byte, con sus `CRLF`). Android 8 y 9 usan el mismo camino y no se
 han probado.
 
-El guion de Android 16/17 se pasó antes de añadir el hueco de 8 dp bajo la caja; el hueco se ha
+El guion (API 37) se pasó antes de añadir el hueco de 8 dp bajo la caja; el hueco se ha
 mirado después en Android 10.
 
 ## Tests nuevos o modificados

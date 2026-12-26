@@ -6,9 +6,14 @@
     <!-- minSdk 26: Slint carga su parte Java desde memoria (InMemoryDexClassLoader). -->
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="37" />
 
-    <!-- Sin permisos: ni siquiera Internet. -->
-    <!-- Solo hay una clase Java propia (java/), para el selector de archivos. La librería se carga
-         sin extraerla del APK. -->
+    <!-- Los tres permisos son para actualizarse sola: preguntar en GitHub por la última versión,
+         descargarla e instalarla. Nada de los archivos sale del dispositivo. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
+
+    <!-- Solo hay una clase Java propia (java/), para lo que devuelven otras pantallas. La librería
+         se carga sin extraerla del APK. -->
     <application
         android:label="ProDOCS"
         android:icon="@mipmap/ic_launcher"

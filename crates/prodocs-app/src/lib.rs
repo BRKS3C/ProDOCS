@@ -15,6 +15,8 @@ pub mod opened;
 pub mod recents;
 #[cfg(test)]
 mod ui_tests;
+#[cfg(target_os = "android")]
+mod updater;
 pub mod viewer;
 
 /// La ventana principal, lista para mostrarse.
@@ -50,17 +52,32 @@ fn android_main(app: slint::android::AndroidApp) {
             .with_max_level(log::LevelFilter::Info),
     );
     let folder = app.internal_data_path();
+    // Android puede haber otra actividad viva: desde ahora manda esta.
+    let activity = updater::new_activity();
     // La ventana se crea después de decirle a Slint quién escucha los avisos de Android.
     let window = Rc::new(OnceCell::<slint::Weak<MainWindow>>::new());
     let listener = {
         let (app, window) = (app.clone(), window.clone());
         move |event: &PollEvent| {
+            let ui = || window.get().and_then(slint::Weak::upgrade);
             // Cada vez que la actividad pasa a primer plano puede haber un archivo: el de «Abrir
-            // con» al arrancar o el elegido en el selector.
+            // con» al arrancar o el elegido en el selector. O un aviso del instalador.
             if matches!(event, PollEvent::Main(MainEvent::Resume { .. }))
-                && let Some(ui) = window.get().and_then(slint::Weak::upgrade)
+                && let Some(ui) = ui()
             {
+                updater::foreground(activity, true);
+                updater::handle_status(&ui, &app);
                 open_incoming(&ui, &app);
+                // Después de abrir lo que haya llegado: instalar cierra la app.
+                updater::check(activity, &ui, &app);
+                updater::evaluate(activity, &ui, &app);
+            }
+            // Al salir de la app se puede instalar sin cerrársela a nadie en la cara.
+            if matches!(event, PollEvent::Main(MainEvent::Stop))
+                && updater::foreground(activity, false)
+                && let Some(ui) = ui()
+            {
+                updater::evaluate(activity, &ui, &app);
             }
             // Sin esto, un archivo que llega con el teclado puesto se ve con su hueco.
             if matches!(event, PollEvent::Main(MainEvent::GainedFocus)) {
@@ -88,7 +105,14 @@ fn android_main(app: slint::android::AndroidApp) {
     if let Some(folder) = folder {
         connect_recents(&ui, app.clone(), folder);
     }
-    connect_saving(&ui, app);
+    connect_saving(&ui, app.clone());
+    let weak = ui.as_weak();
+    // De vuelta en el inicio: si hay una versión esperando, puede ser el momento.
+    ui.on_returned_home(move || {
+        if let Some(ui) = weak.upgrade() {
+            updater::evaluate(activity, &ui, &app);
+        }
+    });
     if let Err(error) = ui.run() {
         log::error!("la interfaz ha fallado: {error}");
     }
@@ -102,6 +126,7 @@ fn connect_picker(ui: &MainWindow, app: slint::android::AndroidApp) {
     let weak = ui.as_weak();
     ui.on_open_file(move || {
         let weak = weak.clone();
+        updater::picking();
         android::pick_file(&app, move || {
             if let Err(error) = weak.upgrade_in_event_loop(|ui| opened::picker_failed(&ui)) {
                 log::warn!("la ventana ya no está: {error}");
@@ -202,6 +227,7 @@ fn connect_saving(ui: &MainWindow, app: slint::android::AndroidApp) {
         let Some(ui) = weak.upgrade() else { return };
         let name = ui.global::<OpenedData>().get_title().to_string();
         let weak = weak.clone();
+        updater::picking();
         android::create_document(&copy_app, name, move || {
             if let Err(error) = weak.upgrade_in_event_loop(|ui| viewer::copy_picker_failed(&ui)) {
                 log::warn!("la ventana ya no está: {error}");

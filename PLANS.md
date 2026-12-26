@@ -366,7 +366,8 @@ Hecho el 2026-12-25 (`prodocs-core`, módulos `book` y `content`; `prodocs-app`,
   unas 10 líneas. Su único trabajo es recibir lo que devuelve el selector
   (`onActivityResult`: un archivo para abrir o uno nuevo para una copia), que una
   `NativeActivity` sola no puede recibir. Todo lo demás, el
-  selector incluido, se pide desde Rust.
+  selector incluido, se pide desde Rust. Desde el 2026-12-26 recoge también el aviso del
+  instalador de una versión nueva (`onNewIntent`; ver «Actualizaciones»).
 - El selector es el del sistema (`ACTION_OPEN_DOCUMENT`): no pide permisos y llega a los
   proveedores del móvil (tarjeta, Drive…).
 - Atrás sobre un archivo elegido vuelve al inicio; sobre uno llegado con "Abrir con", vuelve a
@@ -392,24 +393,33 @@ Elegido por Claude (se puede cambiar):
 
 ## Actualizaciones
 
-Pedido el 2026-12-26: la app se actualiza sola. Las versiones ya se publican (prompt 14e); falta
-que la app las busque e instale (prompt 14f).
+Pedido el 2026-12-26 y hecho el mismo día: la app se actualiza sola.
 
 - **De dónde**: de las *releases* del repositorio `BRKS3C/ProDOCS`, que el usuario ha puesto
-  público. No hace falta cuenta ni clave, y a GitHub no se le envía nada más que la petición.
-- **Cómo**: cada versión, un APK firmado siempre con la misma clave (fuera del repositorio) y con
-  un número mayor. La app pregunta al abrirse, descarga e instala.
+  público. No hace falta cuenta ni clave, y a GitHub no se le envía nada más que la petición,
+  presentándose solo como «ProDOCS» (sin esto, Android mandaría el modelo del móvil).
+- **Cómo**: al abrirse, una vez, pregunta por la última versión; si es mayor, descarga el APK a la
+  carpeta privada (con `HttpsURLConnection`), comprueba tamaño y SHA-256 con los que publica
+  GitHub e instala con `PackageInstaller`. Android, además, solo acepta la misma firma y un número
+  mayor. Qué hacer lo decide `prodocs_core::update`, probado en el PC.
+- **Cuándo instala** (elegido por Claude, se puede cambiar). Instalar cierra la app:
+  - Nunca con un archivo abierto, abriéndose o eligiéndose, ni guardando.
+  - Si Android no necesita preguntar, **al salir de la app**: no se cierra delante de nadie.
+  - Si tiene que preguntar (la primera vez), en el inicio, con su pantalla de confirmación, y
+    **una sola vez por versión**. Rechazarla descarta esa versión; la siguiente se ofrece.
+  - Sin red o si algo falla, la app sigue igual y el motivo queda en el registro.
+- **Sin preguntar**: desde Android 12, con el permiso «instalar apps desconocidas» ya dado. Con
+  Android 8 a 11 pregunta en cada versión.
+- **Permisos**: `INTERNET`, `REQUEST_INSTALL_PACKAGES` y `UPDATE_PACKAGES_WITHOUT_USER_ACTION`.
+  «Acerca de» dice que Internet es solo para esto.
 - **Versión** (elegido el 2026-12-26, se puede cambiar): se escribe solo en `Cargo.toml`; el
   número de Android es mayor·10000 + menor·100 + parche. La app la conoce con
   `env!("CARGO_PKG_VERSION")`.
 - **Cada release**: etiqueta `vX.Y.Z`, `ProDOCS.apk` (solo `arm64-v8a`) y
   `THIRD_PARTY_NOTICES.md`. La última se descarga siempre de
-  `https://github.com/BRKS3C/ProDOCS/releases/latest/download/ProDOCS.apk`, y GitHub da el
-  SHA-256 en el campo `digest` del archivo (también va en las notas).
-- **Límites**: la primera vez Android pide permiso para instalar. Nunca se instala con cambios
-  sin guardar.
-- **Java**: aprobado ampliar `MainActivity.java` lo mínimo si la instalación no se puede recibir
-  desde Rust.
+  `https://github.com/BRKS3C/ProDOCS/releases/latest/download/ProDOCS.apk`.
+- **Java**: `MainActivity.java` se amplió con `onNewIntent`, por donde llega lo que dice el
+  instalador; sin una clase no hay cómo recibirlo.
 
 ## Decisiones abiertas
 

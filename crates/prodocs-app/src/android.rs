@@ -9,6 +9,8 @@
 //! Tampoco recibe el resultado de otra pantalla: lo hace `MainActivity.java`, que deja el archivo
 //! elegido en el *intent* de la actividad para que se recoja al volver a primer plano.
 
+pub mod update;
+
 use std::fs::File;
 use std::io::{self, Write};
 use std::os::fd::{BorrowedFd, FromRawFd};

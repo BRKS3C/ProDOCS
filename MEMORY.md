@@ -39,6 +39,9 @@ se borra.
   segundo plano los que duren más de 2 s (receta en `SKILLS.md`). (2026-12-25)
 - **Con su móvil conectado por adb, se prueba en el móvil**; el emulador, solo cuando no esté.
   Dio vía libre. Es personal: solo lo de la app. (2026-12-25)
+- **Puede estar usando el móvil mientras Claude prueba en él**: cada toque, solo tras comprobar
+  qué hay delante (`Send-Input` de `tests/android/input.ps1`); ningún guion improvisado sin esa
+  protección (uno tocó su pantalla de inicio). (2026-12-26)
 - Para tareas web usa el navegador **Helium** (MCP `helium`), no Chrome. (2026-12-18)
 - Para ahorrar tokens en código grande, usar **graphify**. (2026-12-18)
 - **No quiere aceptar avisos de UAC** (quiere poder no estar delante del PC): lo que necesite

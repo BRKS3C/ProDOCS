@@ -49,7 +49,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/17b-pdf-buscar.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/18-docx-ver.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -93,10 +93,10 @@ Sin el móvil conectado: probado en el emulador. **Publicada la 0.6.0** (`ProDOC
   (Rust entero); lo decidido y las medidas, en `PLANS.md`, «Ver PDF».
 - **Elegido sin preguntarte** (se puede cambiar): la app pesa 5,8 MB más, 0,9 de ellos para que un
   PDF que haga fallar al dibujo se avise en vez de cerrar la app; buscar en PDF queda para
-  `prompts/17b`, y mientras no hay caja de búsqueda.
+  el prompt 17b, y mientras no hay caja de búsqueda.
 - **Tests**: 562 en verde; informe `tests/reports/2026-12-26-feat-pdf-ver.md`. En el emulador,
   `view-pdf.ps1` (nuevo) 8 de 8, `view-csv` y `zoom` en verde, y dos PDF públicos reales.
-- **Siguiente**: `prompts/17b-pdf-buscar.md`.
+- **Siguiente**: el prompt 17b, buscar en los PDF.
 
 ### 2026-12-26 — Grafo del repositorio (graphify)
 

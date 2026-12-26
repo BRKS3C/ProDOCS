@@ -7,19 +7,18 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 
 - **Fase**: 5 en marcha. Los CSV y TSV se ven y se editan, los PDF y los Word (DOCX) se ven y se
   busca en ellos, los Markdown se ven con formato y se editan, las imágenes se ven y los Excel
-  antiguos (`.xls`) se ven y se busca en ellos. La app se actualiza sola (lo vas a cambiar:
-  `prompts/23`), enseña una barra de progreso y cuenta las novedades.
-- **Último hito**: **publicada la 0.13.0** en las *releases*
-  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): ver Excel antiguos. Cada cambio de la app que
-  llegue a `main` se publica como versión nueva.
+  antiguos (`.xls`) se ven y se busca en ellos. La app **solo se actualiza cuando tocas
+  «Actualizar»**, con su barra de progreso y las novedades.
+- **Último hito**: **publicada la 0.14.0** en las *releases*
+  (<https://github.com/BRKS3C/ProDOCS/releases/latest>): la app ya no se actualiza sola. Cada
+  cambio de la app que llegue a `main` se publica como versión nueva.
 - **No se ha podido cumplir**: que la app **se vuelva a abrir sola** tras actualizarse. Android 16
   (el de tu móvil) no deja; solo lo hace Android 17. Ver «Pendiente de tu permiso».
 - **Guarda la clave de firma** (`%USERPROFILE%\.prodocs\`, sus dos archivos) en otro sitio, por
   ejemplo un gestor de contraseñas o un USB. Sin ella no habrá más actualizaciones.
-- **Móvil**: la última vez que se vio tenía la 0.3.0. Al abrirla buscará **la 0.13.0**; la primera
-  vez pide permiso para «instalar apps desconocidas» y, con él, las siguientes se instalan solas
-  al salir de la app. Al abrirla ya actualizada saldrán las novedades. **La barra de progreso la
-  verás en la actualización siguiente**: la que te lleve a la 0.13.0 la hace la versión que tienes.
+- **Móvil**: la última vez que se vio tenía la 0.3.0. Esa versión **todavía se actualizará sola
+  una última vez**, hasta la 0.14.0 (la primera vez pide permiso para «instalar apps
+  desconocidas»). Desde ahí, solo con el botón.
 - **Por probar por ti**:
   - **Ver un Excel antiguo** (`.xls`) tuyo, si tienes alguno (el móvil no estaba conectado:
     probado en el emulador, con archivos inventados y con `.xls` reales de Internet).
@@ -35,9 +34,8 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
     dónde está cada letra, y los inventados son más ordenados que los reales.
   - **Ver un PDF** en tu móvil: desplazar, ampliar con los dedos y que la letra salga nítida (el
     móvil no estaba conectado: probado en el emulador). Con esto la app pasa de 14 a 20 MB.
-  - La actualización, el botón «Actualizar», la barra y el mensaje de novedades en tu móvil
-    (comprobado entero en el emulador, no en el móvil). El botón lo verás cuando haya una versión
-    posterior a la que tengas.
+  - El botón «Actualizar», la barra y las novedades en tu móvil (comprobado entero en el
+    emulador, no en el móvil). El botón lo verás cuando haya una versión posterior a la 0.14.0.
   - **Editar un CSV** y guardarlo (el móvil no estaba conectado: probado en el emulador).
   - El archivo de Proton Drive que no se abría («22 diciembre…»): Proton no llega a entregarlo.
     Mira si se abre en la propia app de Proton Drive y, si es así, márcalo disponible sin
@@ -82,7 +80,7 @@ Cada entrada indica qué se hizo, el estado de los tests y el siguiente paso.
 - **Pendiente de que elijas**: la **licencia del proyecto** (`PLANS.md`, «Decisiones abiertas»).
 - **Logo** (2026-12-26): puesto como icono de la app y en el `README.md`; lo elegí yo y puedes
   pedir cambios.
-- **Siguiente paso**: `prompts/23-actualizar-solo-con-boton.md`. El índice está en `prompts/README.md`.
+- **Siguiente paso**: `prompts/24-ver-zip.md`. El índice está en `prompts/README.md`.
 
 ## Entorno de la máquina
 
@@ -116,6 +114,25 @@ Actualizado el 2026-12-25:
 `%LOCALAPPDATA%\wfp-backup-2026-12-18\user-PATH-antes.txt`.
 
 ## Historial
+
+### 2026-12-26 — Prompt 23: actualizar solo al tocar el botón
+
+- Rama `feat/actualizar-con-boton` fusionada y **publicada la 0.14.0**.
+- Al abrirse, la app solo pregunta por la última versión; descargar e instalar, solo con
+  «Actualizar». Cancelar o fallar no se repite solo. Los permisos se quedan.
+- El orden de la actualización pasa a `prodocs_core::update::Updater`, probado en el PC. Fuera
+  el historial de lo rechazado (`History`), la instalación al salir y `reopens`.
+- Elegido por Claude (se puede cambiar): si sales de la app antes de que acabe la descarga, se
+  instala si Android no tiene que preguntar y, si tiene que hacerlo, al volver. Lo pedido no se
+  recuerda si Android cierra la app.
+- **Tests**: 758 pasan. Los que exigían instalar sola se cambiaron para exigir lo contrario; dos
+  se quitaron con el código que probaban (`what_was_tried_is_remembered` y
+  `it_opens_again_if_it_was_asked_for_or_done_in_view`). Detalle en
+  `tests/reports/2026-12-26-feat-actualizar-con-boton.md`.
+- **Android**: probado en el emulador `ProDOCS_API36`; el móvil no estaba conectado.
+- **Aviso**: un móvil con la 0.13.0 o anterior aún se actualiza solo una última vez, hasta la
+  0.14.0 (comprobado en el emulador desde la 0.13.0).
+- **Siguiente**: `prompts/24-ver-zip.md`.
 
 ### 2026-12-26 — Prompt 22: ver Excel antiguo (`.xls`)
 

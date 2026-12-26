@@ -16,6 +16,7 @@ fn open(name: &str) -> (Book, Vec<u8>) {
     match prepare(document, 48) {
         Content::Book(book) => (book, bytes),
         Content::Rows(view) => panic!("{name} no se ve como tabla: {:?}", view.notice()),
+        Content::Pdf(_) => panic!("{name} se ve como PDF"),
     }
 }
 

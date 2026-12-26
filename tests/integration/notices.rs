@@ -96,6 +96,22 @@ fn los_avisos_llevan_lo_que_va_dentro_sin_ser_una_crate() {
 }
 
 #[test]
+fn los_avisos_llevan_las_letras_y_tablas_que_dibujan_los_pdf() {
+    let notices = read("THIRD_PARTY_NOTICES.md");
+    // Van dentro de las crates de PDF con licencias distintas de la de la crate.
+    for text in [
+        "## Letras de los PDF",
+        "PDFium Authors",
+        "## Tablas de caracteres de los PDF",
+        "Adobe",
+        "## Perfiles de color de los PDF",
+        "CC0",
+    ] {
+        assert!(notices.contains(text), "falta «{text}»");
+    }
+}
+
+#[test]
 fn la_pagina_de_descarga_lleva_la_insignia_de_slint_y_los_avisos() {
     let readme = read("README.md");
     assert!(readme.contains("MadeWithSlint-logo-whitebg.png"));

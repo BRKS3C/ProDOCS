@@ -1,10 +1,11 @@
 //! Qué se enseña de un archivo, mirando lo que lleva dentro: un libro de Excel como hoja de
-//! cálculo y lo demás, como texto o en hexadecimal. Solo un CSV o un TSV necesita además que el
-//! nombre o el tipo lo sugieran: por dentro es un texto como otro.
+//! cálculo, un PDF por sus páginas y lo demás, como texto o en hexadecimal. Solo un CSV o un TSV
+//! necesita además que el nombre o el tipo lo sugieran: por dentro es un texto como otro.
 
 use crate::book::Book;
 use crate::csv::{self, CsvTable};
 use crate::document::Document;
+use crate::pdf::{self, PdfFile, Sniff};
 use crate::view::View;
 use crate::xlsx::{self, Workbook};
 
@@ -12,6 +13,7 @@ pub enum Content {
     /// Texto o binario, fila a fila.
     Rows(View),
     Book(Book),
+    Pdf(PdfFile),
 }
 
 impl From<View> for Content {
@@ -20,9 +22,20 @@ impl From<View> for Content {
     }
 }
 
-/// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro o una tabla
-/// que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
+/// Prepara el documento para una pantalla de `width` caracteres de ancho. Un libro, un PDF o una
+/// tabla que no se pueden leer se enseñan como lo que son, sus bytes, diciendo por qué.
 pub fn prepare(document: Document, width: usize) -> Content {
+    let sniffed = pdf::sniff(&document.bytes);
+    if sniffed != Sniff::Other {
+        match PdfFile::open(document.name.clone(), document.bytes.clone()) {
+            Ok(file) => return Content::Pdf(file),
+            Err(error) if sniffed == Sniff::Pdf => {
+                return rows(document, width, Some(error.notice().to_owned()));
+            }
+            // La marca venía en medio de otra cosa: no era un PDF.
+            Err(_) => {}
+        }
+    }
     let mut why = match workbook(&document.bytes) {
         Found::Book(workbook) => {
             let size = document.bytes.len() as u64;
@@ -43,6 +56,10 @@ pub fn prepare(document: Document, width: usize) -> Content {
             Err(error) => why = error.notice().map(str::to_owned),
         }
     }
+    rows(document, width, why)
+}
+
+fn rows(document: Document, width: usize, why: Option<String>) -> Content {
     let mut view = View::new(document, width);
     if let Some(why) = why {
         view.set_notice(why);
@@ -122,6 +139,7 @@ mod tests {
         match prepared("x", bytes) {
             Content::Rows(view) => view.notice().map(str::to_owned),
             Content::Book(_) => panic!("es un libro"),
+            Content::Pdf(_) => panic!("es un PDF"),
         }
     }
 

@@ -6,9 +6,11 @@ import { Theme } from "theme.slint";
 import { Grid, Span } from "grid.slint";
 import { FileView, Mono, ViewerData, ViewerRow } from "viewer.slint";
 import { BookCellData, BookColumn, BookData, BookMerge, BookView, FoundSheet } from "book.slint";
+import { PdfData, PdfPage, PdfView } from "pdf.slint";
 
 export { Theme, Grid, Span, ViewerData, ViewerRow, RecentsData, RecentRow }
 export { BookCellData, BookColumn, BookData, BookMerge, FoundSheet }
+export { PdfData, PdfPage }
 
 /// El archivo abierto, o el aviso de que se está leyendo o no se ha podido leer.
 export global OpenedData {
@@ -35,6 +37,7 @@ export global OpenedData {
         self.viewing = false;
         ViewerData.close();
         BookData.close();
+        PdfData.close();
     }
 }
 
@@ -139,6 +142,9 @@ export component MainWindow inherits Window {
     // El texto cambia al teclear, con el botón de borrar o con Atrás, y el teclado de Android
     // no siempre avisa de que se ha «editado»: se busca cambie como cambie.
     changed viewer-query => {
+        if (PdfData.open) {
+            return; // en un PDF aún no se busca
+        }
         if (BookData.open) {
             BookData.search(root.viewer-query);
         } else {
@@ -258,7 +264,8 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if OpenedData.viewing: HorizontalLayout {
+                // En un PDF aún no se busca: sin caja.
+                if OpenedData.viewing && !PdfData.open: HorizontalLayout {
                     padding-left: 16px;
                     padding-right: 16px;
                     padding-top: 4px;
@@ -272,7 +279,8 @@ export component MainWindow inherits Window {
 
                 if OpenedData.viewing: Text {
                     height: 24px;
-                    text: BookData.open ? BookData.description : ViewerData.description;
+                    text: BookData.open ? BookData.description
+                        : PdfData.open ? PdfData.description : ViewerData.description;
                     color: Theme.muted;
                     font-size: 13px;
                     horizontal-alignment: center;
@@ -293,12 +301,16 @@ export component MainWindow inherits Window {
                     }
                 }
 
-                if OpenedData.viewing && !BookData.open: FileView {
+                if OpenedData.viewing && !BookData.open && !PdfData.open: FileView {
                     vertical-stretch: 1;
                     char-width: root.char-width;
                 }
 
                 if OpenedData.viewing && BookData.open: BookView {
+                    vertical-stretch: 1;
+                }
+
+                if OpenedData.viewing && PdfData.open: PdfView {
                     vertical-stretch: 1;
                 }
 

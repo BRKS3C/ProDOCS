@@ -29,11 +29,15 @@ quick-xml = "0.43"
 android_logger = { version = "0.15", default-features = false }
 # Lo que contesta GitHub y la lista de recientes.
 serde_json = "1"
+# PDF: lo interpreta y lo dibuja, todo en Rust.
+hayro = "0.10.0"
 
 [profile.release]
 lto = true
 codegen-units = 1
-panic = "abort"
+# Se deshace la pila en vez de abortar: así un PDF que haga fallar al que lo dibuja se avisa y la
+# app sigue (cuesta 0,9 MB; ver PLANS.md, «Ver PDF»).
+panic = "unwind"
 strip = true
 
 # Para probar en el móvil mientras se desarrolla (`build-apk.ps1 -Fast`): sin LTO y

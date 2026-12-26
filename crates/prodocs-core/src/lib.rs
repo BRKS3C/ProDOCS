@@ -9,6 +9,7 @@ pub mod edit;
 pub mod grid;
 pub mod hex;
 pub mod home;
+pub mod pdf;
 pub mod recent;
 #[cfg(test)]
 mod sample;

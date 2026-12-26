@@ -696,6 +696,21 @@ Plantilla para cada receta nueva:
   ```
 - **Comprobado**: 2026-12-25 (nubia, Android 16, Gboard en español).
 
+### Ver un PDF
+- **Cuándo**: `prodocs-core/src/pdf.rs` y `pdf/layout.rs`; en la app, `src/pdf.rs` y `ui/pdf.slint`.
+- **Cómo**: `hayro` 0.10. `PdfFile::open` comparte los bytes del documento sin copiarlos; el
+  `Renderer` toma prestado el archivo, así que vive en su propio hilo (con 8 MB de pila) y atiende
+  los dibujos de uno en uno. Dónde va cada página y qué dibujar lo dice `Layout`, que se prueba en
+  el PC. En los tests de la interfaz, `pdf::finish_renders(&ui)` espera a los dibujos.
+- **Ojo**:
+  - Un trozo ampliado se dibuja trasladando la página:
+    `translate(-x, -y) * scale(s) * page.initial_transform(true)` con `render_into`.
+  - Las letras (Foxit), las tablas CMap (Adobe) y los perfiles de color que `hayro` lleva dentro
+    tienen licencias propias que `cargo about` no ve: las copia `third-party-notices.ps1`.
+  - El grande para medir: `cargo run -p prodocs-tests --example pdf_fixtures -- grande <archivo>`.
+  - En Android, `tests\android\view-pdf.ps1 -Serial <serie>` (pellizca con `pinch.ps1`, que usa
+    `uinput`).
+
 ## Git y GitHub
 
 ### Flujo de trabajo de una función nueva (regla de oro)

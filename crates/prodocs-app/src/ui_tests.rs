@@ -3,6 +3,7 @@
 
 mod book;
 mod copy;
+mod pdf;
 mod recents;
 mod two_fingers;
 

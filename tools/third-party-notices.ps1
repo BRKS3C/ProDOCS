@@ -111,6 +111,15 @@ Remove-Item -LiteralPath $temporary -Force -Confirm:$false
 $slint = $metadata.packages | Where-Object name -eq 'slint' | Select-Object -First 1
 $slintLicense = Read-Utf8 (Join-Path (Split-Path $slint.manifest_path) 'LICENSES\LicenseRef-Slint-Royalty-free-2.0.md')
 
+# Lo que llevan dentro las crates de PDF con licencia propia, que cargo-about no ve.
+function Read-Asset([string]$Crate, [string]$File) {
+    $package = $metadata.packages | Where-Object name -eq $Crate | Select-Object -First 1
+    if (-not $package) { throw "No esta $Crate en Cargo.lock" }
+    Read-Utf8 (Join-Path (Split-Path $package.manifest_path) $File)
+}
+$foxit = Read-Asset 'hayro-font' 'assets\LICENSE_FOXIT'
+$cmap = Read-Asset 'hayro-cmap' 'assets\LICENSE.txt'
+
 # --- Biblioteca estandar de Rust --------------------------------------------------------------
 
 $sysroot = (rustc --print sysroot).Trim()
@@ -167,6 +176,6 @@ foreach ($name in $external) {
 
 $result = Read-Utf8 (Join-Path $notices 'notices.md')
 $result = [regex]::Replace($result, '\{\{file:([^}]+)\}\}', { param($m) (Read-Utf8 (Join-Path $notices $m.Groups[1].Value)).Trim("`n") })
-$result = $result.Replace('{{slint-license}}', $slintLicense.Trim()).Replace('{{skia-version}}', $skiaVersion).Replace('{{rust-std}}', $std.ToString()).Replace('{{crates}}', $crates.Trim())
+$result = $result.Replace('{{slint-license}}', $slintLicense.Trim()).Replace('{{skia-version}}', $skiaVersion).Replace('{{rust-std}}', $std.ToString()).Replace('{{crates}}', $crates.Trim()).Replace('{{foxit-license}}', $foxit.Trim()).Replace('{{cmap-license}}', $cmap.Trim())
 [System.IO.File]::WriteAllText((Join-Path $root 'THIRD_PARTY_NOTICES.md'), ($result -replace "`r`n", "`n").TrimEnd() + "`n", $utf8)
 Write-Output "THIRD_PARTY_NOTICES.md escrito (skia-bindings $skiaVersion, Rust $rustVersion)"

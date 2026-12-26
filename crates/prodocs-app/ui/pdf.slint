@@ -1,0 +1,203 @@
+import { Theme } from "theme.slint";
+
+/// Una página a la vista. Las medidas son al 100 %: la vista las multiplica por `zoom`.
+export struct PdfPage {
+    index: int,
+    x: length,
+    y: length,
+    width: length,
+    height: length,
+    /// La página entera a la resolución de la pantalla al 100 %; vacía mientras se dibuja.
+    picture: image,
+    /// El trozo que se ve, más nítido, al ampliar, y dónde cae medido desde su página.
+    detail: image,
+    detail-x: length,
+    detail-y: length,
+    detail-width: length,
+    detail-height: length,
+    /// No se ha podido dibujar.
+    failed: bool,
+}
+
+/// El PDF abierto. Lo rellena la lógica en Rust.
+export global PdfData {
+    in-out property <bool> open;
+    /// Qué se está viendo.
+    in property <string> description;
+    /// «Página 3 de 20».
+    in-out property <string> label;
+    in-out property <[PdfPage]> pages;
+    /// Lo que ocupan todas, al 100 %.
+    in-out property <length> total-width;
+    in-out property <length> total-height;
+    in-out property <float> zoom: 1;
+    in-out property <length> offset-x;
+    in-out property <length> offset-y;
+
+    /// La vista mide `length` × `length` y se ha movido, cambiado de tamaño o ampliado.
+    callback look(length, length);
+    /// Lleva un momento quieta: se puede dibujar el detalle.
+    callback settle();
+    /// Hay algo dibujado esperando a ponerse.
+    callback rendered();
+    /// Ha terminado un gesto con dos dedos.
+    callback zoomed();
+
+    /// Suelta el archivo.
+    public function close() {
+        self.open = false;
+        self.label = "";
+        self.pages = [];
+        self.total-width = 0px;
+        self.total-height = 0px;
+        self.zoom = 1;
+        self.offset-x = 0px;
+        self.offset-y = 0px;
+    }
+}
+
+/// Las páginas, una debajo de otra. Con dos dedos se amplían.
+export component PdfView inherits Rectangle {
+    property <float> zoom: PdfData.zoom;
+    property <float> start-zoom;
+    property <float> spread;
+    property <float> last-scale;
+    // Qué punto, al 100 %, había entre los dedos al empezar.
+    property <length> held-x;
+    property <length> held-y;
+    // Ha cambiado algo y aún no se ha pedido el detalle.
+    property <bool> moving;
+
+    // La vista no se sale de lo que hay.
+    pure function within(offset: length, view: length, total: length) -> length {
+        return clamp(offset, min(0px, view - total), 0px);
+    }
+
+    function changed-view() {
+        PdfData.look(root.width, root.height);
+        root.moving = true;
+        settling.restart();
+    }
+
+    property <length> at-x: body.content-x;
+    property <length> at-y: body.content-y;
+    changed at-x => { root.changed-view(); }
+    changed at-y => { root.changed-view(); }
+    changed zoom => { root.changed-view(); }
+    changed width => { root.changed-view(); }
+    changed height => { root.changed-view(); }
+    init => { root.changed-view(); }
+
+    settling := Timer {
+        interval: 150ms;
+        running: root.moving;
+        triggered => {
+            // Con los dedos puestos, todavía no.
+            if (!gesture.active) {
+                root.moving = false;
+                PdfData.settle();
+            }
+        }
+    }
+
+    background: Theme.field;
+    clip: true;
+
+    body := Flickable {
+        content-width: max(root.width, PdfData.total-width * root.zoom);
+        content-height: max(root.height, PdfData.total-height * root.zoom);
+        content-x <=> PdfData.offset-x;
+        content-y <=> PdfData.offset-y;
+    }
+
+    for page in PdfData.pages: Rectangle {
+        x: page.x * root.zoom + body.content-x;
+        y: page.y * root.zoom + body.content-y;
+        width: page.width * root.zoom;
+        height: page.height * root.zoom;
+        // El papel, mientras no está dibujado.
+        background: white;
+        accessible-role: image;
+        accessible-label: "Página " + (page.index + 1);
+
+        Image {
+            width: parent.width;
+            height: parent.height;
+            source: page.picture;
+            image-fit: fill;
+        }
+
+        if page.failed: Text {
+            width: parent.width;
+            height: parent.height;
+            text: "No se ha podido dibujar esta página";
+            color: #606060;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+
+        if page.detail-width > 0px: Image {
+            x: page.detail-x * root.zoom;
+            y: page.detail-y * root.zoom;
+            width: page.detail-width * root.zoom;
+            height: page.detail-height * root.zoom;
+            source: page.detail;
+            image-fit: fill;
+        }
+    }
+
+    // Encima: los toques con un dedo pasan de largo hasta lo que se desplaza.
+    gesture := ScaleRotateGestureHandler {
+        started => {
+            // Que no siga moviéndose sola por el dedo que la había lanzado.
+            body.scroll-to({ x: -body.content-x, y: -body.content-y }, ScrollBehavior.instant);
+            root.start-zoom = root.zoom;
+            root.spread = 1;
+            root.last-scale = 1;
+            root.held-x = (self.center.x - PdfData.offset-x) / root.zoom;
+            root.held-y = (self.center.y - PdfData.offset-y) / root.zoom;
+        }
+
+        updated => {
+            // `scale` multiplica en cada paso lo que los dedos se han abierto sumando: de él se
+            // saca cuánto se han abierto de verdad desde que empezó el gesto.
+            root.spread += self.scale / root.last-scale - 1;
+            root.last-scale = self.scale;
+            PdfData.zoom = clamp(root.start-zoom * root.spread, 1.0, 5.0);
+            PdfData.offset-x = root.within(self.center.x - root.held-x * root.zoom,
+                root.width, PdfData.total-width * root.zoom);
+            PdfData.offset-y = root.within(self.center.y - root.held-y * root.zoom,
+                root.height, PdfData.total-height * root.zoom);
+        }
+
+        ended => {
+            PdfData.zoomed();
+            root.changed-view();
+        }
+        cancelled => {
+            PdfData.zoomed();
+            root.changed-view();
+        }
+    }
+
+    // El número de página, abajo.
+    if PdfData.label != "": Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 12px;
+        width: number.preferred-width + 24px;
+        height: 28px;
+        border-radius: 14px;
+        background: #000000b0;
+
+        number := Text {
+            width: parent.width;
+            height: parent.height;
+            text: PdfData.label;
+            color: white;
+            font-size: 13px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
+}

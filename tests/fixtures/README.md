@@ -37,6 +37,17 @@ cuadrante de trabajo. Sirven a `integration/`.
 | `data/xlsx/cuadrante-horas-texto.xlsx` | Del proyecto | Del proyecto | Una persona: 1 hoja, todo el texto en línea y las horas como texto |
 | `data/xlsx/formatos.xlsx` | Del proyecto | Del proyecto | Un formato de número por fila (horas, fechas, enteros, decimales, importe, porcentaje y uno que no se sabe), colores de tema con matiz, de la paleta y directos, fila y columna ocultas, color de fila y de columna enteras, anchos y paneles inmovilizados |
 
+Los de `documents/pdf/` los genera `cargo run -p prodocs-tests --example pdf_fixtures`
+(`examples/pdf_fixtures.rs`), con textos inventados y bloques de color en sitios conocidos. Sirven a
+`integration/`.
+
+| Archivo | Origen | Licencia | Qué caso cubre |
+| --- | --- | --- | --- |
+| `documents/pdf/tres-paginas.pdf` | Del proyecto | Del proyecto | A4 de pie, A4 tumbada y A4 girada 90°, cada una con un bloque de color |
+| `documents/pdf/danado.pdf` | Del proyecto | Del proyecto | Cabecera y catálogo, sin ninguna página |
+| `documents/pdf/con-contrasena.pdf` | Del proyecto | Del proyecto | Cifrado de 40 bits que pide contraseña (`secreto`) |
+| `documents/pdf/solo-restricciones.pdf` | Del proyecto | Del proyecto | Cifrado sin contraseña para abrirlo, solo limita lo que se puede hacer |
+
 Los de `data/csv/` son datos inventados, escritos byte a byte con un script. Sirven a
 `integration/`.
 

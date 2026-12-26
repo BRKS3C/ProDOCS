@@ -7,6 +7,7 @@ Componentes de otros autores que van dentro del APK de ProDOCS, con sus avisos y
 - [Slint](#slint)
 - [Bibliotecas de Rust (crates)](#bibliotecas-de-rust-crates)
 - [Biblioteca estándar de Rust](#biblioteca-estándar-de-rust)
+- [Lo que dibuja los PDF](#letras-de-los-pdf)
 - [Skia y lo que lleva dentro](#skia)
 - [Android NDK: libc++ y cpu-features](#libc-del-android-ndk)
 
@@ -25,6 +26,28 @@ La interfaz usa **Slint**, Copyright © SixtyFPS GmbH <info@slint.dev>, con la l
 ## Biblioteca estándar de Rust
 
 {{rust-std}}
+
+## Letras de los PDF
+
+Las que se usan cuando un PDF no trae las suyas (dentro de `hayro-font`), procedentes de PDFium:
+
+````
+{{foxit-license}}
+````
+
+## Tablas de caracteres de los PDF
+
+Las tablas CMap de Adobe (dentro de `hayro-cmap`):
+
+````
+{{cmap-license}}
+````
+
+## Perfiles de color de los PDF
+
+Dentro de `hayro-interpret`: un perfil CMYK de
+[Compact-ICC-Profiles](https://github.com/saucecontrol/Compact-ICC-Profiles) y un perfil LAB
+generado con LCMS2, los dos de dominio público (CC0 1.0).
 
 ## Skia
 

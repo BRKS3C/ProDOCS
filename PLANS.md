@@ -11,7 +11,7 @@ cualquier archivo en el propio dispositivo. Debe ser muy rápida y ligera, y ten
 | # | Requisito | Prioridad | Estado |
 | --- | --- | --- | --- |
 | R1 | **Todo en Rust**, interfaz incluida, para que sea muy rápida y consuma pocos recursos (nativa, sin WebView ni JavaScript) | P0 | Decidido (2026-12-18) |
-| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en el visor de texto y hexadecimal (2026-12-25) y en las tablas CSV y TSV, por filas (2026-12-26) |
+| R2 | **Búsqueda con enfoque**: al buscar, la vista muestra solo lo que coincide (ver especificación abajo) | P0 | Funciona en los libros XLSX (bloques combinados), en el visor de texto y hexadecimal (2026-12-25), en las tablas CSV y TSV, por filas, y en los PDF, por párrafos (2026-12-26) |
 | R3 | El nombre de la app es **ProDOCS** | P0 | Hecho: repositorio renombrado |
 | R4 | **Catálogo completo de formatos** (tabla abajo), por fases | P1 | Pendiente de ordenar |
 
@@ -433,8 +433,27 @@ Hecho el 2026-12-26 (`prodocs-core`, `pdf.rs` y `pdf/layout.rs`; en la app, `pdf
 - **Dibujo**: en un hilo aparte y de una en una: primero las páginas que se ven, luego el trozo
   ampliado, con más detalle, y por último la de antes y la de después. Solo se guardan esas. Una
   página entera ocupa como mucho 4 millones de píxeles.
-- **Todavía no**: buscar (`prompts/17b`; mientras, no hay caja de búsqueda), escribir la
-  contraseña, seguir enlaces, seleccionar texto ni saltar a una página.
+- **Buscar** (`pdf/letters.rs` y `pdf/text.rs`; concretado al implementarlo, 2026-12-26; se puede
+  cambiar):
+  - La caja se abre con una **lupa** arriba, y no está siempre puesta como en las demás vistas:
+    deja todo el sitio a las páginas, y un test que ya había exige que al abrir un PDF no haya
+    caja. Si se prefiere siempre visible, hay que cambiar ese test (pendiente de permiso).
+  - Un PDF no dice qué es un párrafo o una fila: se deduce de dónde está cada letra. Las franjas
+    van **a todo lo ancho**, para no cortar tablas ni columnas.
+  - Se ve el **párrafo** entero con la coincidencia; de uno de más de 8 líneas o de una tabla, la
+    línea y 2 a cada lado, más la primera fila de la tabla (la cabecera). Además, el **título**
+    más cercano de encima (letra un 25 % mayor o más).
+  - Cada página con coincidencias lleva su número encima; arriba, «Coincidencias en 2 de 20
+    páginas». Si no hay, «Sin coincidencias»; si el PDF no tiene texto (escaneado), se dice, y
+    también cuántas páginas sin texto quedan sin mirar.
+  - El texto se lee la primera vez que se busca, página a página, en el hilo que dibuja; los
+    resultados van saliendo. La letra oculta de un escaneo reconocido también se encuentra.
+  - Borrar o Atrás vuelven a las páginas, donde estaban y con la misma ampliación.
+  - **Límites**: la escritura vertical (japonés, chino) no se encuentra por palabras; una frase
+    partida con guion entre dos líneas no se junta; la cabecera de una tabla solo se reconoce si
+    es su primera fila.
+- **Todavía no**: escribir la contraseña, seguir enlaces, seleccionar texto ni saltar a una
+  página.
 - **Tamaño** (APK `arm64-v8a`): de 14,2 MB (0.5.0) a 20,0 MB. De los 5,8 MB, unos 4,4 son código
   de `hayro`, 0,5 las letras y tablas que lleva dentro y 0,9 el poder atrapar un fallo suyo
   (`panic = "unwind"`: un PDF que lo haga fallar se avisa en vez de cerrar la app; 18.000

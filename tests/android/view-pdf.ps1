@@ -21,7 +21,7 @@ Sale con 1 si no se hacen todas las comprobaciones o si alguna falla.
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)][string]$Serial,
-    [Parameter(Mandatory = $true)][int[]]$Lens,
+    [Parameter(Mandatory = $true)][string]$Lens,
     [string]$OutDir
 )
 
@@ -49,6 +49,7 @@ New-Item -ItemType Directory -Force -Path $local | Out-Null
 if ("$(& $adb -s $Serial shell wm size)" -notmatch '(\d+)x(\d+)') { Write-Output 'FALLO: sin tamano de pantalla'; exit 1 }
 $width, $height = [int]$Matches[1], [int]$Matches[2]
 $midX, $midY = [int]($width / 2), [int]($height / 2)
+$lensX, $lensY = $Lens -split ',' | ForEach-Object { [int]$_.Trim() }
 
 # Los archivos de la prueba, todos inventados.
 $fixtures = Join-Path $root 'tests\fixtures\documents\pdf'
@@ -203,7 +204,7 @@ function Get-AfterTyping([string]$Words, [string]$Expect, [int]$Seconds = 90) {
 
 # Toca la lupa y da tiempo a que salga la caja con el teclado.
 function Open-Search {
-    Send-Input tap $Lens[0] $Lens[1]
+    Send-Input tap $lensX $lensY
     Start-Sleep -Seconds 2
 }
 
@@ -361,7 +362,11 @@ try {
             Start-Sleep -Seconds 2
             Save-Screen '14-grande-buscado'
             $since = Get-Since
-            Send-Scroll 8
+            # Por encima del teclado, que sigue puesto.
+            foreach ($swipe in 1..8) {
+                Send-Input swipe $midX ([int]($height * 0.58)) $midX ([int]($height * 0.28)) 120
+            }
+            Start-Sleep -Seconds 2
             $lines = @(& $adb -s $Serial logcat -d -v time -T $since -s ProDOCS:V)
             if ($lines -match 'dibujada') {
                 $script:checks++

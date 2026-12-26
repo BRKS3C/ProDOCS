@@ -106,6 +106,7 @@ impl Book {
     /// Qué se está viendo, en una línea.
     pub fn description(&self) -> String {
         let kind = match &self.sheets {
+            Sheets::Excel { workbook, .. } if workbook.legacy() => "Excel antiguo".to_owned(),
             Sheets::Excel { .. } => "Excel".to_owned(),
             Sheets::Table(table) => table::kind(table),
         };
@@ -114,6 +115,11 @@ impl Book {
             size_text(self.current_size()),
             self.state()
         )
+    }
+
+    /// Si es un `.xls`, que solo se puede ver.
+    fn is_legacy(&self) -> bool {
+        matches!(&self.sheets, Sheets::Excel { workbook, .. } if workbook.legacy())
     }
 
     /// Los nombres de las pestañas. La única de una tabla lleva el nombre del archivo.

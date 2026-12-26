@@ -11,6 +11,7 @@ unicode-normalization.workspace = true
 memmap2.workspace = true
 tempfile.workspace = true
 zip.workspace = true
+cfb.workspace = true
 quick-xml.workspace = true
 serde_json.workspace = true
 hayro.workspace = true

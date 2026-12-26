@@ -24,6 +24,8 @@ pub enum EditError {
     TooLong,
     /// Quien ha entregado el archivo no deja escribir en él.
     ReadOnly,
+    /// Es un `.xls`: no se sabe escribir.
+    OldFormat,
     /// El libro no se puede reescribir.
     Book(Error),
     /// La codificación de un CSV no tiene esa letra.
@@ -58,6 +60,7 @@ impl fmt::Display for EditError {
             EditError::ReadOnly => f.write_str(
                 "Este archivo no se puede cambiar: quien lo entrega no deja escribir en él.",
             ),
+            EditError::OldFormat => f.write_str("Es un Excel antiguo (.xls): solo se puede ver."),
             EditError::Book(error) => error.fmt(f),
             &EditError::Letter { letter, encoding } => {
                 crate::edit::EditError::CannotWrite { letter, encoding }.fmt(f)

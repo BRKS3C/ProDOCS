@@ -125,6 +125,9 @@ impl Book {
     ) -> Option<Result<Target, EditError>> {
         let row = *grid.rows.get(row)? as usize;
         let column = grid.columns.get(column)?.index;
+        if self.is_legacy() {
+            return Some(Err(EditError::OldFormat));
+        }
         if !self.is_editable() {
             return Some(Err(EditError::ReadOnly));
         }

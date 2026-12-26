@@ -92,14 +92,15 @@ pub fn read(bytes: &[u8]) -> Result<Workbook, Error> {
         part: book_part,
         sheets,
         date_1904,
+        legacy: false,
     })
 }
 
 /// Lo que comparten las hojas de un libro.
-struct Context {
-    shared: Arc<Strings>,
-    styles: Arc<Styles>,
-    date_1904: bool,
+pub(super) struct Context {
+    pub(super) shared: Arc<Strings>,
+    pub(super) styles: Arc<Styles>,
+    pub(super) date_1904: bool,
 }
 
 /// El ZIP del libro.
@@ -480,20 +481,20 @@ fn shared_strings(text: &str, part: &str) -> Result<Strings, Error> {
 
 /// Lo que se va reuniendo de una hoja.
 #[derive(Default)]
-struct Builder {
+pub(super) struct Builder {
     /// Cada celda con su fila, según aparecen.
-    cells: Vec<(usize, Stored)>,
-    merges: Vec<CellRange>,
-    own: Strings,
+    pub(super) cells: Vec<(usize, Stored)>,
+    pub(super) merges: Vec<CellRange>,
+    pub(super) own: Strings,
     /// La celda que define cada fórmula compartida.
     masters: HashMap<u32, CellRef>,
     /// Las celdas (por su índice en `cells`) que usan una fórmula compartida.
     followers: Vec<(usize, u32)>,
-    column_spans: Vec<ColumnSpan>,
-    default_width: Option<f32>,
-    hidden_rows: Vec<usize>,
-    row_styles: Vec<(usize, u32)>,
-    frozen: Frozen,
+    pub(super) column_spans: Vec<ColumnSpan>,
+    pub(super) default_width: Option<f32>,
+    pub(super) hidden_rows: Vec<usize>,
+    pub(super) row_styles: Vec<(usize, u32)>,
+    pub(super) frozen: Frozen,
     /// Lo que ocupan las fórmulas de varias celdas.
     locks: Vec<(CellRange, EditError)>,
     has_formulas: bool,
@@ -718,7 +719,13 @@ impl Builder {
         Ok(())
     }
 
-    fn finish(mut self, name: String, part: String, hidden: bool, context: &Context) -> Sheet {
+    pub(super) fn finish(
+        mut self,
+        name: String,
+        part: String,
+        hidden: bool,
+        context: &Context,
+    ) -> Sheet {
         for (index, group) in self.followers {
             // Sin la celda que la define, queda solo el valor guardado.
             if let Some(&master) = self.masters.get(&group) {

@@ -1,10 +1,11 @@
-//! Libros XLSX (Excel): hojas, valores, fórmulas, celdas combinadas y lo que enseña cada
-//! celda (su texto y su aspecto), y cambiar una celda, con sus totales al día, sin alterar lo
-//! demás.
+//! Libros de Excel: hojas, valores, fórmulas, celdas combinadas y lo que enseña cada celda (su
+//! texto y su aspecto), y cambiar una celda, con sus totales al día, sin alterar lo demás. Los
+//! `.xls` antiguos (`biff`) se leen al mismo modelo, solo para verlos.
 //!
 //! Leer no toca el archivo: quien lo abre conserva sus bytes, y cada hoja recuerda de qué parte
 //! del ZIP salió para que, al editar, se reescriba solo esa.
 
+mod biff;
 mod calc;
 mod edit;
 mod format;
@@ -25,6 +26,7 @@ use crate::table::Table;
 use format::Entry;
 use styles::Styles;
 
+pub use biff::{XlsError, read as read_xls};
 pub use edit::{Change, EditError};
 pub use read::read;
 
@@ -126,9 +128,16 @@ pub struct Workbook {
     part: String,
     sheets: Vec<Sheet>,
     date_1904: bool,
+    /// De un `.xls`: solo se puede ver.
+    legacy: bool,
 }
 
 impl Workbook {
+    /// Si es un Excel antiguo (`.xls`), que no se sabe cambiar.
+    pub fn legacy(&self) -> bool {
+        self.legacy
+    }
+
     /// Las hojas de cálculo, en el orden de sus pestañas. Las de gráfico no salen.
     pub fn sheets(&self) -> &[Sheet] {
         &self.sheets

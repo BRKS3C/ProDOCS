@@ -47,6 +47,14 @@ pub(super) struct Styles {
 }
 
 impl Styles {
+    /// Los de un libro que no los lleva en XML.
+    pub fn new(cells: Vec<Style>) -> Styles {
+        Styles {
+            cells,
+            ..Styles::default()
+        }
+    }
+
     /// El estilo de un índice; el de una celda sin formato si no existe.
     pub fn get(&self, index: u32) -> &Style {
         self.cells.get(index as usize).unwrap_or(&self.plain)

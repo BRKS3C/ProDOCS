@@ -89,6 +89,7 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - bytemuck 1.25.2 — Zlib OR Apache-2.0 OR MIT
 - bytemuck_derive 1.12.1 — Zlib OR Apache-2.0 OR MIT
 - byteorder-lite 0.1.0 — Unlicense OR MIT
+- cfb 0.17.0 — MIT
 - cfg-if 1.0.5 — MIT OR Apache-2.0
 - chrono 0.4.46 — MIT OR Apache-2.0
 - clru 0.6.3 — MIT
@@ -118,6 +119,7 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - fixed_decimal 0.7.3 — Unicode-3.0
 - flate2 1.1.11 — MIT OR Apache-2.0
 - float-cmp 0.9.0 — MIT
+- fnv 1.0.7 — Apache-2.0  OR  MIT
 - foldhash 0.2.0 — Zlib
 - font-types 0.12.7 — MIT OR Apache-2.0
 - fontdb 0.24.0 — MIT
@@ -303,10 +305,12 @@ con la suya (ver «Slint»); de las demás, los textos están más abajo.
 - usvg 0.49.0 — Apache-2.0 OR MIT
 - utf8_iter 1.1.0 — Apache-2.0 OR MIT
 - utf_types 1.0.0 — Apache-2.0 OR MIT
+- uuid 1.30.0 — Apache-2.0 OR MIT
 - vello_common 0.4.0 — Apache-2.0 OR MIT
 - vello_cpu 0.4.0 — Apache-2.0 OR MIT
 - vtable 0.5.1 — MIT OR Apache-2.0
 - vtable-macro 0.5.1 — MIT OR Apache-2.0
+- web-time 1.1.0 — MIT OR Apache-2.0
 - weezl 0.1.12 — MIT OR Apache-2.0
 - winnow 1.0.5 — MIT
 - writeable 0.6.4 — Unicode-3.0
@@ -1439,6 +1443,42 @@ DEALINGS IN THE SOFTWARE.
 
 Para:
 
+* uuid 1.30.0
+
+````
+Copyright (c) 2014 The Rust Project Developers
+Copyright (c) 2018 Ashley Mannix, Christopher Armstrong, Dylan DPC, Hunar Roop Kahlon
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
 * float-cmp 0.9.0 (Mike Dilger <mike@mikedilger.com>)
 
 ````
@@ -1907,6 +1947,41 @@ Para:
 
 ````
 Copyright (c) 2016-2019 Ulrik Sverdrup "bluss" and scopeguard developers
+
+Permission is hereby granted, free of charge, to any
+person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the
+Software without restriction, including without
+limitation the rights to use, copy, modify, merge,
+publish, distribute, sublicense, and/or sell copies of
+the Software, and to permit persons to whom the Software
+is furnished to do so, subject to the following
+conditions:
+
+The above copyright notice and this permission notice
+shall be included in all copies or substantial portions
+of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED
+TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A
+PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT
+SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY
+CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR
+IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
+DEALINGS IN THE SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
+* fnv 1.0.7 (Alex Crichton <alex@alexcrichton.com>)
+
+````
+Copyright (c) 2017 Contributors
 
 Permission is hereby granted, free of charge, to any
 person obtaining a copy of this software and associated
@@ -3175,6 +3250,37 @@ SOFTWARE.
 
 Para:
 
+* cfb 0.17.0 (Matthew D. Steele <mdsteele@alum.mit.edu>)
+
+````
+MIT License
+
+Copyright (c) 2017 Matthew D. Steele
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
 * crc32fast 1.5.6 (Sam Rijs <srijs@airpost.net>, Alex Crichton <alex@alexcrichton.com>)
 
 ````
@@ -3326,6 +3432,37 @@ Para:
 MIT License
 
 Copyright (c) 2021 1Password
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+````
+
+### MIT License
+
+Para:
+
+* web-time 1.1.0
+
+````
+MIT License
+
+Copyright (c) 2023 dAxpeDDa
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
